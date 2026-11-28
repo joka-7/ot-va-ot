@@ -63,7 +63,8 @@ ot-va-ot/
 │   ├── build_commentaries.py       # Build the commentaries the reader shows beside a chapter but never searches.
 │   ├── build_dataset.py            # Build the local Tanakh dataset used by the app.
 │   ├── build_midrashim.py          # Build the midrashim the reader shows under a verse of the Torah but never…
-│   └── build_parashot.py           # Build data/parashot.json: where each of the 54 weekly portions starts…
+│   ├── build_parashot.py           # Build data/parashot.json: where each of the 54 weekly portions starts…
+│   └── build_weeks.py              # Write static/weeks.json: the weekly portion's plan for every week the page…
 ├── static/
 │   ├── icons/
 │   │   ├── app-icon.png
@@ -77,11 +78,13 @@ ot-va-ot/
 │   ├── manifest.json
 │   ├── privacy.html
 │   ├── styles.css
-│   └── sw.js
+│   ├── sw.js
+│   └── weeks.json
 ├── tests/
 │   ├── test_build_commentaries.py  # Tests for scripts/build_commentaries.py, on synthetic data (no network).
 │   ├── test_build_dataset.py       # Tests for the Rashi-alignment logic in scripts/build_dataset.py.
 │   ├── test_build_midrashim.py     # Tests for scripts/build_midrashim.py, on synthetic data (no network).
+│   ├── test_build_weeks.py         # Tests for scripts/build_weeks.py: the weeks of the parasha plan shipped with the…
 │   ├── test_commentary.py          # Tests for app/commentary.py and /api/commentary, on the real archives.
 │   ├── test_hebrew.py              # Tests for the Hebrew normalization primitives.
 │   ├── test_parasha.py             # Tests for app/parasha.py and /api/parasha: the weekly portion cut into…
