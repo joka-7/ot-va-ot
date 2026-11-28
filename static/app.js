@@ -2308,16 +2308,38 @@
     return isoDate(new Date(date.getFullYear(), date.getMonth(), date.getDate() - back));
   }
 
+  // The weeks shipped with the page (scripts/build_weeks.py), the same as the API answers: they paint
+  // at once on a first visit, with the server asleep or not, and are asked for once per visit.
+  var shippedWeeks = null;
+
+  function loadShippedWeeks() {
+    if (!shippedWeeks) {
+      shippedWeeks = fetch("weeks.json")
+        .then(function (response) {
+          if (!response.ok) throw new Error("weeks file " + response.status);
+          return response.json();
+        })
+        .catch(function () {
+          return {}; // not shipped or not reachable: the API answers instead
+        });
+    }
+    return shippedWeeks;
+  }
+
   function fetchWeekPlan(date) {
-    return apiFetch("/api/parasha?day=" + isoDate(date))
-      .then(function (response) {
-        if (!response.ok) throw new Error("parasha " + response.status);
-        return response.json();
-      })
-      .then(function (data) {
-        keepWeekPlan(data);
-        return data;
-      });
+    return loadShippedWeeks().then(function (weeks) {
+      var shipped = weeks[weekStartOf(date)];
+      if (shipped) return shipped;
+      return apiFetch("/api/parasha?day=" + isoDate(date))
+        .then(function (response) {
+          if (!response.ok) throw new Error("parasha " + response.status);
+          return response.json();
+        })
+        .then(function (data) {
+          keepWeekPlan(data);
+          return data;
+        });
+    });
   }
 
   // The weeks ahead of the one shown, so a later launch finds them without waiting on the server.
