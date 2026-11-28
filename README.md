@@ -422,7 +422,7 @@ equal in words as whole verses allow (`app/parasha.py`, `GET /api/parasha`; the 
 schedule, with `pyluach` for the dates and `data/parashot.json` for where each portion starts
 and ends). Each day has a Hebrew and a Gregorian date, three ticks (the text twice, Targum
 once, kept per week in `localStorage`) and a "Read" link that opens the reader on that day's
-verses only, with one line above them to show the whole chapter and back. The week and the
+verses only, with one line above them to show the whole chapter and back. Arrow buttons step a week back or on, and a "this week" button appears once you have moved away. The week and the
 eight after it are kept on the device, so the tab opens at once even while the server sleeps.
 
 ### Saving, recent chapters, saved searches and download

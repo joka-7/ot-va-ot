@@ -2419,6 +2419,8 @@
       weekDaysEl.appendChild(weekDayRow(part, ticks, today));
     });
     weekProgressEl.textContent = t(locale, "week.progress", { done: completeDays });
+    // The way back to this week shows only once the visitor has moved away from it.
+    document.getElementById("week-today").hidden = weekStartOf(weekDate) === weekStartOf(new Date());
   }
 
   function showWeek() {
