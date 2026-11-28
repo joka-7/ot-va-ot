@@ -359,7 +359,8 @@ the reader taps it open. Absent entirely on a verse Rashi didn't comment on.
 The Read tab's **"פירושים"** dropdown ticks which commentaries to show under each
 verse: Rashi (on by default) and thirteen more, all served by `app/commentary.py`:
 Targum Onkelos, Targum Jonathan, Rashbam, Ibn Ezra, Ralbag, Sforno, Da'at Zekenim,
-Metzudat David, Or HaChaim, Kli Yakar and Malbim, then three midrashim (below). Unlike Rashi they are not part of
+Metzudat David, Or HaChaim, Kli Yakar and Malbim, four on the Torah only (Ha'amek Davar, Siftei Chakhamim,
+Torah Temimah and Rav Hirsch, below), then the midrashim. Unlike Rashi they are not part of
 `data/tanakh.json.gz`. Each is a zip, `data/<id>.zip` (0.15 to 2.6 MB), with a member
 per book; the server reads a book when a chapter of it is first asked for and keeps
 the last four of each, and the page fetches the ticked ones from `GET /api/commentary`.
@@ -371,10 +372,11 @@ Coverage is what Sefaria has under an allowed license (Public Domain or CC0; Onk
 only version is CC-BY-NC and is credited on the page), taken as it is, so it varies:
 Targum Onkelos 5 books (the Torah), Targum Jonathan 26 (the Prophets and Torah),
 Metzudat David 31, Malbim 29, Ibn Ezra 22, Ralbag 11, Rashbam 5 (Torah), Da'at Zekenim
-5 (Torah), Sforno 4, Or HaChaim 4, Kli Yakar 4. A book a commentary does not cover shows
+5 (Torah), Sforno 4, Or HaChaim 4, Kli Yakar 4, and the five books of the Torah for each of
+Ha'amek Davar, Siftei Chakhamim, Torah Temimah and Rav Hirsch. A book a commentary does not cover shows
 "not available for this chapter". Left out because Sefaria's Hebrew text of them is
-licensed "unknown", restricted, or not per book: Radak, Ramban, Abarbanel, Haamek
-Davar, Ba'al HaTurim, Chizkuni, Rabbeinu Bahya and the Steinsaltz Tanakh (no Hebrew
+licensed "unknown", restricted, or not per book: Radak, Ramban, Abarbanel,
+Ba'al HaTurim, Chizkuni, Rabbeinu Bahya and the Steinsaltz Tanakh (no Hebrew
 text in the export at all).
 
 Each is lined up with the verses by position, as Rashi is (`align()` in
@@ -385,6 +387,15 @@ comments, the opening two words are found in the comment's own verse for 40 to 8
 them (the Targumim, being translations, 2 to 4%), and in only a neighbouring verse for
 at most 0.3%, which a one-verse shift would raise sharply. Rebuild one with
 `python -m scripts.build_commentaries --commentary onkelos` (or any other id).
+
+**Four on the Torah.** Ha'amek Davar, Siftei Chakhamim and Torah Temimah are Public Domain
+on Sefaria. Siftei Chakhamim and Torah Temimah are indexed by verse and comment in their own
+trees, so they are read by `sectioned_title` (`build_sectioned`); Torah Temimah's footnotes are set
+inside the note as small `(א)` text, and Leviticus 12 is skipped because its comments do not line up
+with the verses (9 against 8). **Rav Hirsch is in English** (Isaac Levy's translation, Judaica Press
+1989; CC-BY-NC, credited on the page), because the Hebrew on Sefaria is a seven-comment trial; it is
+the one commentary the page sets left to right (`lang: "en"` in `GET /api/books`). All four are
+shown shortened with a "show more" button.
 
 **Midrashim.** Twelve midrashim sit last in the same dropdown: Mekhilta d'Rabbi Yishmael,
 Midrash Tanchuma (Buber and the usual one), Sifrei Devarim and Bamidbar, Midrash Rabbah (all five

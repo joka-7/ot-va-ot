@@ -153,7 +153,8 @@ not part of that file: a member per book, read by `app/commentary.py` when a cha
 of the book is asked for, with the last four books kept. `ENABLED_COMMENTARIES`
 chooses which are served. Twelve midrashim (Mekhilta, Tanchuma, Sifrei, Rabbah, Yalkut Shimoni and others) are
 zips of the same shape, lined up through Sefaria's verse links by
-`scripts/build_midrashim.py`.
+`scripts/build_midrashim.py`. Four commentaries on the Torah only (Ha'amek Davar, Siftei
+Chakhamim, Torah Temimah, Rav Hirsch in English) are built by `scripts/build_commentaries.py`.
 
 The data is immutable and versioned by the `source`/`version`/`license`
 fields inside the file itself, reported by `/api/health`. Backup and DR are

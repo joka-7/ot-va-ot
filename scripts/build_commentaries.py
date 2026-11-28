@@ -21,6 +21,7 @@ from __future__ import annotations
 import argparse
 import gzip
 import json
+import re
 import sys
 import urllib.error
 import urllib.parse
@@ -46,6 +47,10 @@ class CommentarySpec:
     toc_path: tuple[str, ...]
     title_prefix: str  # before a book's English name in the commentary's own title
     allowed_licenses: frozenset[str]
+    language: str = "Hebrew"  # which language's versions of the text are read
+    # One text divided into books (Siftei Chakhamim, Torah Temimah) rather than a title per
+    # book: the exact title of that text, and its ``text`` is keyed by the books' English names.
+    sectioned_title: str | None = None
 
 
 SPECS: dict[str, CommentarySpec] = {
@@ -118,6 +123,37 @@ SPECS: dict[str, CommentarySpec] = {
             "Da'at Zekenim on ",
             frozenset({"Public Domain", "CC0"}),
         ),
+        # The Torah's commentaries below: Ha'amek Davar is a title per book, the others one text
+        # divided into books. Rav Hirsch is read in English (Isaac Levy's translation, CC-BY-NC):
+        # the only Hebrew version Sefaria has is a seven-comment trial.
+        CommentarySpec(
+            "haamek-davar",
+            ("Tanakh", "Acharonim on Tanakh", "Haamek Davar", "Torah"),
+            "Haamek Davar on ",
+            frozenset({"Public Domain", "CC0"}),
+        ),
+        CommentarySpec(
+            "siftei-chakhamim",
+            ("Tanakh", "Acharonim on Tanakh", "Siftei Chakhamim"),
+            "",
+            frozenset({"Public Domain", "CC0"}),
+            sectioned_title="Siftei Chakhamim",
+        ),
+        CommentarySpec(
+            "torah-temimah",
+            ("Tanakh", "Acharonim on Tanakh", "Torah Temimah", "Torah"),
+            "",
+            frozenset({"Public Domain", "CC0"}),
+            sectioned_title="Torah Temimah on Torah",
+        ),
+        CommentarySpec(
+            "hirsch",
+            ("Tanakh", "Acharonim on Tanakh"),
+            "",
+            frozenset({"CC-BY-NC"}),
+            language="English",
+            sectioned_title="Rav Hirsch on Torah",
+        ),
     )
 }
 
@@ -161,6 +197,27 @@ def base_book(title: str, prefix: str, books: Sequence[str]) -> str | None:
     return next((book for book in books if title == prefix + book), None)
 
 
+FOOTNOTE = re.compile(
+    r'<sup class="footnote-marker">(?P<mark>.*?)</sup>\s*<i class="footnote">(?P<note>.*?)</i>',
+    re.DOTALL,
+)
+
+
+def inline_footnotes(text: str) -> str:
+    """Torah Temimah's footnotes, which the source embeds beside a marker, as small text in place.
+
+    ``<sup class="footnote-marker">א</sup><i class="footnote">NOTE</i>`` becomes
+    ``<small>(א) NOTE</small>``, which the reader shows (no other footnote markup is kept).
+    """
+    return FOOTNOTE.sub(lambda found: f"<small>({found['mark']}) {found['note']}</small>", text)
+
+
+def body_of(text: object) -> object:
+    """The chapters of a book's text. One with an introduction is stored as a dictionary:
+    the introduction under its own title, the chapters under the empty key."""
+    return text.get("") if isinstance(text, dict) and "" in text else text
+
+
 def flatten(verse: object) -> list[str]:
     """One verse's comments as a flat list of non-empty strings."""
     if isinstance(verse, str):
@@ -170,9 +227,7 @@ def flatten(verse: object) -> list[str]:
     raise ValueError(f"unexpected {type(verse).__name__} in commentary text")
 
 
-def align(
-    text: list[Any], verse_counts: Sequence[int], book: str
-) -> list[list[str]]:
+def align(text: list[Any], verse_counts: Sequence[int], book: str) -> list[list[str]]:
     """Line a commentary's chapters up with the book's, one cleaned block per verse.
 
     Short chapters are padded (Sefaria trims trailing empty verses). A chapter
@@ -191,7 +246,7 @@ def align(
             aligned.append([""] * count)
             continue
         blocks = [
-            " ".join(clean_rashi_comment(comment) for comment in flatten(verse))
+            " ".join(clean_rashi_comment(inline_footnotes(comment)) for comment in flatten(verse))
             for verse in chapter
         ]
         aligned.append(blocks + [""] * (count - len(blocks)))
@@ -203,12 +258,19 @@ def align(
 MIN_COMMENTED_VERSES = 3
 
 
-def usable_text(text: object) -> int:
+def usable_text(text: object, sectioned: bool = False) -> int:
     """How many verses a version has comments on, or 0 if it is not chapters of verses.
 
     A text keyed by section, or with a bare string where a chapter's list of
-    verses belongs, cannot be lined up with the verses and is left out.
+    verses belongs, cannot be lined up with the verses and is left out. With
+    ``sectioned`` the text is keyed by book and the count is over all the books.
     """
+    if sectioned:
+        if not isinstance(text, dict):
+            return 0
+        books = {name for _, name in BOOKS}
+        return sum(usable_text(body_of(part)) for key, part in text.items() if key in books)
+    text = body_of(text)
     if not isinstance(text, list) or not all(isinstance(chapter, list) for chapter in text):
         return 0
     try:
@@ -226,7 +288,7 @@ def choose_version(base: str, spec: CommentarySpec) -> dict[str, Any] | None:
             version = fetch_json(base + urllib.parse.quote(f"{name}.json"))
         except urllib.error.HTTPError:
             continue
-        score = usable_text(version["text"])
+        score = usable_text(version["text"], spec.sectioned_title is not None)
         if (
             version.get("license") in spec.allowed_licenses
             and score >= MIN_COMMENTED_VERSES
@@ -245,19 +307,49 @@ def build_book(
         print(f"  {leaf['title']}: not on a Tanakh book, left out", file=sys.stderr)
         return None
     path = urllib.parse.quote("/".join([*leaf["categories"], leaf["title"]]))
-    chosen = choose_version(f"{EXPORT}/json/{path}/Hebrew/", spec)
+    chosen = choose_version(f"{EXPORT}/json/{path}/{spec.language}/", spec)
     if chosen is None:
         print(f"  {book}: no allowed version, left out", file=sys.stderr)
         return None
     version = chosen
     base = next(entry for entry in tanakh["books"] if entry["en"] == book)
-    chapters = align(version["text"], [len(chapter) for chapter in base["chapters"]], book)
+    chapters = align(body_of(version["text"]), [len(chapter) for chapter in base["chapters"]], book)
     print(
-        f"  {book:<16} {sum(1 for c in chapters for v in c if v):>5} verses  "
-        f"{version['license']}",
+        f"  {book:<16} {sum(1 for c in chapters for v in c if v):>5} verses  {version['license']}",
         file=sys.stderr,
     )
     return {"en": book, "he": base["he"], "license": version["license"], "chapters": chapters}
+
+
+def build_sectioned(
+    spec: CommentarySpec, leaf: dict[str, Any], tanakh: dict[str, Any]
+) -> list[dict[str, Any]]:
+    """Every book of one text divided into books, shaped for the archive."""
+    path = urllib.parse.quote("/".join([*leaf["categories"], leaf["title"]]))
+    version = choose_version(f"{EXPORT}/json/{path}/{spec.language}/", spec)
+    if version is None:
+        print(f"  {leaf['title']}: no allowed version, left out", file=sys.stderr)
+        return []
+    books = []
+    for entry in tanakh["books"]:
+        part = body_of(version["text"].get(entry["en"]))
+        if not usable_text(part):
+            continue
+        chapters = align(part, [len(chapter) for chapter in entry["chapters"]], entry["en"])
+        print(
+            f"  {entry['en']:<16} {sum(1 for c in chapters for v in c if v):>5} verses  "
+            f"{version['license']}",
+            file=sys.stderr,
+        )
+        books.append(
+            {
+                "en": entry["en"],
+                "he": entry["he"],
+                "license": version["license"],
+                "chapters": chapters,
+            }
+        )
+    return books
 
 
 def write_archive(target: Path, spec: CommentarySpec, books: Sequence[dict[str, Any]]) -> None:
@@ -287,7 +379,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     print(f"Fetching {spec.id}: {len(leaves)} books…", file=sys.stderr)
 
     built = {}
-    for leaf in leaves:
+    if spec.sectioned_title is not None:
+        leaf = next(leaf for leaf in leaves if leaf.get("title") == spec.sectioned_title)
+        built = {result["en"]: result for result in build_sectioned(spec, leaf, tanakh)}
+    for leaf in [] if spec.sectioned_title is not None else leaves:
         result = build_book(spec, leaf, tanakh)
         if result:
             built[result["en"]] = result

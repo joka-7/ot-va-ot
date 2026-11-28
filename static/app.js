@@ -1862,6 +1862,11 @@
     details.dataset.order = String(order);
     details.appendChild(el("summary", null, commentaryName(commentary)));
     var content = hebrewSpan("div", "rashi-text", null);
+    if (commentary.lang === "en") {
+      // An English commentary reads left to right, with its Hebrew quotations set inside it.
+      content.lang = "en";
+      content.setAttribute("dir", "ltr");
+    }
     content.innerHTML = text;
     details.appendChild(content);
     if (commentary.clamp) clampNote(details, content);
