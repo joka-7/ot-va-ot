@@ -972,6 +972,7 @@ mark.match { background: var(--name-bg);  color: var(--name);  font-weight: 700;
   list-style: none;
 }
 .ibtn::-webkit-details-marker { display: none; }
+.ibtn[hidden] { display: none; } /* a button with its own display style would otherwise ignore hidden */
 .ibtn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .ibtn:hover:not(:disabled) { background: var(--surface-2); }
 .ibtn:disabled { opacity: .4; cursor: default; }
