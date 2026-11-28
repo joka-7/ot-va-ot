@@ -35,7 +35,7 @@ from pathlib import Path
 from typing import Any
 
 from app.hebrew import he_number
-from scripts.build_commentaries import DATA_DIR, EXPORT, TANAKH_PATH, fetch_json, flatten
+from scripts.build_commentaries import DATA_DIR, EXPORT, TANAKH_PATH, fetch_json
 from scripts.build_dataset import clean_rashi_comment
 
 LINK_FILES = 18
@@ -47,7 +47,8 @@ TORAH_REF = re.compile(
     r"^(?P<book>[A-Za-z]+) (?P<chapter>\d+):(?P<verse>\d+)"
     r"(?:-(?:(?P<end_chapter>\d+):)?(?P<end_verse>\d+))?$"
 )
-CITATION_TAIL = re.compile(r"^ (?P<chapter>\d+)(?::(?P<segment>\d+))?(?:-.*)?$")
+# A third number (a line within a verse) is read past: the verse is shown whole.
+CITATION_TAIL = re.compile(r"^ (?P<chapter>\d+)(?::(?P<segment>\d+))?(?::\d+)*(?:-.*)?$")
 
 MEKHILTA_TRACTATES = {
     "Tractate Pischa": "פסחא",
@@ -63,21 +64,77 @@ MEKHILTA_TRACTATES = {
 
 
 @dataclass(frozen=True)
+class Source:
+    """One text in the export, and how a passage of it is headed."""
+
+    toc_title: str  # its title in the table of contents
+    he_title: str
+    node_names: Mapping[str, str] | None = None  # English section key -> Hebrew, if sectioned
+    book: str | None = None  # the book of the Torah it comments on, if it is on one
+    node_books: Mapping[str, str] | None = None  # section key -> book, if its sections are
+
+
+@dataclass(frozen=True)
 class MidrashSpec:
-    """Where a midrash is in the export, and which licenses may be shown."""
+    """One archive: the text(s) it is built from, and which licenses may be shown."""
 
     id: str
-    toc_title: str  # its title in the table of contents
-    he_title: str  # how a passage is headed
+    sources: tuple[Source, ...]
     allowed_licenses: frozenset[str]
-    node_names: Mapping[str, str] | None = None  # English section key -> Hebrew, if sectioned
+
+
+BOOKS_EN = {
+    "בראשית": "Genesis",
+    "שמות": "Exodus",
+    "ויקרא": "Leviticus",
+    "במדבר": "Numbers",
+    "דברים": "Deuteronomy",
+}
+
+
+def _portions() -> list[dict[str, Any]]:
+    portions: list[dict[str, Any]] = json.loads(
+        (DATA_DIR / "parashot.json").read_text(encoding="utf-8")
+    )
+    return portions
 
 
 def _parasha_names() -> dict[str, str]:
-    portions = json.loads((DATA_DIR / "parashot.json").read_text(encoding="utf-8"))
-    names = {portion["en"]: portion["he"] for portion in portions}
+    names = {portion["en"]: portion["he"] for portion in _portions()}
     return {**names, **{f"Appendix to {en}": f"נספח {he}" for en, he in names.items()}}
 
+
+def _parasha_books() -> dict[str, str]:
+    books = {portion["en"]: BOOKS_EN[portion["book"]] for portion in _portions()}
+    return {**books, **{f"Appendix to {en}": book for en, book in books.items()}}
+
+
+# The books of the Torah as a midrash keys its sections: by English or by transliterated name.
+TORAH_SECTIONS = {
+    "Genesis": "בראשית",
+    "Exodus": "שמות",
+    "Leviticus": "ויקרא",
+    "Numbers": "במדבר",
+    "Deuteronomy": "דברים",
+    "Bereshit": "בראשית",
+    "Shemot": "שמות",
+    "Vayikra": "ויקרא",
+    "Bamidbar": "במדבר",
+    "Devarim": "דברים",
+}
+TORAH_SECTION_BOOKS = {
+    "Genesis": "Genesis",
+    "Exodus": "Exodus",
+    "Leviticus": "Leviticus",
+    "Numbers": "Numbers",
+    "Deuteronomy": "Deuteronomy",
+    "Bereshit": "Genesis",
+    "Shemot": "Exodus",
+    "Vayikra": "Leviticus",
+    "Bamidbar": "Numbers",
+    "Devarim": "Deuteronomy",
+}
+PUBLIC = frozenset({"Public Domain", "CC0"})
 
 SPECS: dict[str, MidrashSpec] = {
     spec.id: spec
@@ -85,23 +142,100 @@ SPECS: dict[str, MidrashSpec] = {
         # Beeri's edition is CC-BY-NC, the only version Sefaria has of it, as with Onkelos.
         MidrashSpec(
             "mekhilta",
-            "Mekhilta DeRabbi Yishmael",
-            "מכילתא דרבי ישמעאל",
+            (
+                Source(
+                    "Mekhilta DeRabbi Yishmael",
+                    "מכילתא דרבי ישמעאל",
+                    MEKHILTA_TRACTATES,
+                    book="Exodus",
+                ),
+            ),
             frozenset({"CC-BY-NC"}),
-            MEKHILTA_TRACTATES,
         ),
         MidrashSpec(
             "tanchuma-buber",
-            "Midrash Tanchuma Buber",
-            "תנחומא בובר",
-            frozenset({"Public Domain", "CC0"}),
-            _parasha_names(),
+            (
+                Source(
+                    "Midrash Tanchuma Buber",
+                    "תנחומא בובר",
+                    _parasha_names(),
+                    node_books=_parasha_books(),
+                ),
+            ),
+            PUBLIC,
         ),
         MidrashSpec(
-            "sifrei-devarim",
-            "Sifrei Devarim",
-            "ספרי דברים",
-            frozenset({"Public Domain", "CC0"}),
+            "sifrei-devarim", (Source("Sifrei Devarim", "ספרי דברים", book="Deuteronomy"),), PUBLIC
+        ),
+        # Sefaria's only Hebrew version of each Rabbah is licensed "unknown" (the Torat Emet
+        # text), which the page says in its credit line rather than showing the word as a license.
+        MidrashSpec(
+            "midrash-rabbah",
+            (
+                Source("Bereshit Rabbah", "בראשית רבה", book="Genesis"),
+                Source("Shemot Rabbah", "שמות רבה", book="Exodus"),
+                Source("Vayikra Rabbah", "ויקרא רבה", book="Leviticus"),
+                Source("Bamidbar Rabbah", "במדבר רבה", book="Numbers"),
+                Source("Devarim Rabbah", "דברים רבה", book="Deuteronomy"),
+            ),
+            frozenset({"unknown"}),
+        ),
+        # Wikisource's text, CC-BY-SA: shown with its license, and the archive is under it too.
+        MidrashSpec(
+            "sifrei-bamidbar",
+            (Source("Sifrei Bamidbar", "ספרי במדבר", book="Numbers"),),
+            frozenset({"CC-BY-SA"}),
+        ),
+        MidrashSpec(
+            "yalkut-shimoni",
+            (Source("Yalkut Shimoni on Torah", "ילקוט שמעוני"),),
+            frozenset({"CC-BY-NC"}),
+        ),
+        MidrashSpec(
+            "lekach-tov",
+            (
+                Source(
+                    "Midrash Lekach Tov", "לקח טוב", TORAH_SECTIONS, node_books=TORAH_SECTION_BOOKS
+                ),
+            ),
+            PUBLIC,
+        ),
+        MidrashSpec(
+            "sekhel-tov",
+            (
+                Source(
+                    "Midrash Sekhel Tov", "שכל טוב", TORAH_SECTIONS, node_books=TORAH_SECTION_BOOKS
+                ),
+            ),
+            PUBLIC,
+        ),
+        MidrashSpec(
+            "midrash-aggadah",
+            (
+                Source(
+                    "Midrash Aggadah", "מדרש אגדה", TORAH_SECTIONS, node_books=TORAH_SECTION_BOOKS
+                ),
+            ),
+            PUBLIC,
+        ),
+        MidrashSpec(
+            "midrash-tannaim",
+            (Source("Midrash Tannaim on Deuteronomy", "מדרש תנאים", book="Deuteronomy"),),
+            PUBLIC,
+        ),
+        MidrashSpec(
+            "aggadat-bereshit",
+            (Source("Aggadat Bereshit", "אגדת בראשית", book="Genesis"),),
+            PUBLIC,
+        ),
+        MidrashSpec(
+            "tanchuma",
+            (
+                Source(
+                    "Midrash Tanchuma", "תנחומא", _parasha_names(), node_books=_parasha_books()
+                ),
+            ),
+            PUBLIC,
         ),
     )
 }
@@ -166,6 +300,17 @@ def shorten(text: str, limit: int = MAX_PASSAGE_CHARS) -> str:
     return text[:limit].rsplit(" ", 1)[0].rstrip(" ,;:.") + "…"
 
 
+def _pieces(part: object) -> list[str]:
+    """The strings in a passage, however it is nested; an empty placeholder (``false``) is none."""
+    if isinstance(part, str):
+        return [part]
+    if isinstance(part, list):
+        return [piece for item in part for piece in _pieces(item)]
+    if part is None or part is False:
+        return []
+    raise ValueError(f"unexpected {type(part).__name__} in a midrash's text")
+
+
 def passage_at(text: Any, node: str, chapter: int, segment: int | None) -> str | None:
     """One cleaned passage of a midrash, or ``None`` if the text has nothing there.
 
@@ -182,26 +327,26 @@ def passage_at(text: Any, node: str, chapter: int, segment: int | None) -> str |
     chapter_text = body[chapter - 1]
     if segment is not None:
         chapter_text = chapter_text[segment - 1] if 1 <= segment <= len(chapter_text) else []
-    pieces = [clean_rashi_comment(piece) for piece in flatten(chapter_text)]
+    pieces = [clean_rashi_comment(piece) for piece in _pieces(chapter_text)]
     return " ".join(piece for piece in pieces if piece) or None
 
 
-def chosen_text(spec: MidrashSpec) -> tuple[Any, str]:
+def chosen_text(source: Source, allowed: frozenset[str]) -> tuple[Any, str]:
     """The text and license of the allowed version with the most text, or ``SystemExit``."""
     toc = fetch_json(f"{EXPORT}/table_of_contents.json")
-    leaf = next(leaf for leaf in _leaves(toc) if leaf.get("title") == spec.toc_title)
+    leaf = next(leaf for leaf in _leaves(toc) if leaf.get("title") == source.toc_title)
     path = urllib.parse.quote("/".join([*leaf["categories"], leaf["title"]]))
     base = f"{EXPORT}/json/{path}/Hebrew/"
     best: tuple[int, Any, str] | None = None
     for name, *_ in fetch_json(base + "merged.json")["versions"]:
         version = fetch_json(base + urllib.parse.quote(f"{name}.json"))
-        if version.get("license") not in spec.allowed_licenses:
+        if version.get("license") not in allowed:
             continue
         size = len(json.dumps(version["text"], ensure_ascii=False))
         if best is None or size > best[0]:
             best = (size, version["text"], version["license"])
     if best is None:
-        raise SystemExit(f"{spec.id}: no version under {sorted(spec.allowed_licenses)}")
+        raise SystemExit(f"{source.toc_title}: no version under {sorted(allowed)}")
     return best[1], best[2]
 
 
@@ -213,11 +358,11 @@ def _leaves(nodes: Any) -> Iterator[dict[str, Any]]:
             yield node
 
 
-def label(spec: MidrashSpec, node: str, chapter: int, segment: int | None) -> str:
+def label(source: Source, node: str, chapter: int, segment: int | None) -> str:
     """The heading of a passage, e.g. ``תנחומא בובר בלק כ׳:א׳``."""
-    parts = [spec.he_title]
+    parts = [source.he_title]
     if node:
-        parts.append((spec.node_names or {}).get(node, node))
+        parts.append((source.node_names or {}).get(node, node))
     spot = he_number(chapter) + (f":{he_number(segment)}" if segment is not None else "")
     return " ".join([*parts, spot])
 
@@ -225,37 +370,48 @@ def label(spec: MidrashSpec, node: str, chapter: int, segment: int | None) -> st
 Link = tuple[str, str, str]  # (text title, passage citation, Torah reference)
 
 
-def links_of(spec: MidrashSpec, links: Sequence[Link]) -> list[Link]:
-    """The links whose passage is in ``spec``'s midrash."""
+def links_of(source: Source, links: Sequence[Link]) -> list[Link]:
+    """The links whose passage is in ``source``'s text."""
     return [
         link
         for link in links
-        if link[0] == spec.toc_title or link[0].startswith(spec.toc_title + ", ")
+        if link[0] == source.toc_title or link[0].startswith(source.toc_title + ", ")
     ]
 
 
 def build(spec: MidrashSpec, tanakh: dict[str, Any], links: Sequence[Link]) -> list[dict[str, Any]]:
     """The midrash lined up with each book of the Torah that it is linked to."""
-    text, license_name = chosen_text(spec)
     verse_counts = {
         book["en"]: [len(chapter) for chapter in book["chapters"]]
         for book in tanakh["books"]
         if book["en"] in TORAH_BOOKS
     }
-    found: dict[tuple[str, int, int], dict[tuple[str, int, int], str]] = defaultdict(dict)
-    for title, citation, torah in links_of(spec, links):
-        node = title[len(spec.toc_title) + 2 :]
-        tail = CITATION_TAIL.match(citation[len(title) :])
-        if tail is None:
-            continue
-        chapter = int(tail["chapter"])
-        segment = int(tail["segment"]) if tail["segment"] else None
-        passage = passage_at(text, node, chapter, segment)
-        if passage is None:
-            continue
-        html = f"<b>{label(spec, node, chapter, segment)}</b> {shorten(passage)}"
-        for verse in verses_of(torah, verse_counts):
-            found[verse][(node, chapter, segment or 0)] = html
+    found: dict[tuple[str, int, int], dict[tuple[int, int, str, int, int], str]] = defaultdict(
+        dict
+    )
+    licenses = set()
+    for position, source in enumerate(spec.sources):
+        text, source_license = chosen_text(source, spec.allowed_licenses)
+        licenses.add(source_license)
+        for title, citation, torah in links_of(source, links):
+            node = title[len(source.toc_title) + 2 :]
+            tail = CITATION_TAIL.match(citation[len(title) :])
+            if tail is None:
+                continue
+            chapter = int(tail["chapter"])
+            segment = int(tail["segment"]) if tail["segment"] else None
+            passage = passage_at(text, node, chapter, segment)
+            if passage is None:
+                continue
+            html = f"<b>{label(source, node, chapter, segment)}</b> {shorten(passage)}"
+            own_book = (source.node_books or {}).get(node, source.book)
+            for verse in verses_of(torah, verse_counts):
+                # A passage on another book that only quotes this verse comes after those on it.
+                quoted = 0 if own_book is None or own_book == verse[0] else 1
+                found[verse][(quoted, position, node, chapter, segment or 0)] = html
+    if len(licenses) != 1:
+        raise SystemExit(f"{spec.id}: its texts are under different licenses: {sorted(licenses)}")
+    (license_name,) = licenses
 
     books = []
     for book in tanakh["books"]:
@@ -303,7 +459,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     with gzip.open(TANAKH_PATH, "rt", encoding="utf-8") as handle:
         tanakh = json.load(handle)
     print("Reading the links…", file=sys.stderr)
-    wanted = [link for link in torah_links() if any(links_of(spec, [link]) for spec in specs)]
+    wanted = [
+        link
+        for link in torah_links()
+        if any(links_of(source, [link]) for spec in specs for source in spec.sources)
+    ]
     for spec in specs:
         print(f"Building {spec.id}…", file=sys.stderr)
         books = build(spec, tanakh, wanted)
