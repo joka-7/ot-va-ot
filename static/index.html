@@ -116,13 +116,15 @@
     <section id="results" class="results" aria-live="polite" aria-busy="false"></section>
 
     <section class="week" id="week" hidden>
-      <div class="week-head">
-        <button type="button" class="copy" id="week-prev" data-i18n="week.prev">השבוע הקודם</button>
-        <button type="button" class="copy" id="week-today" data-i18n="week.today">השבוע</button>
-        <button type="button" class="copy" id="week-next" data-i18n="week.next">השבוע הבא</button>
+      <div class="cal-nav">
+        <button type="button" class="ibtn" id="week-prev" data-i18n-aria-label="week.prev" aria-label="השבוע הקודם"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15 6l-6 6 6 6"/></svg></button>
+        <div class="cal-title">
+          <h2 class="week-title" id="week-title" lang="he" dir="auto" aria-live="polite"></h2>
+          <p class="week-progress" id="week-progress"></p>
+        </div>
+        <button type="button" class="ibtn" id="week-next" data-i18n-aria-label="week.next" aria-label="השבוע הבא"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 6l6 6-6 6"/></svg></button>
       </div>
-      <h2 class="week-title" id="week-title" lang="he" dir="auto" aria-live="polite"></h2>
-      <p class="week-progress" id="week-progress"></p>
+      <div class="cal-top cal-top-center"><button type="button" class="cal-today" id="week-today" data-i18n="week.today" hidden>השבוע</button></div>
       <ol class="week-days" id="week-days"></ol>
     </section>
 
