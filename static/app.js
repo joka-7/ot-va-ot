@@ -1421,8 +1421,20 @@
     syncDoneButton();
   }
 
+  // Steinsaltz's commentary is on Sefaria's site but not in the open data we copy, so the
+  // chapter links to it there (every book of the Tanakh has one).
+  function syncSteinsaltzLink() {
+    var link = document.getElementById("reader-steinsaltz");
+    link.hidden = !readerData;
+    if (!readerData) return;
+    var book = readerData.book.en.replace(/ /g, "_");
+    link.href = "https://www.sefaria.org.il/Steinsaltz_on_" + book + "." + readerData.chapter + "?lang=he";
+    link.title = t(locale, "reader.steinsaltz");
+  }
+
   function syncSaveButton() {
     syncDoneButton();
+    syncSteinsaltzLink();
     readerSaveBtn.disabled = !readerData;
     readerDownloadBtn.disabled = !readerData;
     if (!readerData) {
@@ -1876,6 +1888,7 @@
         if (readerData === data) rememberRecent(data);
         status.textContent = !loaded.verses.length
           ? t(locale, "reader.commentaryNone", { name: name })
+          : loaded.license === "unknown" ? t(locale, "reader.commentaryCreditUnknown", { name: name })
           : loaded.license ? t(locale, "reader.commentaryCredit", { name: name, license: loaded.license }) : "";
         status.hidden = !status.textContent;
       }).catch(function () {

@@ -26,22 +26,31 @@ ot-va-ot/
 │   ├── reader.py                   # Reading one chapter of the Tanakh: its verses, and the chapters on either…
 │   └── search.py                   # Verse matching.
 ├── data/
+│   ├── aggadat-bereshit.zip
 │   ├── daat-zekenim.zip
 │   ├── ibn-ezra.zip
 │   ├── kli-yakar.zip
+│   ├── lekach-tov.zip
 │   ├── malbim.zip
 │   ├── mekhilta.zip
 │   ├── metzudat-david.zip
+│   ├── midrash-aggadah.zip
+│   ├── midrash-rabbah.zip
+│   ├── midrash-tannaim.zip
 │   ├── onkelos.zip
 │   ├── or-hachaim.zip
 │   ├── parashot.json
 │   ├── ralbag.zip
 │   ├── rashbam.zip
+│   ├── sekhel-tov.zip
 │   ├── sforno.zip
+│   ├── sifrei-bamidbar.zip
 │   ├── sifrei-devarim.zip
 │   ├── tanakh.json.gz
 │   ├── tanchuma-buber.zip
-│   └── targum-jonathan.zip
+│   ├── tanchuma.zip
+│   ├── targum-jonathan.zip
+│   └── yalkut-shimoni.zip
 ├── docs/
 │   ├── HLD.md                      # High-level design — אות ואות
 │   ├── LLD.md                      # Low-level design — אות ואות

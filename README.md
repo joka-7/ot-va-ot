@@ -386,16 +386,25 @@ them (the Targumim, being translations, 2 to 4%), and in only a neighbouring ver
 at most 0.3%, which a one-verse shift would raise sharply. Rebuild one with
 `python -m scripts.build_commentaries --commentary onkelos` (or any other id).
 
-**Midrashim.** Mekhilta d'Rabbi Yishmael, Midrash Tanchuma (Buber) and Sifrei Devarim sit
-last in the same dropdown. A midrash is not indexed by verse, so each is lined up through
-Sefaria's table of links, which join a passage to the Torah verse it explains
-(`scripts/build_midrashim.py`, which reads the table's 18 files, about 700 MB, once). A
-link over more than 5 verses is skipped; a verse shows at most 6 passages, each cut at
-1,500 characters, headed by the passage's place in Hebrew. In the page a long note is cut
-off with a "show more" button (`clamp` in `GET /api/books`). Mekhilta is CC-BY-NC (the only
-version Sefaria has, credited on the page); the other two are Public Domain or CC0.
-Midrash Rabbah, Sifra and Sifrei Bamidbar are left out because Sefaria's only Hebrew
-version of each is licensed "unknown" or CC-BY-SA. Rebuild with
+**Midrashim.** Twelve midrashim sit last in the same dropdown: Mekhilta d'Rabbi Yishmael,
+Midrash Tanchuma (Buber and the usual one), Sifrei Devarim and Bamidbar, Midrash Rabbah (all five
+books), Yalkut Shimoni, Lekach Tov, Sekhel Tov, Midrash Aggadah, Midrash Tannaim and Aggadat
+Bereshit. A midrash is not indexed by verse, so each is lined up through Sefaria's table of links,
+which join a passage to the Torah verse it explains or quotes (`scripts/build_midrashim.py`, which
+reads the table's 18 files, about 700 MB, once). A midrash's own passages on a verse's book come
+first and ones on another book that only quote the verse after them; a link over more than 5
+verses is skipped; a verse shows at most 6 passages, each cut at 1,500 characters, headed by the
+passage's place in Hebrew. In the page a long note is cut off with a "show more" button (`clamp` in
+`GET /api/books`).
+
+Sefaria's own rule is that each text is licensed separately, in the `license` field of its version
+(`LICENSE.md` of its export). Here: Public Domain for Tanchuma, Sifrei Devarim, Lekach Tov, Sekhel
+Tov, Midrash Aggadah, Midrash Tannaim and Aggadat Bereshit; CC-BY-NC for Mekhilta and Yalkut
+Shimoni (credited on the page); CC-BY-SA for Sifrei Bamidbar (Wikisource's text, credited on the
+page, and its archive stays under that license). **Midrash Rabbah's only Hebrew version on
+Sefaria is labelled "unknown"** (the Torat Emet text): it is included on the owner's decision and
+the page says so in its credit line instead of naming a license. Sifra is left out for the same
+reason (its only version, Venice 1545, is "unknown") and so is Bereshit Rabbati. Rebuild with
 `python -m scripts.build_midrashim` (all) or `--midrash mekhilta`.
 
 ### Coming from Az Kavanu
