@@ -398,6 +398,14 @@ Midrash Rabbah, Sifra and Sifrei Bamidbar are left out because Sefaria's only He
 version of each is licensed "unknown" or CC-BY-SA. Rebuild with
 `python -m scripts.build_midrashim` (all) or `--midrash mekhilta`.
 
+### Coming from Az Kavanu
+
+Az Kavanu's link to a day's chapter carries `?kavanu=<track>&day=<date>`. The page keeps that for
+the tab only (`sessionStorage`) and drops it from the address; while it is kept the reader shows a
+"Done · back to Az Kavanu" button. It marks the chapter read, then opens `window.KAVANU_BASE`
+(`static/config.js`, a fixed address, never one taken from a link) with `#done=<track>&day=<date>`.
+A link whose track or day is not well formed is ignored.
+
 ### The weekly parasha (שניים מקרא ואחד תרגום)
 
 The **פרשה** tab cuts the week's portion into seven days, Saturday (ראשון) to Friday (שביעי), as
