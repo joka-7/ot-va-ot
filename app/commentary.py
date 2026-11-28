@@ -78,6 +78,15 @@ KNOWN_COMMENTARIES: tuple[Commentary, ...] = (
     _commentary("mekhilta", "מכילתא דרבי ישמעאל", "Mekhilta d'Rabbi Yishmael", clamp=True),
     _commentary("tanchuma-buber", "תנחומא (בובר)", "Midrash Tanchuma (Buber)", clamp=True),
     _commentary("sifrei-devarim", "ספרי דברים", "Sifrei Devarim", clamp=True),
+    _commentary("midrash-rabbah", "מדרש רבה", "Midrash Rabbah", clamp=True),
+    _commentary("sifrei-bamidbar", "ספרי במדבר", "Sifrei Bamidbar", clamp=True),
+    _commentary("yalkut-shimoni", "ילקוט שמעוני", "Yalkut Shimoni", clamp=True),
+    _commentary("lekach-tov", "לקח טוב", "Midrash Lekach Tov", clamp=True),
+    _commentary("sekhel-tov", "שכל טוב", "Midrash Sekhel Tov", clamp=True),
+    _commentary("midrash-aggadah", "מדרש אגדה", "Midrash Aggadah", clamp=True),
+    _commentary("midrash-tannaim", "מדרש תנאים", "Midrash Tannaim", clamp=True),
+    _commentary("aggadat-bereshit", "אגדת בראשית", "Aggadat Bereshit", clamp=True),
+    _commentary("tanchuma", "תנחומא", "Midrash Tanchuma", clamp=True),
 )
 
 
