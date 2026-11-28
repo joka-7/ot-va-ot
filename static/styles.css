@@ -1081,3 +1081,6 @@ mark.match { background: var(--name-bg);  color: var(--name);  font-weight: 700;
 .reader-range-note { margin: 0 0 .75rem; color: var(--text-soft); font-size: .9rem; }
 .reader-range-note .copy { margin-inline-start: .4rem; }
 #reader-page:not(.show-whole-chapter) .reader-verse-outside { display: none; }
+
+/* An English commentary (Rav Hirsch) in the verse's notes: left to right, in the body font. */
+.rashi-text[lang="en"] { font-family: var(--font); line-height: 1.6; text-align: start; }

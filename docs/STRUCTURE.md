@@ -28,6 +28,8 @@ ot-va-ot/
 ├── data/
 │   ├── aggadat-bereshit.zip
 │   ├── daat-zekenim.zip
+│   ├── haamek-davar.zip
+│   ├── hirsch.zip
 │   ├── ibn-ezra.zip
 │   ├── kli-yakar.zip
 │   ├── lekach-tov.zip
@@ -44,12 +46,14 @@ ot-va-ot/
 │   ├── rashbam.zip
 │   ├── sekhel-tov.zip
 │   ├── sforno.zip
+│   ├── siftei-chakhamim.zip
 │   ├── sifrei-bamidbar.zip
 │   ├── sifrei-devarim.zip
 │   ├── tanakh.json.gz
 │   ├── tanchuma-buber.zip
 │   ├── tanchuma.zip
 │   ├── targum-jonathan.zip
+│   ├── torah-temimah.zip
 │   └── yalkut-shimoni.zip
 ├── docs/
 │   ├── HLD.md                      # High-level design — אות ואות

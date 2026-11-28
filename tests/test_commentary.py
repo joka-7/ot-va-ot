@@ -94,6 +94,12 @@ class TestCommentaryStores:
 
 
 class TestCommentaryEndpoint:
+    def test_books_marks_rav_hirsch_as_english_and_the_rest_as_hebrew(self, client):
+        listed = {c["id"]: c for c in client.get("/api/books").json()["commentaries"]}
+
+        assert listed["hirsch"]["lang"] == "en"
+        assert "lang" not in listed["haamek-davar"]
+
     def test_books_lists_the_enabled_commentaries(self, client):
         listed = client.get("/api/books").json()["commentaries"]
         assert [c["id"] for c in listed] == ALL_IDS
