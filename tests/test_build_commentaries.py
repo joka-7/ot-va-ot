@@ -46,6 +46,61 @@ class TestAlign:
         assert build.align(text, counts, "Test") == expected
 
 
+class TestInlineFootnotes:
+    @pytest.mark.parametrize(
+        ("text", "expected"),
+        [
+            (
+                'x<sup class="footnote-marker">א</sup><i class="footnote">הערה</i>y',
+                "x<small>(א) הערה</small>y",
+            ),
+            ("no notes", "no notes"),
+        ],
+    )
+    def test_sets_an_embedded_footnote_in_place_as_small_text(self, text, expected):
+        assert build.inline_footnotes(text) == expected
+
+
+class TestBodyOf:
+    @pytest.mark.parametrize(
+        ("text", "expected"),
+        [
+            ({"": [["א"]], "Intro": ["ב"]}, [["א"]]),
+            ([["א"]], [["א"]]),
+            ({"Genesis": []}, {"Genesis": []}),
+        ],
+    )
+    def test_takes_the_chapters_from_under_the_empty_key_when_there_is_an_introduction(
+        self, text, expected
+    ):
+        assert build.body_of(text) == expected
+
+
+class TestBuildSectioned:
+    def test_gives_each_book_the_text_has_lined_up_with_the_verses(self, monkeypatch):
+        version = {"license": "Public Domain", "text": {"Genesis": [["א", "ב"]], "Exodus": []}}
+        monkeypatch.setattr(build, "choose_version", lambda base, spec: version)
+        spec = build.SPECS["siftei-chakhamim"]
+        leaf = {"categories": ["Tanakh"], "title": "Siftei Chakhamim"}
+        tanakh = {
+            "books": [
+                {"en": "Genesis", "he": "בראשית", "chapters": [[1, 1, 1]]},
+                {"en": "Exodus", "he": "שמות", "chapters": [[1]]},
+            ]
+        }
+
+        books = build.build_sectioned(spec, leaf, tanakh)
+
+        assert books == [
+            {
+                "en": "Genesis",
+                "he": "בראשית",
+                "license": "Public Domain",
+                "chapters": [["א", "ב", ""]],
+            }
+        ]
+
+
 class TestUsableText:
     @pytest.mark.parametrize(
         ("text", "verses"),

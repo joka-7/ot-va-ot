@@ -43,6 +43,7 @@ class Commentary:
     fr: str
     data_file: str  # under data/
     clamp: bool = False  # long notes, shown shortened with a "show more" control
+    lang: str = "he"  # the language of its text; one in English is shown left to right
 
     @property
     def data_path(self) -> Path:
@@ -52,13 +53,17 @@ class Commentary:
     def as_dict(self) -> dict[str, str | bool]:
         """The JSON shape of one entry in ``GET /api/books``'s ``commentaries``."""
         shape: dict[str, str | bool] = {"id": self.id, "he": self.he, "en": self.en, "fr": self.fr}
-        return {**shape, "clamp": True} if self.clamp else shape
+        if self.clamp:
+            shape["clamp"] = True
+        if self.lang != "he":
+            shape["lang"] = self.lang
+        return shape
 
 
 def _commentary(
-    id: str, he: str, en: str, fr: str | None = None, clamp: bool = False
+    id: str, he: str, en: str, fr: str | None = None, clamp: bool = False, lang: str = "he"
 ) -> Commentary:
-    return Commentary(id, he, en, fr or en, f"{id}.zip", clamp)
+    return Commentary(id, he, en, fr or en, f"{id}.zip", clamp, lang)
 
 
 # In the order the reader lists them: the translations, then the Rishonim, then the Acharonim,
@@ -75,6 +80,16 @@ KNOWN_COMMENTARIES: tuple[Commentary, ...] = (
     _commentary("or-hachaim", "אור החיים", "Or HaChaim"),
     _commentary("kli-yakar", "כלי יקר", "Kli Yakar"),
     _commentary("malbim", "מלבי״ם", "Malbim"),
+    _commentary("haamek-davar", "העמק דבר", "Ha'amek Davar", clamp=True),
+    _commentary("siftei-chakhamim", "שפתי חכמים", "Siftei Chakhamim", clamp=True),
+    _commentary("torah-temimah", "תורה תמימה", "Torah Temimah", clamp=True),
+    _commentary(
+        "hirsch",
+        "רש״ר הירש (אנגלית, תרגום I. Levy)",
+        "Rav Hirsch (English, tr. Isaac Levy)",
+        clamp=True,
+        lang="en",
+    ),
     _commentary("mekhilta", "מכילתא דרבי ישמעאל", "Mekhilta d'Rabbi Yishmael", clamp=True),
     _commentary("tanchuma-buber", "תנחומא (בובר)", "Midrash Tanchuma (Buber)", clamp=True),
     _commentary("sifrei-devarim", "ספרי דברים", "Sifrei Devarim", clamp=True),
