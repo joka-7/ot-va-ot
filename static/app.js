@@ -1922,7 +1922,10 @@
       }
       loaded.verses.forEach(function (verse) {
         var passage = el("details", "midrash-passage");
-        passage.appendChild(el("summary", null, t(locale, "reader.midrashOnVerse", { verse: String(verse.verse) })));
+        // Verses are numbered in letters in Hebrew, as in the reader itself.
+        var shown = data.verses.filter(function (own) { return own.verse === verse.verse; })[0];
+        var number = locale === "he" && shown ? shown.verseHe : String(verse.verse);
+        passage.appendChild(el("summary", null, t(locale, "reader.midrashOnVerse", { verse: number })));
         var content = hebrewSpan("div", "rashi-text", null);
         content.innerHTML = verse.text;
         passage.appendChild(content);
