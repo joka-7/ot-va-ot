@@ -440,7 +440,7 @@ once, kept per week in `localStorage`) and a "Read" link that opens the reader o
 verses only, with one line above them to show the whole chapter and back. Arrow buttons step a week back or on, and a "this week" button appears once you have moved away. Every week from 2025 to 2031 is a file served
 with the page, `static/weeks.json` (about 80 KB gzipped), equal to what the API answers for it, so the tab opens at once
 on a first visit even while the server sleeps; only a week outside it asks `/api/parasha` (kept on the device, with
-the eight after it). Rebuild it with `python -m scripts.build_weeks` (`tests/test_build_weeks.py` checks it equals the API).
+the eight after it). Three seconds after the page loads, the chapters this week's and next week's days read (up to 40) are fetched in the background, one at a time, and kept in IndexedDB as `ahead` items (apart from the 20 recent ones and from saved ones; ones no longer in those two weeks are dropped, and Data Saver skips it), so a day's "Read" opens at once, with its verses marked, even while the server sleeps. Rebuild it with `python -m scripts.build_weeks` (`tests/test_build_weeks.py` checks it equals the API).
 
 ### Saving, recent chapters, saved searches and download
 
