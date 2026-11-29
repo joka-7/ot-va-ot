@@ -1366,10 +1366,10 @@
   }
 
   function prefetchAheadChapters() {
-    if (navigator.connection && navigator.connection.saveData) return;
+    if (navigator.connection && navigator.connection.saveData) return Promise.resolve();
     var now = new Date();
     var nextWeek = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 7);
-    Promise.all([loadShippedWeeks(), savedAll()]).then(function (loaded) {
+    return savedDb().then(function () { return Promise.all([loadShippedWeeks(), savedAll()]); }).then(function (loaded) {
       var plans = [now, nextWeek].map(function (date) { return loaded[0][weekStartOf(date)]; }).filter(Boolean);
       var wanted = weekChapters(plans).slice(0, AHEAD_LIMIT);
       var held = {};
@@ -1386,7 +1386,19 @@
           });
         }, Promise.resolve()).then(function () { if (missing.length) askPersistentStorage(); });
       });
-    }).catch(function () { /* the next launch tries again; nothing here is needed to read */ });
+    });
+  }
+
+  // A server that is still waking answers after the page's own patience has run out, so the keep-ready
+  // run is tried again, a few times, while the page stays open.
+  var AHEAD_RETRY_MS = [15000, 30000, 60000, 60000, 120000, 120000];
+
+  function keepAheadReady(attempt) {
+    prefetchAheadChapters().catch(function (error) {
+      if (error && error.message === "no indexedDB") return; // nothing can be kept here: do not try again
+      var wait = AHEAD_RETRY_MS[attempt];
+      if (wait !== undefined) setTimeout(function () { keepAheadReady(attempt + 1); }, wait);
+    });
   }
 
   // Remember the item just read. A saved one keeps its saved state, date and commentaries
@@ -2813,7 +2825,7 @@
     .then(disarmHealthWaking);
 
   // Once the page has settled, keep the weeks' chapters ready on the device.
-  setTimeout(prefetchAheadChapters, 3000);
+  setTimeout(function () { keepAheadReady(0); }, 3000);
 
   var initialPosition = readerPositionFromHash();
   var initial = fromHash();
