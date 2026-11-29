@@ -1307,6 +1307,21 @@
     });
   }
 
+  // Ask the browser once not to clear this site's stored pages when it is short of space. It may
+  // refuse, or ask the visitor; asked once so a prompt is not repeated on every visit.
+  var PERSIST_ASKED_KEY = "pasuk-leshem:storage-persist-asked";
+
+  function askPersistentStorage() {
+    if (!(navigator.storage && navigator.storage.persist)) return;
+    try {
+      if (localStorage.getItem(PERSIST_ASKED_KEY)) return;
+      localStorage.setItem(PERSIST_ASKED_KEY, "1");
+    } catch (err) {
+      return; // no localStorage: nothing to remember the ask by, so none is made
+    }
+    navigator.storage.persist().catch(function () { /* the browser decides; reading is unaffected */ });
+  }
+
   // The chapters of this week and the next, fetched in the background and kept as `ahead` items,
   // so a day's reading opens at once even when the server is asleep. A chapter the visitor has
   // read or saved is never replaced, and reading an ahead chapter makes it an ordinary recent one.
@@ -1364,7 +1379,7 @@
               .then(function (response) { if (!response.ok) throw new Error("chapter " + response.status); return response.json(); })
               .then(keepAhead);
           });
-        }, Promise.resolve());
+        }, Promise.resolve()).then(function () { if (missing.length) askPersistentStorage(); });
       });
     }).catch(function () { /* the next launch tries again; nothing here is needed to read */ });
   }
