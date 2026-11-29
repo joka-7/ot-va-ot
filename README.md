@@ -398,7 +398,10 @@ with the verses (9 against 8). **Rav Hirsch is in English** (Isaac Levy's transl
 the one commentary the page sets left to right (`lang: "en"` in `GET /api/books`). All four are
 shown shortened with a "show more" button.
 
-**Midrashim.** Twelve midrashim sit last in the same dropdown: Mekhilta d'Rabbi Yishmael,
+**Midrashim.** Twelve midrashim (`kind: "midrash"` in `GET /api/books`) are not in the dropdown or under the
+verses: a closed block under a Torah chapter, "מדרשים על הפרק", opens to a row of them, one picked at a time (the
+last pick is kept in `localStorage`), and shows that midrash's passages as a list of verses, "על פסוק N", each
+opening on tap, long ones shortened. The twelve are: Mekhilta d'Rabbi Yishmael,
 Midrash Tanchuma (Buber and the usual one), Sifrei Devarim and Bamidbar, Midrash Rabbah (all five
 books), Yalkut Shimoni, Lekach Tov, Sekhel Tov, Midrash Aggadah, Midrash Tannaim and Aggadat
 Bereshit. A midrash is not indexed by verse, so each is lined up through Sefaria's table of links,
