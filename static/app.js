@@ -1207,6 +1207,7 @@
   var SAVED_DB_NAME = "pasuk-leshem";
   var SAVED_STORE = "saved";
   var RECENT_LIMIT = 20;
+  var AHEAD_LIMIT = 40; // chapters of the weeks ahead kept ready on the device
   var savedDbPromise = null;
   var savingNow = false; // a save or un-save is in progress
 
@@ -1297,13 +1298,75 @@
       var all = store.getAll();
       all.onsuccess = function () {
         ["chapter", "search"].forEach(function (kind) {
-          var recent = all.result.filter(function (item) { return !item.kept && (item.kind || "chapter") === kind; });
+          var recent = all.result.filter(function (item) { return !item.kept && !item.ahead && (item.kind || "chapter") === kind; });
           recent.sort(function (a, b) { return b.savedAt - a.savedAt; });
           recent.slice(RECENT_LIMIT).forEach(function (old) { store.delete(old.id); });
         });
       };
       return all;
     });
+  }
+
+  // The chapters of this week and the next, fetched in the background and kept as `ahead` items,
+  // so a day's reading opens at once even when the server is asleep. A chapter the visitor has
+  // read or saved is never replaced, and reading an ahead chapter makes it an ordinary recent one.
+  function keepAhead(data) {
+    return savedRequest("readwrite", function (store) {
+      var read = store.get(savedKey(data));
+      read.onsuccess = function () {
+        if (!read.result) store.put(Object.assign(savedItem(data, false), { ahead: true }));
+      };
+      return read;
+    });
+  }
+
+  function dropStaleAhead(wanted) {
+    return savedRequest("readwrite", function (store) {
+      var all = store.getAll();
+      all.onsuccess = function () {
+        all.result
+          .filter(function (item) { return item.ahead && wanted.indexOf(item.id) === -1; })
+          .forEach(function (item) { store.delete(item.id); });
+      };
+      return all;
+    });
+  }
+
+  // `[{ book, chapter }, ...]` for every chapter the days of these weekly plans read.
+  function weekChapters(plans) {
+    var found = [];
+    plans.forEach(function (plan) {
+      plan.days.forEach(function (day) {
+        for (var chapter = day.start.chapter; chapter <= day.end.chapter; chapter++) {
+          found.push({ book: day.book, chapter: chapter });
+        }
+      });
+    });
+    return found;
+  }
+
+  function prefetchAheadChapters() {
+    if (navigator.connection && navigator.connection.saveData) return;
+    var now = new Date();
+    var nextWeek = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 7);
+    Promise.all([loadShippedWeeks(), savedAll()]).then(function (loaded) {
+      var plans = [now, nextWeek].map(function (date) { return loaded[0][weekStartOf(date)]; }).filter(Boolean);
+      var wanted = weekChapters(plans).slice(0, AHEAD_LIMIT);
+      var held = {};
+      loaded[1].forEach(function (item) { held[item.id] = true; });
+      var missing = wanted.filter(function (item) { return !held[item.book + "|" + item.chapter]; });
+      return dropStaleAhead(wanted.map(function (item) { return item.book + "|" + item.chapter; })).then(function () {
+        // One at a time: the server may be waking, and the reader's own request should not queue behind many.
+        return missing.reduce(function (done, item) {
+          return done.then(function () {
+            var params = new URLSearchParams({ book: item.book, chapter: String(item.chapter) });
+            return apiFetch("/api/chapter?" + params.toString())
+              .then(function (response) { if (!response.ok) throw new Error("chapter " + response.status); return response.json(); })
+              .then(keepAhead);
+          });
+        }, Promise.resolve());
+      });
+    }).catch(function () { /* the next launch tries again; nothing here is needed to read */ });
   }
 
   // Remember the item just read. A saved one keeps its saved state, date and commentaries
@@ -2291,7 +2354,7 @@
 
   // Open `wanted` (a chapter linked to), or where the visitor left off. The copy of that chapter kept
   // on the device is drawn at once, so the first screen does not wait on a server that may be waking.
-  function openLastRead(wanted) {
+  function openLastRead(wanted, pushHash) {
     var position = wanted || loadReaderPosition();
     var key = position && position.book + "|" + position.chapter;
     savedAll()
@@ -2300,10 +2363,16 @@
       .then(function (kept) {
         if (kept) {
           showView("read");
+          // A day's verses, or a verse linked to, are marked in the copy as they are in the live page.
+          readerRange = wanted && wanted.verse && wanted.to
+            ? { book: wanted.book, from: { chapter: wanted.chapter, verse: wanted.verse }, to: wanted.to }
+            : null;
           openSaved(kept, true);
           deviceCopyKey = key;
+          // The address is set now, not once the server answers, so back and reload work without it.
+          if (pushHash && wanted && location.hash !== readerHash(wanted)) history.pushState(null, "", readerHash(wanted));
         }
-        openReader(wanted || null, false, true);
+        openReader(wanted || null, !!pushHash, true);
       });
   }
 
@@ -2507,7 +2576,7 @@
     link.href = readerHash(position);
     link.addEventListener("click", function (event) {
       event.preventDefault();
-      openReader(position, true);
+      openLastRead(position, true);
     });
     return link;
   }
@@ -2648,6 +2717,9 @@
     .then(function (r) { return r.json(); })
     .catch(function () {})
     .then(disarmHealthWaking);
+
+  // Once the page has settled, keep the weeks' chapters ready on the device.
+  setTimeout(prefetchAheadChapters, 3000);
 
   var initialPosition = readerPositionFromHash();
   var initial = fromHash();
