@@ -1097,3 +1097,19 @@ mark.match { background: var(--name-bg);  color: var(--name);  font-weight: 700;
 .midrash-chip[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-text); }
 .midrash-passage { border-inline-start: 3px solid var(--accent); padding: .1rem .7rem; margin: .4rem 0; }
 .midrash-passage > summary { cursor: pointer; color: var(--accent-text); font-size: .9rem; }
+
+/* The two actions that matter most to someone studying, spelled out: marking learned, and (only when
+   they came from Az Kavanu) going back there. Icons alone left both unclear on a phone. */
+.reader-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0 0 .9rem; }
+.abtn {
+  display: inline-flex; align-items: center; gap: .45rem; min-height: 40px; padding: 0 .9rem;
+  font: inherit; font-size: .9rem; font-weight: 600; color: var(--text-soft); cursor: pointer;
+  background: var(--surface); border: 1.5px solid var(--line); border-radius: 999px;
+}
+.abtn[hidden] { display: none; } /* its own display style would otherwise ignore hidden */
+.abtn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.abtn:hover:not(:disabled) { background: var(--surface-2); }
+.abtn:disabled { opacity: .4; cursor: default; }
+.abtn:focus-visible { outline: 2.5px solid var(--accent); outline-offset: 2px; }
+.abtn[aria-pressed="true"] { color: var(--accent-text); border-color: var(--accent); background: var(--accent-soft); }
+.abtn-kavanu { color: var(--accent-text); border-color: var(--accent); }
