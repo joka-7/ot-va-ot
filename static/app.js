@@ -2421,8 +2421,8 @@
     showReaderChapter({ book: readerPosition.book, chapter: Number(readerChapterSelect.value) }, true);
   });
 
-  // Left and right arrows, or a swipe, turn the page, in the direction of the buttons: with a
-  // right-to-left layout "next" is the one on the left. Not while typing, choosing, with a dialog
+  // Left and right arrows turn the page toward the button they point at: with a right-to-left layout
+  // "next" is the one on the left. A swipe goes the other way, as pages turn in a book. Not while typing, choosing, with a dialog
   // open, or when text is being selected.
   function turnReaderPage(forward) {
     if (!readerData || readerEl.hidden) return;
@@ -2461,7 +2461,8 @@
     var mostlySideways = Math.abs(dx) >= 70 && Math.abs(dx) >= Math.abs(dy) * 1.8;
     if (!quick || !mostlySideways) return;
     if (window.getSelection && String(window.getSelection())) return; // selecting text, not turning
-    turnReaderPage((dx < 0) === !readerPagesLeftToRight());
+    // A swipe turns the page as a book does: with a right-to-left layout, dragging to the right goes on.
+    turnReaderPage((dx < 0) === readerPagesLeftToRight());
   }, { passive: true });
 
   readerEl.addEventListener("click", function (event) {
