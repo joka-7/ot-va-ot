@@ -33,7 +33,7 @@ var I18N = (function () {
       "settings.app.shasRadarDesc": "חיפוש ולימוד בש״ס",
       "settings.app.kavanu": "אז קבענו",
       "settings.app.kavanuDesc": "מעקב לימוד ולוח זמנים",
-      "settings.app.kachMispar": "KachMispar",
+      "settings.app.kachMispar": "קח מספר",
       "settings.app.kachMisparDesc": "חיפוש שמות",
       "settings.close": "סגירה",
       "settings.languageHeading": "שפה",
