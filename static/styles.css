@@ -1084,3 +1084,7 @@ mark.match { background: var(--name-bg);  color: var(--name);  font-weight: 700;
 
 /* An English commentary (Rav Hirsch) in the verse's notes: left to right, in the body font. */
 .rashi-text[lang="en"] { font-family: var(--font); line-height: 1.6; text-align: start; }
+
+/* The sources and licenses of the shown commentaries, folded under one title. */
+.reader-sources { margin-top: 1rem; }
+.reader-sources > summary { cursor: pointer; color: var(--text-soft); font-size: .9rem; }

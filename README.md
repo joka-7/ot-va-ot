@@ -374,7 +374,8 @@ Targum Onkelos 5 books (the Torah), Targum Jonathan 26 (the Prophets and Torah),
 Metzudat David 31, Malbim 29, Ibn Ezra 22, Ralbag 11, Rashbam 5 (Torah), Da'at Zekenim
 5 (Torah), Sforno 4, Or HaChaim 4, Kli Yakar 4, and the five books of the Torah for each of
 Ha'amek Davar, Siftei Chakhamim, Torah Temimah and Rav Hirsch. A book a commentary does not cover shows
-"not available for this chapter". Left out because Sefaria's Hebrew text of them is
+"not available for this chapter". These lines and each commentary's credit sit together under one
+collapsed title at the foot of the chapter, "מקורות ורישיונות" (`reader.sources`). Left out because Sefaria's Hebrew text of them is
 licensed "unknown", restricted, or not per book: Radak, Ramban, Abarbanel,
 Ba'al HaTurim, Chizkuni, Rabbeinu Bahya and the Steinsaltz Tanakh (no Hebrew
 text in the export at all).

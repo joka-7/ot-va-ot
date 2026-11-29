@@ -1880,11 +1880,18 @@
   // The ticked commentaries other than Rashi, fetched one by one for the page just drawn.
   function showReaderCommentaries(data, bodies) {
     var render = ++readerRender;
+    // The credits and "not available" lines sit together under one title that opens on tap.
+    var sources = null;
     readerCommentaryList().forEach(function (commentary, order) {
       if (commentary.id === "rashi" || readerCommentaryChoice.indexOf(commentary.id) === -1) return;
       var name = commentaryName(commentary);
       var status = el("p", "attribution", t(locale, "reader.commentaryLoading", { name: name }));
-      readerPageEl.appendChild(status);
+      if (!sources) {
+        sources = el("details", "reader-sources");
+        sources.appendChild(el("summary", null, t(locale, "reader.sources")));
+        readerPageEl.appendChild(sources);
+      }
+      sources.appendChild(status);
       loadReaderCommentary(commentary.id, data).then(function (loaded) {
         if (render !== readerRender) return;
         loaded.verses.forEach(function (verse) {
