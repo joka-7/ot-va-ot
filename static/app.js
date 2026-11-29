@@ -685,6 +685,11 @@
     var ariaNodes = document.querySelectorAll("[data-i18n-aria-label]");
     for (var j = 0; j < ariaNodes.length; j++) {
       ariaNodes[j].setAttribute("aria-label", t(locale, ariaNodes[j].getAttribute("data-i18n-aria-label")));
+      // An icon with no text of its own says what it is when the pointer rests on it.
+      if (!ariaNodes[j].textContent.trim() && (!ariaNodes[j].title || ariaNodes[j].dataset.autoTitle)) {
+        ariaNodes[j].title = ariaNodes[j].getAttribute("aria-label");
+        ariaNodes[j].dataset.autoTitle = "1";
+      }
     }
 
     labelNiqqudKeys();
@@ -2415,6 +2420,49 @@
   readerChapterSelect.addEventListener("change", function () {
     showReaderChapter({ book: readerPosition.book, chapter: Number(readerChapterSelect.value) }, true);
   });
+
+  // Left and right arrows, or a swipe, turn the page, in the direction of the buttons: with a
+  // right-to-left layout "next" is the one on the left. Not while typing, choosing, with a dialog
+  // open, or when text is being selected.
+  function turnReaderPage(forward) {
+    if (!readerData || readerEl.hidden) return;
+    var target = forward ? readerData.next : readerData.previous;
+    if (target) goToReaderChapter(target);
+  }
+
+  function readerPagesLeftToRight() {
+    return document.documentElement.dir !== "rtl";
+  }
+
+  document.addEventListener("keydown", function (event) {
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.defaultPrevented) return;
+    if (document.querySelector("dialog[open]")) return;
+    if (event.target.closest && event.target.closest("input, select, textarea, [contenteditable]")) return;
+    // Arrow left is "next" when the layout runs right to left, "previous" when it runs left to right.
+    turnReaderPage((event.key === "ArrowLeft") === !readerPagesLeftToRight());
+  });
+
+  var readerSwipe = null;
+  readerEl.addEventListener("touchstart", function (event) {
+    var touch = event.touches[0];
+    var single = event.touches.length === 1;
+    var plain = !event.target.closest("select, input, textarea, button, summary, a, details[open] .reader-saved-panel");
+    readerSwipe = single && touch && plain ? { x: touch.clientX, y: touch.clientY, at: Date.now() } : null;
+  }, { passive: true });
+  readerEl.addEventListener("touchend", function (event) {
+    var start = readerSwipe;
+    readerSwipe = null;
+    var touch = event.changedTouches[0];
+    if (!start || !touch) return;
+    var dx = touch.clientX - start.x;
+    var dy = touch.clientY - start.y;
+    var quick = Date.now() - start.at < 600;
+    var mostlySideways = Math.abs(dx) >= 70 && Math.abs(dx) >= Math.abs(dy) * 1.8;
+    if (!quick || !mostlySideways) return;
+    if (window.getSelection && String(window.getSelection())) return; // selecting text, not turning
+    turnReaderPage((dx < 0) === !readerPagesLeftToRight());
+  }, { passive: true });
 
   readerEl.addEventListener("click", function (event) {
     if (!readerData) return;
