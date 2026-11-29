@@ -271,7 +271,8 @@ A verse:
 
 The **Read** tab (next to Search, in the header) opens a chapter to read straight
 through: pick a book and a chapter, or step with the previous/next chapter
-buttons, which run on across books (the last chapter of Genesis leads to Exodus 1)
+buttons, the left and right arrow keys, or a swipe (in the buttons' direction: with Hebrew, left is
+next; not while typing, choosing, with a dialog open, or selecting text), which run on across books (the last chapter of Genesis leads to Exodus 1)
 and stop only at the start and end of the Tanakh. The text is the same niqqud and
 cantillation as in search results. Each verse Rashi wrote on has a "פירוש רש״י"
 button that opens his comment, and the "רש״י" checkbox shows or hides those
