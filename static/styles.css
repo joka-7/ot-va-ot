@@ -125,6 +125,10 @@ body {
   object-fit: cover;
   background: rgba(255, 255, 255, .18);
 }
+/* On a laptop the logo is big enough to read its name. */
+@media (min-width: 900px) {
+  .app-icon { width: 7rem; height: 7rem; border-radius: 20px; }
+}
 .settings-btn {
   position: absolute;
   inset-inline-end: 0;
