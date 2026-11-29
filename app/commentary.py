@@ -44,6 +44,9 @@ class Commentary:
     data_file: str  # under data/
     clamp: bool = False  # long notes, shown shortened with a "show more" control
     lang: str = "he"  # the language of its text; one in English is shown left to right
+    kind: str = (
+        "commentary"  # "midrash": shown in its own block under the chapter, not under verses
+    )
 
     @property
     def data_path(self) -> Path:
@@ -57,13 +60,21 @@ class Commentary:
             shape["clamp"] = True
         if self.lang != "he":
             shape["lang"] = self.lang
+        if self.kind != "commentary":
+            shape["kind"] = self.kind
         return shape
 
 
 def _commentary(
-    id: str, he: str, en: str, fr: str | None = None, clamp: bool = False, lang: str = "he"
+    id: str,
+    he: str,
+    en: str,
+    fr: str | None = None,
+    clamp: bool = False,
+    lang: str = "he",
+    kind: str = "commentary",
 ) -> Commentary:
-    return Commentary(id, he, en, fr or en, f"{id}.zip", clamp, lang)
+    return Commentary(id, he, en, fr or en, f"{id}.zip", clamp, lang, kind)
 
 
 # In the order the reader lists them: the translations, then the Rishonim, then the Acharonim,
@@ -90,18 +101,22 @@ KNOWN_COMMENTARIES: tuple[Commentary, ...] = (
         clamp=True,
         lang="en",
     ),
-    _commentary("mekhilta", "מכילתא דרבי ישמעאל", "Mekhilta d'Rabbi Yishmael", clamp=True),
-    _commentary("tanchuma-buber", "תנחומא (בובר)", "Midrash Tanchuma (Buber)", clamp=True),
-    _commentary("sifrei-devarim", "ספרי דברים", "Sifrei Devarim", clamp=True),
-    _commentary("midrash-rabbah", "מדרש רבה", "Midrash Rabbah", clamp=True),
-    _commentary("sifrei-bamidbar", "ספרי במדבר", "Sifrei Bamidbar", clamp=True),
-    _commentary("yalkut-shimoni", "ילקוט שמעוני", "Yalkut Shimoni", clamp=True),
-    _commentary("lekach-tov", "לקח טוב", "Midrash Lekach Tov", clamp=True),
-    _commentary("sekhel-tov", "שכל טוב", "Midrash Sekhel Tov", clamp=True),
-    _commentary("midrash-aggadah", "מדרש אגדה", "Midrash Aggadah", clamp=True),
-    _commentary("midrash-tannaim", "מדרש תנאים", "Midrash Tannaim", clamp=True),
-    _commentary("aggadat-bereshit", "אגדת בראשית", "Aggadat Bereshit", clamp=True),
-    _commentary("tanchuma", "תנחומא", "Midrash Tanchuma", clamp=True),
+    _commentary(
+        "mekhilta", "מכילתא דרבי ישמעאל", "Mekhilta d'Rabbi Yishmael", clamp=True, kind="midrash"
+    ),
+    _commentary(
+        "tanchuma-buber", "תנחומא (בובר)", "Midrash Tanchuma (Buber)", clamp=True, kind="midrash"
+    ),
+    _commentary("sifrei-devarim", "ספרי דברים", "Sifrei Devarim", clamp=True, kind="midrash"),
+    _commentary("midrash-rabbah", "מדרש רבה", "Midrash Rabbah", clamp=True, kind="midrash"),
+    _commentary("sifrei-bamidbar", "ספרי במדבר", "Sifrei Bamidbar", clamp=True, kind="midrash"),
+    _commentary("yalkut-shimoni", "ילקוט שמעוני", "Yalkut Shimoni", clamp=True, kind="midrash"),
+    _commentary("lekach-tov", "לקח טוב", "Midrash Lekach Tov", clamp=True, kind="midrash"),
+    _commentary("sekhel-tov", "שכל טוב", "Midrash Sekhel Tov", clamp=True, kind="midrash"),
+    _commentary("midrash-aggadah", "מדרש אגדה", "Midrash Aggadah", clamp=True, kind="midrash"),
+    _commentary("midrash-tannaim", "מדרש תנאים", "Midrash Tannaim", clamp=True, kind="midrash"),
+    _commentary("aggadat-bereshit", "אגדת בראשית", "Aggadat Bereshit", clamp=True, kind="midrash"),
+    _commentary("tanchuma", "תנחומא", "Midrash Tanchuma", clamp=True, kind="midrash"),
 )
 
 

@@ -100,6 +100,13 @@ class TestCommentaryEndpoint:
         assert listed["hirsch"]["lang"] == "en"
         assert "lang" not in listed["haamek-davar"]
 
+    def test_books_marks_the_midrashim_so_the_page_shows_them_apart(self, client):
+        listed = {c["id"]: c for c in client.get("/api/books").json()["commentaries"]}
+
+        assert listed["midrash-rabbah"]["kind"] == "midrash"
+        assert listed["tanchuma"]["kind"] == "midrash"
+        assert "kind" not in listed["malbim"]
+
     def test_books_lists_the_enabled_commentaries(self, client):
         listed = client.get("/api/books").json()["commentaries"]
         assert [c["id"] for c in listed] == ALL_IDS
