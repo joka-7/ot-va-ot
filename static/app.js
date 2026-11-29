@@ -1797,9 +1797,15 @@
     }).catch(function () { readerToolsEl.hidden = true; });
   }
 
-  // Rashi comes with the chapter; the others are fetched, and listed by /api/books.
+  // Rashi comes with the chapter; the others are fetched, and listed by /api/books. The midrashim
+  // are listed apart: they are shown in their own block under the chapter, not under the verses.
   function readerCommentaryList() {
-    return [{ id: "rashi", he: "רש״י", en: "Rashi", fr: "Rachi" }].concat(readerCommentaries);
+    var notes = readerCommentaries.filter(function (commentary) { return commentary.kind !== "midrash"; });
+    return [{ id: "rashi", he: "רש״י", en: "Rashi", fr: "Rachi" }].concat(notes);
+  }
+
+  function readerMidrashList() {
+    return readerCommentaries.filter(function (commentary) { return commentary.kind === "midrash"; });
   }
 
   function commentaryName(commentary) {
@@ -1877,9 +1883,103 @@
     body.insertBefore(details, later);
   }
 
+  function commentaryCredit(loaded, name) {
+    if (loaded.license === "unknown") return t(locale, "reader.commentaryCreditUnknown", { name: name });
+    return loaded.license ? t(locale, "reader.commentaryCredit", { name: name, license: loaded.license }) : "";
+  }
+
+  var READER_MIDRASH_KEY = "pasuk-leshem:reader-midrash";
+
+  function loadMidrashChoice() {
+    try {
+      return localStorage.getItem(READER_MIDRASH_KEY) || "";
+    } catch (err) {
+      return ""; // private browsing: the block opens with none chosen
+    }
+  }
+
+  function saveMidrashChoice(id) {
+    try {
+      localStorage.setItem(READER_MIDRASH_KEY, id);
+    } catch (err) {
+      /* the choice holds until the page is reloaded */
+    }
+  }
+
+  // One midrash's passages on the chapter, each headed by the verse it is on. The text was limited
+  // at build time to <b>/<small>/<br>, as the commentaries' is.
+  function showMidrash(midrash, data, out, render) {
+    out.textContent = "";
+    var name = commentaryName(midrash);
+    var status = el("p", "attribution", t(locale, "reader.commentaryLoading", { name: name }));
+    out.appendChild(status);
+    loadReaderCommentary(midrash.id, data).then(function (loaded) {
+      if (render !== readerRender) return;
+      out.textContent = "";
+      if (!loaded.verses.length) {
+        out.appendChild(el("p", "attribution", t(locale, "reader.commentaryNone", { name: name })));
+        return;
+      }
+      loaded.verses.forEach(function (verse) {
+        var passage = el("details", "midrash-passage");
+        passage.appendChild(el("summary", null, t(locale, "reader.midrashOnVerse", { verse: String(verse.verse) })));
+        var content = hebrewSpan("div", "rashi-text", null);
+        content.innerHTML = verse.text;
+        passage.appendChild(content);
+        out.appendChild(passage);
+        clampNote(passage, content);
+      });
+      out.appendChild(el("p", "attribution", commentaryCredit(loaded, name)));
+    }).catch(function () {
+      if (render === readerRender) {
+        out.textContent = "";
+        out.appendChild(el("p", "attribution", t(locale, "reader.commentaryError", { name: name })));
+      }
+    });
+  }
+
+  // The block under the chapter that holds the midrashim: closed, with one to pick when opened.
+  function midrashBlock(data, render) {
+    var info = readerBookInfo(data.book.he);
+    var list = readerMidrashList();
+    if (!list.length || !info || info.section !== "תורה") return null;
+    var block = el("details", "reader-midrashim");
+    block.appendChild(el("summary", null, t(locale, "reader.midrashim")));
+    var chips = el("div", "midrash-chips");
+    var out = el("div", "midrash-out");
+    var chosen = loadMidrashChoice();
+    function choose(midrash) {
+      chosen = midrash.id;
+      saveMidrashChoice(chosen);
+      chips.querySelectorAll("button").forEach(function (chip) {
+        chip.setAttribute("aria-pressed", chip.dataset.id === chosen ? "true" : "false");
+      });
+      showMidrash(midrash, data, out, render);
+    }
+    list.forEach(function (midrash) {
+      var chip = el("button", "midrash-chip", commentaryName(midrash));
+      chip.type = "button";
+      chip.dataset.id = midrash.id;
+      chip.setAttribute("aria-pressed", "false");
+      chip.addEventListener("click", function () { choose(midrash); });
+      chips.appendChild(chip);
+    });
+    block.appendChild(chips);
+    block.appendChild(out);
+    // What was chosen last is shown again each time the block is opened on a chapter.
+    block.addEventListener("toggle", function () {
+      if (!block.open || out.hasChildNodes()) return;
+      var last = list.filter(function (midrash) { return midrash.id === chosen; })[0];
+      if (last) choose(last);
+    });
+    return block;
+  }
+
   // The ticked commentaries other than Rashi, fetched one by one for the page just drawn.
   function showReaderCommentaries(data, bodies) {
     var render = ++readerRender;
+    var midrashim = midrashBlock(data, render);
+    if (midrashim) readerPageEl.appendChild(midrashim);
     // The credits and "not available" lines sit together under one title that opens on tap.
     var sources = null;
     readerCommentaryList().forEach(function (commentary, order) {
@@ -1900,8 +2000,7 @@
         if (readerData === data) rememberRecent(data);
         status.textContent = !loaded.verses.length
           ? t(locale, "reader.commentaryNone", { name: name })
-          : loaded.license === "unknown" ? t(locale, "reader.commentaryCreditUnknown", { name: name })
-          : loaded.license ? t(locale, "reader.commentaryCredit", { name: name, license: loaded.license }) : "";
+          : commentaryCredit(loaded, name);
         status.hidden = !status.textContent;
       }).catch(function () {
         if (render === readerRender) status.textContent = t(locale, "reader.commentaryError", { name: name });
