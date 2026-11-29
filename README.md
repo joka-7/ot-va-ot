@@ -374,7 +374,8 @@ Targum Onkelos 5 books (the Torah), Targum Jonathan 26 (the Prophets and Torah),
 Metzudat David 31, Malbim 29, Ibn Ezra 22, Ralbag 11, Rashbam 5 (Torah), Da'at Zekenim
 5 (Torah), Sforno 4, Or HaChaim 4, Kli Yakar 4, and the five books of the Torah for each of
 Ha'amek Davar, Siftei Chakhamim, Torah Temimah and Rav Hirsch. A book a commentary does not cover shows
-"not available for this chapter". Left out because Sefaria's Hebrew text of them is
+"not available for this chapter". These lines and each commentary's credit sit together under one
+collapsed title at the foot of the chapter, "מקורות ורישיונות" (`reader.sources`). Left out because Sefaria's Hebrew text of them is
 licensed "unknown", restricted, or not per book: Radak, Ramban, Abarbanel,
 Ba'al HaTurim, Chizkuni, Rabbeinu Bahya and the Steinsaltz Tanakh (no Hebrew
 text in the export at all).
@@ -397,7 +398,10 @@ with the verses (9 against 8). **Rav Hirsch is in English** (Isaac Levy's transl
 the one commentary the page sets left to right (`lang: "en"` in `GET /api/books`). All four are
 shown shortened with a "show more" button.
 
-**Midrashim.** Twelve midrashim sit last in the same dropdown: Mekhilta d'Rabbi Yishmael,
+**Midrashim.** Twelve midrashim (`kind: "midrash"` in `GET /api/books`) are not in the dropdown or under the
+verses: a closed block under a Torah chapter, "מדרשים על הפרק", opens to a row of them, one picked at a time (the
+last pick is kept in `localStorage`), and shows that midrash's passages as a list of verses, "על פסוק N", each
+opening on tap, long ones shortened. The twelve are: Mekhilta d'Rabbi Yishmael,
 Midrash Tanchuma (Buber and the usual one), Sifrei Devarim and Bamidbar, Midrash Rabbah (all five
 books), Yalkut Shimoni, Lekach Tov, Sekhel Tov, Midrash Aggadah, Midrash Tannaim and Aggadat
 Bereshit. A midrash is not indexed by verse, so each is lined up through Sefaria's table of links,

@@ -1084,3 +1084,16 @@ mark.match { background: var(--name-bg);  color: var(--name);  font-weight: 700;
 
 /* An English commentary (Rav Hirsch) in the verse's notes: left to right, in the body font. */
 .rashi-text[lang="en"] { font-family: var(--font); line-height: 1.6; text-align: start; }
+
+/* The sources and licenses of the shown commentaries, folded under one title. */
+.reader-sources { margin-top: 1rem; }
+.reader-sources > summary { cursor: pointer; color: var(--text-soft); font-size: .9rem; }
+
+/* The midrashim on a chapter: one block under it, one midrash picked at a time. */
+.reader-midrashim { margin-top: 1rem; }
+.reader-midrashim > summary { cursor: pointer; font-weight: 700; }
+.midrash-chips { display: flex; flex-wrap: wrap; gap: .4rem; margin: .6rem 0; }
+.midrash-chip { font: inherit; font-size: .85rem; padding: .15rem .7rem; border: 1px solid var(--line); border-radius: 99px; background: var(--surface-2); color: var(--text-soft); cursor: pointer; }
+.midrash-chip[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-text); }
+.midrash-passage { border-inline-start: 3px solid var(--accent); padding: .1rem .7rem; margin: .4rem 0; }
+.midrash-passage > summary { cursor: pointer; color: var(--accent-text); font-size: .9rem; }
