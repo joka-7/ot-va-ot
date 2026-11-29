@@ -2182,6 +2182,35 @@
     });
   }
 
+  // Apps and sites that go further with the same text, shown folded under the page. External
+  // addresses, fixed here: nothing in a link or a response chooses where these go.
+  var STUDY_LINKS = {
+    tanakh: [
+      ["steinsaltzStudy", "https://play.google.com/store/apps/details?id=app.steinsaltz.study"],
+      ["steinsaltzTanakh", "https://play.google.com/store/apps/details?id=il.ac.cet.ntn"],
+      ["n929", "https://www.929.org.il/p/home"],
+    ],
+  };
+
+  function appendStudyLinks(kind) {
+    var links = STUDY_LINKS[kind];
+    var fold = el("details", "study-links");
+    fold.appendChild(el("summary", null, t(locale, "reader.moreStudy")));
+    var list = el("ul", "settings-apps");
+    links.forEach(function (link) {
+      var item = el("li");
+      var anchor = el("a");
+      anchor.href = link[1];
+      anchor.target = "_blank";
+      anchor.rel = "noopener noreferrer";
+      anchor.appendChild(el("span", "settings-app-name", t(locale, "studyLink." + link[0])));
+      item.appendChild(anchor);
+      list.appendChild(item);
+    });
+    fold.appendChild(list);
+    readerPageEl.appendChild(fold);
+  }
+
   function renderReaderChapter(data) {
     readerPageEl.textContent = "";
     readerCitationEl.textContent = data.ref;
@@ -2201,6 +2230,7 @@
       readerPageEl.appendChild(row);
     });
     showReaderCommentaries(data, bodies);
+    appendStudyLinks("tanakh");
     // Redrawn for Rashi or a language switch: keep the mark, without scrolling again.
     if (readerRange) markReaderRange(data);
     else if (readerPosition && readerPosition.verse) markReaderTarget(readerPosition.verse);

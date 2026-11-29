@@ -28,6 +28,10 @@ var I18N = (function () {
 
       "settings.button": "הגדרות",
       "settings.heading": "הגדרות",
+      "reader.moreStudy": "עוד ללימוד באפליקציות ובאתרים",
+      "studyLink.steinsaltzStudy": "שטיינזלץ — משנה ותנ״ך (אפליקציה)",
+      "studyLink.steinsaltzTanakh": "שטיינזלץ — תנ״ך (אפליקציה)",
+      "studyLink.n929": "929 (אתר)",
       "settings.appsHeading": "האפליקציות שלי",
       "settings.app.shasRadar": "ש״ס רדאר",
       "settings.app.shasRadarDesc": "חיפוש ולימוד בש״ס",
@@ -218,6 +222,10 @@ var I18N = (function () {
 
       "settings.button": "Settings",
       "settings.heading": "Settings",
+      "reader.moreStudy": "More to study with",
+      "studyLink.steinsaltzStudy": "Steinsaltz — Mishnah and Tanakh (app)",
+      "studyLink.steinsaltzTanakh": "Steinsaltz — Tanakh (app)",
+      "studyLink.n929": "929 (website)",
       "settings.appsHeading": "My other apps",
       "settings.app.shasRadar": "Shas Radar",
       "settings.app.shasRadarDesc": "Search and study in the Talmud",
@@ -408,6 +416,10 @@ var I18N = (function () {
 
       "settings.button": "Paramètres",
       "settings.heading": "Paramètres",
+      "reader.moreStudy": "Pour étudier avec",
+      "studyLink.steinsaltzStudy": "Steinsaltz — Michna et Tanakh (appli)",
+      "studyLink.steinsaltzTanakh": "Steinsaltz — Tanakh (appli)",
+      "studyLink.n929": "929 (site)",
       "settings.appsHeading": "Mes autres applications",
       "settings.app.shasRadar": "Shas Radar",
       "settings.app.shasRadarDesc": "Recherche et étude dans le Talmud",
