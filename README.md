@@ -271,8 +271,8 @@ A verse:
 
 The **Read** tab (next to Search, in the header) opens a chapter to read straight
 through: pick a book and a chapter, or step with the previous/next chapter
-buttons, the left and right arrow keys, or a swipe (in the buttons' direction: with Hebrew, left is
-next; not while typing, choosing, with a dialog open, or selecting text), which run on across books (the last chapter of Genesis leads to Exodus 1)
+buttons, the left and right arrow keys (toward the button: with Hebrew, left is next), or a swipe (as a
+book turns: with Hebrew, swiping right is next; not while typing, choosing, with a dialog open, or selecting text), which run on across books (the last chapter of Genesis leads to Exodus 1)
 and stop only at the start and end of the Tanakh. The text is the same niqqud and
 cantillation as in search results. Each verse Rashi wrote on has a "פירוש רש״י"
 button that opens his comment, and the "רש״י" checkbox shows or hides those
@@ -429,7 +429,7 @@ Az Kavanu's link to a day's chapter carries `?kavanu=<track>&day=<date>`. The pa
 the tab only (`sessionStorage`) and drops it from the address; while it is kept the reader shows a
 "Done · back to Az Kavanu" button. It marks the chapter read, then opens `window.KAVANU_BASE`
 (`static/config.js`, a fixed address, never one taken from a link) with `#done=<track>&day=<date>`.
-A link whose track or day is not well formed is ignored. The settings dialog also lists the author's other apps (Shas Radar, Az Kavanu and KachMispar (קח מספר), the names site) as links that open in a new tab; their addresses are in `static/index.html`.
+A link whose track or day is not well formed is ignored. Under every chapter, a folded "עוד ללימוד באפליקציות ובאתרים" lists external links that open in a new tab (fixed in `static/app.js`, `STUDY_LINKS`): the Steinsaltz Mishnah and Tanakh app, the Steinsaltz Tanakh app and 929. The settings dialog also lists the author's other apps (Shas Radar, Az Kavanu and KachMispar (קח מספר), the names site) as links that open in a new tab; their addresses are in `static/index.html`.
 
 ### The weekly parasha (שניים מקרא ואחד תרגום)
 
@@ -441,7 +441,7 @@ once, kept per week in `localStorage`) and a "Read" link that opens the reader o
 verses only, with one line above them to show the whole chapter and back. Arrow buttons step a week back or on, and a "this week" button appears once you have moved away. Every week from 2025 to 2031 is a file served
 with the page, `static/weeks.json` (about 80 KB gzipped), equal to what the API answers for it, so the tab opens at once
 on a first visit even while the server sleeps; only a week outside it asks `/api/parasha` (kept on the device, with
-the eight after it). Three seconds after the page loads, the chapters this week's and next week's days read (up to 40) are fetched in the background, one at a time, and kept in IndexedDB as `ahead` items (apart from the 20 recent ones and from saved ones; ones no longer in those two weeks are dropped, and Data Saver skips it), so a day's "Read" opens at once, with its verses marked, even while the server sleeps. The first time it stores anything, the page also asks the browser once to keep this site's storage (`navigator.storage.persist()`) so it is not cleared when space runs short; the browser may refuse. Rebuild it with `python -m scripts.build_weeks` (`tests/test_build_weeks.py` checks it equals the API).
+the eight after it). Three seconds after the page loads, the chapters this week's and next week's days read (up to 40) are fetched in the background, one at a time, and kept in IndexedDB as `ahead` items (apart from the 20 recent ones and from saved ones; ones no longer in those two weeks are dropped, and Data Saver skips it) If the server is still waking and the requests fail, the run is tried again after 15 s, 30 s, 1 min, 1 min, 2 min and 2 min while the page stays open., so a day's "Read" opens at once, with its verses marked, even while the server sleeps. The first time it stores anything, the page also asks the browser once to keep this site's storage (`navigator.storage.persist()`) so it is not cleared when space runs short; the browser may refuse. Rebuild it with `python -m scripts.build_weeks` (`tests/test_build_weeks.py` checks it equals the API).
 
 ### Saving, recent chapters, saved searches and download
 
