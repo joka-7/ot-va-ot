@@ -1366,10 +1366,10 @@
   }
 
   function prefetchAheadChapters() {
-    if (navigator.connection && navigator.connection.saveData) return;
+    if (navigator.connection && navigator.connection.saveData) return Promise.resolve();
     var now = new Date();
     var nextWeek = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 7);
-    Promise.all([loadShippedWeeks(), savedAll()]).then(function (loaded) {
+    return savedDb().then(function () { return Promise.all([loadShippedWeeks(), savedAll()]); }).then(function (loaded) {
       var plans = [now, nextWeek].map(function (date) { return loaded[0][weekStartOf(date)]; }).filter(Boolean);
       var wanted = weekChapters(plans).slice(0, AHEAD_LIMIT);
       var held = {};
@@ -1386,7 +1386,19 @@
           });
         }, Promise.resolve()).then(function () { if (missing.length) askPersistentStorage(); });
       });
-    }).catch(function () { /* the next launch tries again; nothing here is needed to read */ });
+    });
+  }
+
+  // A server that is still waking answers after the page's own patience has run out, so the keep-ready
+  // run is tried again, a few times, while the page stays open.
+  var AHEAD_RETRY_MS = [15000, 30000, 60000, 60000, 120000, 120000];
+
+  function keepAheadReady(attempt) {
+    prefetchAheadChapters().catch(function (error) {
+      if (error && error.message === "no indexedDB") return; // nothing can be kept here: do not try again
+      var wait = AHEAD_RETRY_MS[attempt];
+      if (wait !== undefined) setTimeout(function () { keepAheadReady(attempt + 1); }, wait);
+    });
   }
 
   // Remember the item just read. A saved one keeps its saved state, date and commentaries
@@ -2182,6 +2194,35 @@
     });
   }
 
+  // Apps and sites that go further with the same text, shown folded under the page. External
+  // addresses, fixed here: nothing in a link or a response chooses where these go.
+  var STUDY_LINKS = {
+    tanakh: [
+      ["steinsaltzStudy", "https://play.google.com/store/apps/details?id=app.steinsaltz.study"],
+      ["steinsaltzTanakh", "https://play.google.com/store/apps/details?id=il.ac.cet.ntn"],
+      ["n929", "https://www.929.org.il/p/home"],
+    ],
+  };
+
+  function appendStudyLinks(kind) {
+    var links = STUDY_LINKS[kind];
+    var fold = el("details", "study-links");
+    fold.appendChild(el("summary", null, t(locale, "reader.moreStudy")));
+    var list = el("ul", "settings-apps");
+    links.forEach(function (link) {
+      var item = el("li");
+      var anchor = el("a");
+      anchor.href = link[1];
+      anchor.target = "_blank";
+      anchor.rel = "noopener noreferrer";
+      anchor.appendChild(el("span", "settings-app-name", t(locale, "studyLink." + link[0])));
+      item.appendChild(anchor);
+      list.appendChild(item);
+    });
+    fold.appendChild(list);
+    readerPageEl.appendChild(fold);
+  }
+
   function renderReaderChapter(data) {
     readerPageEl.textContent = "";
     readerCitationEl.textContent = data.ref;
@@ -2201,6 +2242,7 @@
       readerPageEl.appendChild(row);
     });
     showReaderCommentaries(data, bodies);
+    appendStudyLinks("tanakh");
     // Redrawn for Rashi or a language switch: keep the mark, without scrolling again.
     if (readerRange) markReaderRange(data);
     else if (readerPosition && readerPosition.verse) markReaderTarget(readerPosition.verse);
@@ -2421,8 +2463,8 @@
     showReaderChapter({ book: readerPosition.book, chapter: Number(readerChapterSelect.value) }, true);
   });
 
-  // Left and right arrows, or a swipe, turn the page, in the direction of the buttons: with a
-  // right-to-left layout "next" is the one on the left. Not while typing, choosing, with a dialog
+  // Left and right arrows turn the page toward the button they point at: with a right-to-left layout
+  // "next" is the one on the left. A swipe goes the other way, as pages turn in a book. Not while typing, choosing, with a dialog
   // open, or when text is being selected.
   function turnReaderPage(forward) {
     if (!readerData || readerEl.hidden) return;
@@ -2461,7 +2503,8 @@
     var mostlySideways = Math.abs(dx) >= 70 && Math.abs(dx) >= Math.abs(dy) * 1.8;
     if (!quick || !mostlySideways) return;
     if (window.getSelection && String(window.getSelection())) return; // selecting text, not turning
-    turnReaderPage((dx < 0) === !readerPagesLeftToRight());
+    // A swipe turns the page as a book does: with a right-to-left layout, dragging to the right goes on.
+    turnReaderPage((dx < 0) === readerPagesLeftToRight());
   }, { passive: true });
 
   readerEl.addEventListener("click", function (event) {
@@ -2782,7 +2825,7 @@
     .then(disarmHealthWaking);
 
   // Once the page has settled, keep the weeks' chapters ready on the device.
-  setTimeout(prefetchAheadChapters, 3000);
+  setTimeout(function () { keepAheadReady(0); }, 3000);
 
   var initialPosition = readerPositionFromHash();
   var initial = fromHash();
