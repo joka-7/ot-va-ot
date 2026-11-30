@@ -1365,6 +1365,43 @@
     return found;
   }
 
+  // The Torah's chapters are also files served with the page (scripts/build_chapters.py), one a book,
+  // named by the book's English name: the keep-ready run reads them first, so it needs no server.
+  var STATIC_CHAPTER_BOOKS = {
+    "בראשית": "Genesis",
+    "שמות": "Exodus",
+    "ויקרא": "Leviticus",
+    "במדבר": "Numbers",
+    "דברים": "Deuteronomy",
+  };
+  var shippedBooks = {};
+
+  function loadShippedBook(english) {
+    if (!shippedBooks[english]) {
+      shippedBooks[english] = fetch("chapters/" + english + ".json").then(function (response) {
+        if (!response.ok) throw new Error("chapter file " + response.status);
+        return response.json();
+      });
+      shippedBooks[english].catch(function () { delete shippedBooks[english]; }); // tried again next time
+    }
+    return shippedBooks[english];
+  }
+
+  function fetchAheadChapter(item) {
+    var english = STATIC_CHAPTER_BOOKS[item.book];
+    var shipped = english
+      ? loadShippedBook(english).then(function (book) {
+        if (!book[item.chapter]) throw new Error("no chapter " + item.chapter + " in the file");
+        return book[item.chapter];
+      })
+      : Promise.reject(new Error("no chapter file for " + item.book));
+    return shipped.catch(function () {
+      var params = new URLSearchParams({ book: item.book, chapter: String(item.chapter) });
+      return apiFetch("/api/chapter?" + params.toString())
+        .then(function (response) { if (!response.ok) throw new Error("chapter " + response.status); return response.json(); });
+    });
+  }
+
   function prefetchAheadChapters() {
     if (navigator.connection && navigator.connection.saveData) return Promise.resolve();
     var now = new Date();
@@ -1378,12 +1415,7 @@
       return dropStaleAhead(wanted.map(function (item) { return item.book + "|" + item.chapter; })).then(function () {
         // One at a time: the server may be waking, and the reader's own request should not queue behind many.
         return missing.reduce(function (done, item) {
-          return done.then(function () {
-            var params = new URLSearchParams({ book: item.book, chapter: String(item.chapter) });
-            return apiFetch("/api/chapter?" + params.toString())
-              .then(function (response) { if (!response.ok) throw new Error("chapter " + response.status); return response.json(); })
-              .then(keepAhead);
-          });
+          return done.then(function () { return fetchAheadChapter(item).then(keepAhead); });
         }, Promise.resolve()).then(function () { if (missing.length) askPersistentStorage(); });
       });
     });
