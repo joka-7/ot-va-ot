@@ -1365,8 +1365,8 @@
     return found;
   }
 
-  // The Torah's chapters are also files served with the page (scripts/build_chapters.py), named by the
-  // English name of the book: the keep-ready run reads them first, so it needs no server.
+  // The Torah's chapters are also files served with the page (scripts/build_chapters.py), one a book,
+  // named by the book's English name: the keep-ready run reads them first, so it needs no server.
   var STATIC_CHAPTER_BOOKS = {
     "בראשית": "Genesis",
     "שמות": "Exodus",
@@ -1374,13 +1374,25 @@
     "במדבר": "Numbers",
     "דברים": "Deuteronomy",
   };
+  var shippedBooks = {};
+
+  function loadShippedBook(english) {
+    if (!shippedBooks[english]) {
+      shippedBooks[english] = fetch("chapters/" + english + ".json").then(function (response) {
+        if (!response.ok) throw new Error("chapter file " + response.status);
+        return response.json();
+      });
+      shippedBooks[english].catch(function () { delete shippedBooks[english]; }); // tried again next time
+    }
+    return shippedBooks[english];
+  }
 
   function fetchAheadChapter(item) {
     var english = STATIC_CHAPTER_BOOKS[item.book];
     var shipped = english
-      ? fetch("chapters/" + english + "-" + item.chapter + ".json").then(function (response) {
-        if (!response.ok) throw new Error("chapter file " + response.status);
-        return response.json();
+      ? loadShippedBook(english).then(function (book) {
+        if (!book[item.chapter]) throw new Error("no chapter " + item.chapter + " in the file");
+        return book[item.chapter];
       })
       : Promise.reject(new Error("no chapter file for " + item.book));
     return shipped.catch(function () {
