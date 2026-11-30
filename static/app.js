@@ -668,28 +668,7 @@
 
   // --- Language switching ------------------------------------------------------
 
-  // The author's other apps, listed in settings; this one is left out. Fixed addresses, never taken from a link.
-  var OTHER_APPS = [{"id": "shasRadar", "url": "https://shas-radar.vercel.app"}, {"id": "otVaOt", "url": "https://ot-va-ot.vercel.app"}, {"id": "helechVaRuach", "url": "https://helech-va-ruach.vercel.app"}, {"id": "azKavanu", "url": "https://kavanu-yahad.vercel.app"}];
-
-  function renderOtherApps() {
-    var list = document.getElementById("settings-apps");
-    list.textContent = "";
-    OTHER_APPS.forEach(function (app) {
-      if (app.id === "otVaOt") return;
-      var item = document.createElement("li");
-      var link = document.createElement("a");
-      link.href = app.url;
-      link.target = "_blank";
-      link.rel = "noopener noreferrer";
-      link.appendChild(el("span", "settings-app-name", t(locale, "apps." + app.id + ".name")));
-      link.appendChild(el("span", "settings-app-desc", t(locale, "apps." + app.id + ".desc")));
-      item.appendChild(link);
-      list.appendChild(item);
-    });
-  }
-
   function applyStaticTranslations() {
-    renderOtherApps();
     document.documentElement.lang = locale;
     document.documentElement.dir = DIR[locale];
     document.title = t(locale, "doc.title");
@@ -706,6 +685,11 @@
     var ariaNodes = document.querySelectorAll("[data-i18n-aria-label]");
     for (var j = 0; j < ariaNodes.length; j++) {
       ariaNodes[j].setAttribute("aria-label", t(locale, ariaNodes[j].getAttribute("data-i18n-aria-label")));
+      // An icon with no text of its own says what it is when the pointer rests on it.
+      if (!ariaNodes[j].textContent.trim() && (!ariaNodes[j].title || ariaNodes[j].dataset.autoTitle)) {
+        ariaNodes[j].title = ariaNodes[j].getAttribute("aria-label");
+        ariaNodes[j].dataset.autoTitle = "1";
+      }
     }
 
     labelNiqqudKeys();
@@ -1381,11 +1365,48 @@
     return found;
   }
 
+  // The Torah's chapters are also files served with the page (scripts/build_chapters.py), one a book,
+  // named by the book's English name: the keep-ready run reads them first, so it needs no server.
+  var STATIC_CHAPTER_BOOKS = {
+    "בראשית": "Genesis",
+    "שמות": "Exodus",
+    "ויקרא": "Leviticus",
+    "במדבר": "Numbers",
+    "דברים": "Deuteronomy",
+  };
+  var shippedBooks = {};
+
+  function loadShippedBook(english) {
+    if (!shippedBooks[english]) {
+      shippedBooks[english] = fetch("chapters/" + english + ".json").then(function (response) {
+        if (!response.ok) throw new Error("chapter file " + response.status);
+        return response.json();
+      });
+      shippedBooks[english].catch(function () { delete shippedBooks[english]; }); // tried again next time
+    }
+    return shippedBooks[english];
+  }
+
+  function fetchAheadChapter(item) {
+    var english = STATIC_CHAPTER_BOOKS[item.book];
+    var shipped = english
+      ? loadShippedBook(english).then(function (book) {
+        if (!book[item.chapter]) throw new Error("no chapter " + item.chapter + " in the file");
+        return book[item.chapter];
+      })
+      : Promise.reject(new Error("no chapter file for " + item.book));
+    return shipped.catch(function () {
+      var params = new URLSearchParams({ book: item.book, chapter: String(item.chapter) });
+      return apiFetch("/api/chapter?" + params.toString())
+        .then(function (response) { if (!response.ok) throw new Error("chapter " + response.status); return response.json(); });
+    });
+  }
+
   function prefetchAheadChapters() {
-    if (navigator.connection && navigator.connection.saveData) return;
+    if (navigator.connection && navigator.connection.saveData) return Promise.resolve();
     var now = new Date();
     var nextWeek = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 7);
-    Promise.all([loadShippedWeeks(), savedAll()]).then(function (loaded) {
+    return savedDb().then(function () { return Promise.all([loadShippedWeeks(), savedAll()]); }).then(function (loaded) {
       var plans = [now, nextWeek].map(function (date) { return loaded[0][weekStartOf(date)]; }).filter(Boolean);
       var wanted = weekChapters(plans).slice(0, AHEAD_LIMIT);
       var held = {};
@@ -1394,15 +1415,22 @@
       return dropStaleAhead(wanted.map(function (item) { return item.book + "|" + item.chapter; })).then(function () {
         // One at a time: the server may be waking, and the reader's own request should not queue behind many.
         return missing.reduce(function (done, item) {
-          return done.then(function () {
-            var params = new URLSearchParams({ book: item.book, chapter: String(item.chapter) });
-            return apiFetch("/api/chapter?" + params.toString())
-              .then(function (response) { if (!response.ok) throw new Error("chapter " + response.status); return response.json(); })
-              .then(keepAhead);
-          });
+          return done.then(function () { return fetchAheadChapter(item).then(keepAhead); });
         }, Promise.resolve()).then(function () { if (missing.length) askPersistentStorage(); });
       });
-    }).catch(function () { /* the next launch tries again; nothing here is needed to read */ });
+    });
+  }
+
+  // A server that is still waking answers after the page's own patience has run out, so the keep-ready
+  // run is tried again, a few times, while the page stays open.
+  var AHEAD_RETRY_MS = [15000, 30000, 60000, 60000, 120000, 120000];
+
+  function keepAheadReady(attempt) {
+    prefetchAheadChapters().catch(function (error) {
+      if (error && error.message === "no indexedDB") return; // nothing can be kept here: do not try again
+      var wait = AHEAD_RETRY_MS[attempt];
+      if (wait !== undefined) setTimeout(function () { keepAheadReady(attempt + 1); }, wait);
+    });
   }
 
   // Remember the item just read. A saved one keeps its saved state, date and commentaries
@@ -1431,6 +1459,7 @@
   // marking a page done never touches what is saved or recently read.
   var DONE_STORAGE_KEY = "pasuk-leshem:done";
   var readerDoneBtn = document.getElementById("reader-done");
+  var readerDoneLabel = document.getElementById("reader-done-label");
 
   function readDone() {
     try {
@@ -1445,8 +1474,7 @@
     readerDoneBtn.disabled = !readerData;
     var done = !!readerData && !!readDone()[savedKey(readerData)];
     readerDoneBtn.setAttribute("aria-pressed", done ? "true" : "false");
-    readerDoneBtn.setAttribute("aria-label", t(locale, "reader.done"));
-    readerDoneBtn.title = t(locale, done ? "reader.doneMarked" : "reader.done");
+    readerDoneLabel.textContent = t(locale, done ? "reader.doneMarked" : "reader.done");
     readerKavanuBtn.hidden = !readKavanuContext() || !readerData;
     readerKavanuBtn.title = t(locale, "reader.kavanuDone");
   }
@@ -2198,6 +2226,35 @@
     });
   }
 
+  // Apps and sites that go further with the same text, shown folded under the page. External
+  // addresses, fixed here: nothing in a link or a response chooses where these go.
+  var STUDY_LINKS = {
+    tanakh: [
+      ["steinsaltzStudy", "https://play.google.com/store/apps/details?id=app.steinsaltz.study"],
+      ["steinsaltzTanakh", "https://play.google.com/store/apps/details?id=il.ac.cet.ntn"],
+      ["n929", "https://www.929.org.il/p/home"],
+    ],
+  };
+
+  function appendStudyLinks(kind) {
+    var links = STUDY_LINKS[kind];
+    var fold = el("details", "study-links");
+    fold.appendChild(el("summary", null, t(locale, "reader.moreStudy")));
+    var list = el("ul", "settings-apps");
+    links.forEach(function (link) {
+      var item = el("li");
+      var anchor = el("a");
+      anchor.href = link[1];
+      anchor.target = "_blank";
+      anchor.rel = "noopener noreferrer";
+      anchor.appendChild(el("span", "settings-app-name", t(locale, "studyLink." + link[0])));
+      item.appendChild(anchor);
+      list.appendChild(item);
+    });
+    fold.appendChild(list);
+    readerPageEl.appendChild(fold);
+  }
+
   function renderReaderChapter(data) {
     readerPageEl.textContent = "";
     readerCitationEl.textContent = data.ref;
@@ -2217,6 +2274,7 @@
       readerPageEl.appendChild(row);
     });
     showReaderCommentaries(data, bodies);
+    appendStudyLinks("tanakh");
     // Redrawn for Rashi or a language switch: keep the mark, without scrolling again.
     if (readerRange) markReaderRange(data);
     else if (readerPosition && readerPosition.verse) markReaderTarget(readerPosition.verse);
@@ -2436,6 +2494,50 @@
   readerChapterSelect.addEventListener("change", function () {
     showReaderChapter({ book: readerPosition.book, chapter: Number(readerChapterSelect.value) }, true);
   });
+
+  // Left and right arrows turn the page toward the button they point at: with a right-to-left layout
+  // "next" is the one on the left. A swipe goes the other way, as pages turn in a book. Not while typing, choosing, with a dialog
+  // open, or when text is being selected.
+  function turnReaderPage(forward) {
+    if (!readerData || readerEl.hidden) return;
+    var target = forward ? readerData.next : readerData.previous;
+    if (target) goToReaderChapter(target);
+  }
+
+  function readerPagesLeftToRight() {
+    return document.documentElement.dir !== "rtl";
+  }
+
+  document.addEventListener("keydown", function (event) {
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.defaultPrevented) return;
+    if (document.querySelector("dialog[open]")) return;
+    if (event.target.closest && event.target.closest("input, select, textarea, [contenteditable]")) return;
+    // Arrow left is "next" when the layout runs right to left, "previous" when it runs left to right.
+    turnReaderPage((event.key === "ArrowLeft") === !readerPagesLeftToRight());
+  });
+
+  var readerSwipe = null;
+  readerEl.addEventListener("touchstart", function (event) {
+    var touch = event.touches[0];
+    var single = event.touches.length === 1;
+    var plain = !event.target.closest("select, input, textarea, button, summary, a, details[open] .reader-saved-panel");
+    readerSwipe = single && touch && plain ? { x: touch.clientX, y: touch.clientY, at: Date.now() } : null;
+  }, { passive: true });
+  readerEl.addEventListener("touchend", function (event) {
+    var start = readerSwipe;
+    readerSwipe = null;
+    var touch = event.changedTouches[0];
+    if (!start || !touch) return;
+    var dx = touch.clientX - start.x;
+    var dy = touch.clientY - start.y;
+    var quick = Date.now() - start.at < 600;
+    var mostlySideways = Math.abs(dx) >= 70 && Math.abs(dx) >= Math.abs(dy) * 1.8;
+    if (!quick || !mostlySideways) return;
+    if (window.getSelection && String(window.getSelection())) return; // selecting text, not turning
+    // A swipe turns the page as a book does: with a right-to-left layout, dragging to the right goes on.
+    turnReaderPage((dx < 0) === readerPagesLeftToRight());
+  }, { passive: true });
 
   readerEl.addEventListener("click", function (event) {
     if (!readerData) return;
@@ -2755,7 +2857,7 @@
     .then(disarmHealthWaking);
 
   // Once the page has settled, keep the weeks' chapters ready on the device.
-  setTimeout(prefetchAheadChapters, 3000);
+  setTimeout(function () { keepAheadReady(0); }, 3000);
 
   var initialPosition = readerPositionFromHash();
   var initial = fromHash();
