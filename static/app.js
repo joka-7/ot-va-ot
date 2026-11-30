@@ -668,7 +668,28 @@
 
   // --- Language switching ------------------------------------------------------
 
+  // The author's other apps, listed in settings; this one is left out. Fixed addresses, never taken from a link.
+  var OTHER_APPS = [{"id": "shasRadar", "url": "https://shas-radar.vercel.app"}, {"id": "otVaOt", "url": "https://ot-va-ot.vercel.app"}, {"id": "helechVaRuach", "url": "https://helech-va-ruach.vercel.app"}, {"id": "azKavanu", "url": "https://kavanu-yahad.vercel.app"}];
+
+  function renderOtherApps() {
+    var list = document.getElementById("settings-apps");
+    list.textContent = "";
+    OTHER_APPS.forEach(function (app) {
+      if (app.id === "otVaOt") return;
+      var item = document.createElement("li");
+      var link = document.createElement("a");
+      link.href = app.url;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.appendChild(el("span", "settings-app-name", t(locale, "apps." + app.id + ".name")));
+      link.appendChild(el("span", "settings-app-desc", t(locale, "apps." + app.id + ".desc")));
+      item.appendChild(link);
+      list.appendChild(item);
+    });
+  }
+
   function applyStaticTranslations() {
+    renderOtherApps();
     document.documentElement.lang = locale;
     document.documentElement.dir = DIR[locale];
     document.title = t(locale, "doc.title");

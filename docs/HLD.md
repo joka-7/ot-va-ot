@@ -21,6 +21,7 @@ chapter.
 
 **Non-functional.**
 
+- The settings dialog lists the author's other apps (Shas Radar, Ot va-Ot, Helech va-Ruach, Az Kavanu) as links, this one left out (`OTHER_APPS` in `static/app.js`, names and descriptions in `static/i18n.js`).
 - *No runtime network access.* The corpus (text + Rashi) ships in the
   repository, so the service has no upstream to be slow, rate-limit, or go
   down.
