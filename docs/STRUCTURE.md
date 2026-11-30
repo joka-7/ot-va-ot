@@ -60,14 +60,19 @@ ot-va-ot/
 │   ├── LLD.md                      # Low-level design — אות ואות
 │   └── STRUCTURE.md                # Repository structure
 ├── scripts/
-│   ├── build_chapters.py           # Write static/chapters/<Book>-<n>.json: each Torah chapter, as /api/chapter…
+│   ├── build_chapters.py           # Write static/chapters/<Book>.json: each Torah book's chapters, as /api/chapter…
 │   ├── build_commentaries.py       # Build the commentaries the reader shows beside a chapter but never searches.
 │   ├── build_dataset.py            # Build the local Tanakh dataset used by the app.
 │   ├── build_midrashim.py          # Build the midrashim the reader shows under a verse of the Torah but never…
 │   ├── build_parashot.py           # Build data/parashot.json: where each of the 54 weekly portions starts…
 │   └── build_weeks.py              # Write static/weeks.json: the weekly portion's plan for every week the page…
 ├── static/
-│   ├── chapters/                   # 187 files: each Torah chapter, as /api/chapter answers it
+│   ├── chapters/
+│   │   ├── Deuteronomy.json
+│   │   ├── Exodus.json
+│   │   ├── Genesis.json
+│   │   ├── Leviticus.json
+│   │   └── Numbers.json
 │   ├── icons/
 │   │   ├── app-icon.png
 │   │   ├── apple-touch-icon.png
