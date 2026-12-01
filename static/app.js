@@ -1672,7 +1672,8 @@
     var any = false;
     groups.forEach(function (group) {
       var chosen = items.filter(function (item) {
-        return (item.kind || "chapter") === kind && item.kept === group[1];
+        // A page only kept ready for the days ahead (`ahead`) was not read, so it is not listed.
+        return (item.kind || "chapter") === kind && item.kept === group[1] && !item.ahead;
       });
       chosen.sort(function (a, b) { return b.savedAt - a.savedAt; });
       if (!chosen.length) return;
