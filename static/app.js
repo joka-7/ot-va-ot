@@ -691,6 +691,9 @@
         ariaNodes[j].dataset.autoTitle = "1";
       }
     }
+    document.querySelectorAll("[data-i18n-placeholder]").forEach(function (node) {
+      node.placeholder = t(locale, node.getAttribute("data-i18n-placeholder"));
+    });
 
     labelNiqqudKeys();
 
@@ -1592,8 +1595,99 @@
     link.title = t(locale, "reader.steinsaltz");
   }
 
+  // --- Notes: a few words on a page, in this browser only ---------------------------------------
+  //
+  // Kept apart from the saved and recent pages, so a note outlives the recent list's limit: a map
+  // from the page's key to its note, its title and where to open it.
+
+  var NOTES_KEY = "pasuk-leshem:notes";
+  var readerNoteBox = document.getElementById("reader-note-box");
+  var readerNoteSummary = document.getElementById("reader-note-summary");
+  var readerNoteField = document.getElementById("reader-note");
+  var noteSaveTimer = null;
+
+  function readNotes() {
+    try {
+      var stored = JSON.parse(localStorage.getItem(NOTES_KEY));
+      return stored && typeof stored === "object" && !Array.isArray(stored) ? stored : {};
+    } catch (err) {
+      return {}; // private browsing, or a value that is not JSON: there are no notes
+    }
+  }
+
+  function writeNotes(notes) {
+    try {
+      localStorage.setItem(NOTES_KEY, JSON.stringify(notes));
+      return true;
+    } catch (err) {
+      return false;
+    }
+  }
+
+  function noteTarget(data) {
+    return { key: savedKey(data), title: data.ref, position: { book: data.book.he, chapter: data.chapter } };
+  }
+
+  // The box shows the note of the page on screen: open when there is one, marked in its title.
+  function syncNoteBox() {
+    readerNoteBox.hidden = !readerData;
+    if (!readerData || document.activeElement === readerNoteField) return;
+    var note = readNotes()[noteTarget(readerData).key];
+    readerNoteField.value = note ? note.text : "";
+    readerNoteBox.open = !!note;
+    readerNoteBox.toggleAttribute("data-has-note", !!note);
+  }
+
+  readerNoteField.addEventListener("input", function () {
+    if (!readerData) return;
+    var target = noteTarget(readerData);
+    clearTimeout(noteSaveTimer);
+    noteSaveTimer = setTimeout(function () {
+      var notes = readNotes();
+      var text = readerNoteField.value.trim();
+      if (text) notes[target.key] = { text: text, title: target.title, position: target.position, at: Date.now() };
+      else delete notes[target.key];
+      if (!writeNotes(notes)) return flashFailed(readerNoteSummary, "reader.saveFailed", syncNoteBox);
+      readerNoteBox.toggleAttribute("data-has-note", !!text);
+      renderSavedList();
+    }, 400);
+  });
+
+  // The pages that have a note, under the saved and recent ones in the saved list.
+  function appendNotesToSavedPanel(panel) {
+    var notes = readNotes();
+    var keys = Object.keys(notes).sort(function (a, b) { return notes[b].at - notes[a].at; });
+    if (!keys.length) return;
+    panel.appendChild(el("p", "reader-saved-heading", t(locale, "reader.notesHeading")));
+    keys.forEach(function (key) {
+      var note = notes[key];
+      var row = el("div", "reader-saved-row");
+      var open = hebrewSpan("button", "reader-saved-open", note.title);
+      open.type = "button";
+      open.appendChild(el("span", "reader-note-excerpt", note.text.length > 60 ? note.text.slice(0, 60) + "…" : note.text));
+      open.addEventListener("click", function () {
+        readerSavedEl.open = false;
+        openLastRead(note.position, true);
+      });
+      var remove = el("button", "reader-saved-remove", "✕");
+      remove.type = "button";
+      remove.setAttribute("aria-label", t(locale, "reader.delete"));
+      remove.addEventListener("click", function () {
+        var all = readNotes();
+        delete all[key];
+        writeNotes(all);
+        renderSavedList();
+        syncNoteBox();
+      });
+      row.appendChild(open);
+      row.appendChild(remove);
+      panel.appendChild(row);
+    });
+  }
+
   function syncSaveButton() {
     syncDoneButton();
+    syncNoteBox();
     syncSteinsaltzLink();
     readerSaveBtn.disabled = !readerData;
     readerDownloadBtn.disabled = !readerData;
@@ -1736,6 +1830,7 @@
   function renderSavedList() {
     savedAll().then(function (items) {
       fillSavedPanel(readerSavedPanel, readerSavedEl.querySelector(".badge"), items, "chapter", openSaved, function () { renderSavedList(); syncSaveButton(); });
+      appendNotesToSavedPanel(readerSavedPanel);
     }).catch(function () {});
   }
 

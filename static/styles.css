@@ -1136,3 +1136,10 @@ mark.match { background: var(--name-bg);  color: var(--name);  font-weight: 700;
 
 /* A line of explanation under a setting. */
 .settings-hint { margin: .5rem 0 0; font-size: .85rem; color: var(--text-soft); }
+
+/* A note on the page being read: a closed box under the actions, open when there is one. */
+.reader-note-box { margin: 0 0 .9rem; }
+.reader-note-box > summary { cursor: pointer; font-size: .9rem; color: var(--text-soft); }
+.reader-note-box[data-has-note] > summary { color: var(--accent-text); font-weight: 600; }
+.reader-note-box textarea { width: 100%; margin-top: .4rem; font: inherit; resize: vertical; }
+.reader-note-excerpt { display: block; font-size: .8rem; color: var(--text-faint); font-weight: 400; }
