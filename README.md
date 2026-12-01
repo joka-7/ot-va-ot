@@ -441,7 +441,7 @@ once, kept per week in `localStorage`) and a "Read" link that opens the reader o
 verses only, with one line above them to show the whole chapter and back. Arrow buttons step a week back or on, and a "this week" button appears once you have moved away. Every week from 2025 to 2031 is a file served
 with the page, `static/weeks.json` (about 80 KB gzipped), equal to what the API answers for it, so the tab opens at once
 on a first visit even while the server sleeps; only a week outside it asks `/api/parasha` (kept on the device, with
-the eight after it). Three seconds after the page loads, the chapters this week's and next week's days read (up to 40) are fetched in the background, one at a time, and kept in IndexedDB as `ahead` items (apart from the 20 recent ones and from saved ones; ones no longer in those two weeks are dropped, and Data Saver skips it) If the server is still waking and the requests fail, the run is tried again after 15 s, 30 s, 1 min, 1 min, 2 min and 2 min while the page stays open., so a day's "Read" opens at once, with its verses marked, even while the server sleeps. The first time it stores anything, the page also asks the browser once to keep this site's storage (`navigator.storage.persist()`) so it is not cleared when space runs short; the browser may refuse. The Torah's chapters are also files served with the page, one a book, `static/chapters/<Book>.json` (187 chapters, about 4 MB, 1.2 MB gzipped), each chapter the same as `/api/chapter` answers; the keep-ready run reads them first and asks the API only for what they lack, so after one visit the week is on the device even if the server never wakes. Rebuild them with `python -m scripts.build_chapters` (`tests/test_build_chapters.py` checks they equal the API). Rebuild it with `python -m scripts.build_weeks` (`tests/test_build_weeks.py` checks it equals the API).
+the eight after it). Three seconds after the page loads, the chapters this week's and next week's days read (up to 40) are fetched in the background, one at a time, and kept in IndexedDB as `ahead` items (apart from the recent ones and from saved ones; ones no longer in those two weeks are dropped, and Data Saver skips it) If the server is still waking and the requests fail, the run is tried again after 15 s, 30 s, 1 min, 1 min, 2 min and 2 min while the page stays open., so a day's "Read" opens at once, with its verses marked, even while the server sleeps. The first time it stores anything, the page also asks the browser once to keep this site's storage (`navigator.storage.persist()`) so it is not cleared when space runs short; the browser may refuse. The Torah's chapters are also files served with the page, one a book, `static/chapters/<Book>.json` (187 chapters, about 4 MB, 1.2 MB gzipped), each chapter the same as `/api/chapter` answers; the keep-ready run reads them first and asks the API only for what they lack, so after one visit the week is on the device even if the server never wakes. Rebuild them with `python -m scripts.build_chapters` (`tests/test_build_chapters.py` checks they equal the API). Rebuild it with `python -m scripts.build_weeks` (`tests/test_build_weeks.py` checks it equals the API).
 
 ### Saving, recent chapters, saved searches and download
 
@@ -458,7 +458,7 @@ minute); a chapter opened that way is not replaced when the server answers.
   `pasuk-leshem`, store `saved`), with the commentaries loaded for it. Nothing is sent
   anywhere. A saved chapter opens from the list with no connection, with a note that it is a
   copy kept on the device; saving again un-saves it.
-- **Recent**: each chapter read is also remembered, the last 20, listed under "נקראו
+- **Recent**: each chapter read is also remembered, the last 10 by default (5, 10, 20 or 50, chosen in the settings), listed under "נקראו
   לאחרונה", unless it was saved.
 - **Download** writes the chapter as it is shown, every note open, into one self-contained
   `.html` file (`Isaiah_2.html`), styled with the app's stylesheet.
@@ -473,7 +473,7 @@ The **Search** tab has the same three icons above the results, beside the query
 (`search-head`). A search
 (a name or a text search, with its any-order setting) is kept as the response it got, so it
 shows again with no connection, and the mode switches to the one it was made in; recent
-searches are kept as well (the last 20 searches and the last 20 chapters are counted apart),
+searches are kept as well (the same number of searches and of chapters are counted apart),
 and the file is `search_<date><time>.html`. The two tabs have separate lists.
 
 ## Tests
