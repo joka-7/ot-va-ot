@@ -1133,3 +1133,6 @@ mark.match { background: var(--name-bg);  color: var(--name);  font-weight: 700;
 .study-links { margin-top: 1rem; }
 .study-links > summary { cursor: pointer; color: var(--text-soft); font-size: .9rem; }
 .study-links .settings-apps { margin-top: .6rem; }
+
+/* A line of explanation under a setting. */
+.settings-hint { margin: .5rem 0 0; font-size: .85rem; color: var(--text-soft); }

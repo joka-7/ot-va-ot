@@ -1211,7 +1211,19 @@
 
   var SAVED_DB_NAME = "pasuk-leshem";
   var SAVED_STORE = "saved";
-  var RECENT_LIMIT = 20;
+  var RECENT_LIMIT_KEY = "pasuk-leshem:recent-limit";
+  var RECENT_LIMIT_CHOICES = [5, 10, 20, 50];
+  var RECENT_LIMIT_DEFAULT = 10;
+
+  // How many of the merely recent items (pages and searches, each) are kept; set in the settings.
+  function recentLimit() {
+    try {
+      var chosen = Number(localStorage.getItem(RECENT_LIMIT_KEY));
+      return RECENT_LIMIT_CHOICES.indexOf(chosen) !== -1 ? chosen : RECENT_LIMIT_DEFAULT;
+    } catch (err) {
+      return RECENT_LIMIT_DEFAULT; // private browsing: the default holds
+    }
+  }
   var AHEAD_LIMIT = 40; // chapters of the weeks ahead kept ready on the device
   var savedDbPromise = null;
   var savingNow = false; // a save or un-save is in progress
@@ -1297,7 +1309,7 @@
   }
 
   // Forget the oldest of the merely recent chapters, and of the merely recent searches, past
-  // RECENT_LIMIT of each.
+  // the chosen limit of each.
   function pruneRecent() {
     return savedRequest("readwrite", function (store) {
       var all = store.getAll();
@@ -1305,7 +1317,7 @@
         ["chapter", "search"].forEach(function (kind) {
           var recent = all.result.filter(function (item) { return !item.kept && !item.ahead && (item.kind || "chapter") === kind; });
           recent.sort(function (a, b) { return b.savedAt - a.savedAt; });
-          recent.slice(RECENT_LIMIT).forEach(function (old) { store.delete(old.id); });
+          recent.slice(recentLimit()).forEach(function (old) { store.delete(old.id); });
         });
       };
       return all;
@@ -1432,6 +1444,27 @@
       if (wait !== undefined) setTimeout(function () { keepAheadReady(attempt + 1); }, wait);
     });
   }
+
+  var recentLimitSelect = document.getElementById("recent-limit");
+  RECENT_LIMIT_CHOICES.forEach(function (count) {
+    var option = document.createElement("option");
+    option.value = String(count);
+    option.textContent = String(count);
+    recentLimitSelect.appendChild(option);
+  });
+  recentLimitSelect.value = String(recentLimit());
+  recentLimitSelect.addEventListener("change", function () {
+    try {
+      localStorage.setItem(RECENT_LIMIT_KEY, recentLimitSelect.value);
+    } catch (err) {
+      /* the choice holds until the page is reloaded */
+    }
+    // A smaller number forgets the oldest at once.
+    pruneRecent().then(function () {
+      renderSavedList();
+      if (typeof renderSearchSavedList === "function") renderSearchSavedList();
+    }).catch(function () { /* nothing to forget, or no storage */ });
+  });
 
   // Remember the item just read. A saved one keeps its saved state, date and commentaries
   // (new ones are added); the read and the write are one transaction, so a save made at the
