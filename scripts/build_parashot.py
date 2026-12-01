@@ -34,7 +34,9 @@ REF = re.compile(
 
 
 def _fetch_schema(book_en: str) -> dict[str, Any]:
-    with urllib.request.urlopen(f"{EXPORT}/{book_en}.json", timeout=30) as response:
+    with urllib.request.urlopen(  # nosec B310 - fixed https host
+        f"{EXPORT}/{book_en}.json", timeout=30
+    ) as response:
         schema: dict[str, Any] = json.load(response)
     return schema
 
