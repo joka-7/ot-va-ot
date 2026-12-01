@@ -182,7 +182,7 @@ var I18N = (function () {
       "reader.commentaryCredit": "{name} מתוך ספריא · רישיון {license}",
       "reader.previous": "הפרק הקודם",
       "reader.next": "הפרק הבא",
-      "reader.openInReader": "פתיחה בלימוד",
+      "reader.openInReader": "פתח בלימוד",
       "reader.error": "לא ניתן לטעון את הפרק — נסו שוב",
       "error.code.unknown_book": "הספר המבוקש אינו קיים",
       "error.code.chapter_not_found": "הפרק המבוקש אינו קיים",
