@@ -58,7 +58,7 @@ ipconfig getifaddr en0                  # macOS
 
 The page is a PWA (`static/manifest.json`, `static/sw.js`), so a phone browser
 offers to add it to the home screen, where it opens full-screen with its own
-icon rather than in a browser tab. The service worker keeps a copy of the app
+icon rather than in a browser tab. The settings (⚙) hold a full-width "התקנה" button for it, hidden once the app already runs installed. The service worker keeps a copy of the app
 shell, so the icon paints the UI straight away — even before the API has
 answered, which on a sleeping free-tier host is the difference between a usable
 screen and a blank one. It does not work offline beyond that shell: every
