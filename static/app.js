@@ -840,7 +840,7 @@
     searchHash = "";
     history.replaceState(null, "", location.pathname + location.search);
     syncClearButton();
-    if (refocus !== false) input.focus();
+    if (refocus !== false) focusWhereTypingIsLikely(input);
   }
 
   // Only offered when there is something to clear, so it never sits there as
@@ -876,6 +876,13 @@
   function searchPath(query) {
     if (mode === "name") return "/api/search?names=" + encodeURIComponent(query);
     return "/api/phrase?q=" + encodeURIComponent(query) + "&ordered=" + (anyOrder ? "false" : "true");
+  }
+
+  // A phone's keyboard comes up whenever a field is focused, so a field is focused for the visitor only
+  // where they have a pointer to type with.
+  function focusWhereTypingIsLikely(field) {
+    if (window.matchMedia && window.matchMedia("(pointer: coarse)").matches) return;
+    field.focus();
   }
 
   function runSearch(query, pushHash) {
@@ -1597,22 +1604,39 @@
 
   // --- Notes: a few words on a page, in this browser only ---------------------------------------
   //
-  // Kept apart from the saved and recent pages, so a note outlives the recent list's limit: a map
-  // from the page's key to its note, its title and where to open it.
+  // Kept apart from the saved and recent pages, so a note needs no save and outlives their limits: a map
+  // from the page's key to its title, where to open it and its notes, as many as the visitor adds.
 
   var NOTES_KEY = "pasuk-leshem:notes";
   var readerNoteBox = document.getElementById("reader-note-box");
   var readerNoteSummary = document.getElementById("reader-note-summary");
-  var readerNoteField = document.getElementById("reader-note");
+  var readerNoteCount = document.getElementById("reader-note-count");
+  var readerNoteList = document.getElementById("reader-note-list");
+  var readerNoteAdd = document.getElementById("reader-note-add");
   var noteSaveTimer = null;
 
+  // The notes of every page. The first version kept one a page, as `text`; it reads as a list of one.
   function readNotes() {
+    var stored;
     try {
-      var stored = JSON.parse(localStorage.getItem(NOTES_KEY));
-      return stored && typeof stored === "object" && !Array.isArray(stored) ? stored : {};
+      stored = JSON.parse(localStorage.getItem(NOTES_KEY));
     } catch (err) {
       return {}; // private browsing, or a value that is not JSON: there are no notes
     }
+    if (!stored || typeof stored !== "object" || Array.isArray(stored)) return {};
+    Object.keys(stored).forEach(function (key) {
+      var record = stored[key];
+      if (!record || typeof record !== "object") {
+        delete stored[key];
+        return;
+      }
+      if (!Array.isArray(record.items)) {
+        record.items = typeof record.text === "string" ? [{ text: record.text, at: record.at || 0 }] : [];
+      }
+      record.items = record.items.filter(function (item) { return item && typeof item.text === "string" && item.text; });
+      if (!record.items.length) delete stored[key];
+    });
+    return stored;
   }
 
   function writeNotes(notes) {
@@ -1628,32 +1652,102 @@
     return { key: savedKey(data), title: data.ref, position: { book: data.book.he, chapter: data.chapter } };
   }
 
-  // The box shows the note of the page on screen: open when there is one, marked in its title.
-  function syncNoteBox() {
-    readerNoteBox.hidden = !readerData;
-    if (!readerData || document.activeElement === readerNoteField) return;
-    var note = readNotes()[noteTarget(readerData).key];
-    readerNoteField.value = note ? note.text : "";
-    readerNoteBox.open = !!note;
-    readerNoteBox.toggleAttribute("data-has-note", !!note);
+  // One note's field, with a button to remove it.
+  function noteItem(text) {
+    var row = el("div", "note-item");
+    var field = document.createElement("textarea");
+    field.className = "input";
+    field.rows = 2;
+    field.maxLength = 2000;
+    field.value = text;
+    field.placeholder = t(locale, "reader.noteHint");
+    field.addEventListener("input", saveNotesSoon);
+    var remove = el("button", "reader-saved-remove", "✕");
+    remove.type = "button";
+    remove.setAttribute("aria-label", t(locale, "reader.noteRemove"));
+    remove.addEventListener("click", function () {
+      row.remove();
+      saveNotesNow();
+    });
+    row.appendChild(field);
+    row.appendChild(remove);
+    return row;
   }
 
-  readerNoteField.addEventListener("input", function () {
-    if (!readerData) return;
+  function fieldTexts() {
+    return Array.prototype.map.call(readerNoteList.querySelectorAll("textarea"), function (field) {
+      return field.value.trim();
+    }).filter(Boolean);
+  }
+
+  // The summary says there are notes: a filled chip with their number, and the notes open.
+  function markNotes(count) {
+    readerNoteBox.toggleAttribute("data-has-note", count > 0);
+    readerNoteCount.hidden = count === 0;
+    readerNoteCount.textContent = String(count);
+  }
+
+  // The box shows the notes of the page on screen.
+  function syncNoteBox() {
+    readerNoteBox.hidden = !(readerData);
+    if (readerNoteBox.hidden || readerNoteList.contains(document.activeElement)) return;
+    var record = readNotes()[savedKey(readerData)];
+    var items = record ? record.items : [];
+    readerNoteList.textContent = "";
+    items.forEach(function (item) { readerNoteList.appendChild(noteItem(item.text)); });
+    readerNoteBox.open = items.length > 0;
+    markNotes(items.length);
+  }
+
+  // The page's notes are what its fields hold; the page is taken as it is when the visitor types, not
+  // when the save runs a moment later.
+  function saveNotesSoon() {
+    if (!(readerData)) return;
     var target = noteTarget(readerData);
+    var texts = fieldTexts();
     clearTimeout(noteSaveTimer);
-    noteSaveTimer = setTimeout(function () {
-      var notes = readNotes();
-      var text = readerNoteField.value.trim();
-      if (text) notes[target.key] = { text: text, title: target.title, position: target.position, at: Date.now() };
-      else delete notes[target.key];
-      if (!writeNotes(notes)) return flashFailed(readerNoteSummary, "reader.saveFailed", syncNoteBox);
-      readerNoteBox.toggleAttribute("data-has-note", !!text);
-      renderSavedList();
-    }, 400);
+    noteSaveTimer = setTimeout(function () { storeNotes(target, texts); }, 400);
+  }
+
+  function saveNotesNow() {
+    if (!(readerData)) return;
+    clearTimeout(noteSaveTimer);
+    storeNotes(noteTarget(readerData), fieldTexts());
+  }
+
+  function storeNotes(target, texts) {
+    var notes = readNotes();
+    var kept = notes[target.key] ? notes[target.key].items : [];
+    if (texts.length) {
+      notes[target.key] = Object.assign({}, target, {
+        items: texts.map(function (text, index) { return { text: text, at: kept[index] && kept[index].text === text ? kept[index].at : Date.now() }; }),
+        at: Date.now(),
+      });
+    } else {
+      delete notes[target.key];
+    }
+    if (!writeNotes(notes)) {
+      flashFailed(readerNoteSummary, "reader.saveFailed", syncNoteBox);
+      return;
+    }
+    markNotes(texts.length);
+    renderSavedList();
+  }
+
+  readerNoteAdd.addEventListener("click", function () {
+    var row = noteItem("");
+    readerNoteList.appendChild(row);
+    readerNoteBox.open = true;
+    row.querySelector("textarea").focus();
   });
 
-  // The pages that have a note, under the saved and recent ones in the saved list.
+  // Opening the box on a page with no notes gives it a first, empty field. It is not focused, so a phone's
+  // keyboard does not come up until the visitor taps it.
+  readerNoteBox.addEventListener("toggle", function () {
+    if (readerNoteBox.open && !readerNoteList.children.length) readerNoteList.appendChild(noteItem(""));
+  });
+
+  // The pages that have notes, under the saved ones in the saved list.
   function appendNotesToSavedPanel(panel) {
     var notes = readNotes();
     var keys = Object.keys(notes).sort(function (a, b) { return notes[b].at - notes[a].at; });
@@ -1661,10 +1755,13 @@
     panel.appendChild(el("p", "reader-saved-heading", t(locale, "reader.notesHeading")));
     keys.forEach(function (key) {
       var note = notes[key];
+      var first = note.items[0].text;
       var row = el("div", "reader-saved-row");
       var open = hebrewSpan("button", "reader-saved-open", note.title);
       open.type = "button";
-      open.appendChild(el("span", "reader-note-excerpt", note.text.length > 60 ? note.text.slice(0, 60) + "…" : note.text));
+      var excerpt = first.length > 60 ? first.slice(0, 60) + "…" : first;
+      if (note.items.length > 1) excerpt += " · " + t(locale, "reader.noteMore", { n: note.items.length - 1 });
+      open.appendChild(el("span", "reader-note-excerpt", excerpt));
       open.addEventListener("click", function () {
         readerSavedEl.open = false;
         openLastRead(note.position, true);
@@ -1673,6 +1770,7 @@
       remove.type = "button";
       remove.setAttribute("aria-label", t(locale, "reader.delete"));
       remove.addEventListener("click", function () {
+        if (note.items.length > 1 && !window.confirm(t(locale, "reader.notesDeleteAll", { n: note.items.length }))) return;
         var all = readNotes();
         delete all[key];
         writeNotes(all);

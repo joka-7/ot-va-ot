@@ -1137,11 +1137,26 @@ mark.match { background: var(--name-bg);  color: var(--name);  font-weight: 700;
 /* A line of explanation under a setting. */
 .settings-hint { margin: .5rem 0 0; font-size: .85rem; color: var(--text-soft); }
 
-/* A note on the page being read: a closed box under the actions, open when there is one. */
+/* The notes on the page being read: a dashed chip when there are none, a filled one with their number when
+   there are, and the notes themselves as tinted cards. */
 .reader-note-box { margin: 0 0 .9rem; }
-.reader-note-box > summary { cursor: pointer; font-size: .9rem; color: var(--text-soft); }
-.reader-note-box[data-has-note] > summary { color: var(--accent-text); font-weight: 600; }
-.reader-note-box textarea { width: 100%; margin-top: .4rem; font: inherit; resize: vertical; }
+.reader-note-box > summary {
+  display: inline-flex; align-items: center; gap: .45rem; padding: .3rem .8rem; cursor: pointer; list-style: none;
+  border: 1.5px dashed var(--line); border-radius: 999px; font-size: .9rem; color: var(--text-soft);
+}
+.reader-note-box > summary::-webkit-details-marker { display: none; }
+.reader-note-box > summary::before { content: "✎"; }
+.reader-note-box[data-has-note] > summary {
+  border: 1.5px solid var(--accent); background: var(--accent-soft); color: var(--accent-text); font-weight: 700;
+}
+.note-count {
+  min-width: 1.3rem; padding: 0 .4rem; border: 1.5px solid var(--accent); border-radius: 999px;
+  background: var(--surface); color: var(--accent-text); font-size: .75rem; text-align: center;
+}
+.note-list { display: grid; gap: .5rem; margin: .6rem 0 .4rem; }
+.note-item { display: flex; align-items: flex-start; gap: .4rem; }
+.note-item textarea { flex: 1; min-width: 0; font: inherit; resize: vertical; background: var(--accent-soft); border-inline-start: 4px solid var(--accent); }
+.note-add { font-size: .85rem; }
 .reader-note-excerpt { display: block; font-size: .8rem; color: var(--text-faint); font-weight: 400; }
 
 /* The tour of the app: a screenshot and a line at a time, in a dialog. */
