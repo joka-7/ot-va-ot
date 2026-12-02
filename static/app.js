@@ -2457,14 +2457,23 @@
   // addresses, fixed here: nothing in a link or a response chooses where these go.
   var STUDY_LINKS = {
     tanakh: [
+      ["sefariaApp", "https://www.sefaria.org/app"],
+      ["alhatorah", "https://www.alhatorah.org"],
+      ["mechonMamre", "https://www.mechon-mamre.org"],
       ["steinsaltzStudy", "https://play.google.com/store/apps/details?id=app.steinsaltz.study"],
       ["steinsaltzTanakh", "https://play.google.com/store/apps/details?id=il.ac.cet.ntn"],
       ["n929", "https://www.929.org.il/p/home"],
     ],
   };
 
-  function appendStudyLinks(kind) {
-    var links = STUDY_LINKS[kind];
+  // The chapter itself on Sefaria, by the book's English name, as the Steinsaltz link above is made.
+  function sefariaChapterLink(data) {
+    var book = data.book.en.replace(/ /g, "_");
+    return ["sefariaPage", "https://www.sefaria.org/" + encodeURIComponent(book) + "." + data.chapter + "?lang=he"];
+  }
+
+  function appendStudyLinks(kind, data) {
+    var links = [sefariaChapterLink(data)].concat(STUDY_LINKS[kind]);
     var fold = el("details", "study-links");
     fold.appendChild(el("summary", null, t(locale, "reader.moreStudy")));
     var list = el("ul", "settings-apps");
@@ -2501,7 +2510,7 @@
       readerPageEl.appendChild(row);
     });
     showReaderCommentaries(data, bodies);
-    appendStudyLinks("tanakh");
+    appendStudyLinks("tanakh", data);
     // Redrawn for Rashi or a language switch: keep the mark, without scrolling again.
     if (readerRange) markReaderRange(data);
     else if (readerPosition && readerPosition.verse) markReaderTarget(readerPosition.verse);
