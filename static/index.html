@@ -161,8 +161,9 @@
           <button type="button" class="abtn abtn-kavanu" id="reader-kavanu" hidden><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 14L4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3"/></svg><span data-i18n="reader.kavanuDone">סיימתי · חזרה לאז קבענו</span></button>
         </div>
         <details class="reader-note-box" id="reader-note-box">
-          <summary id="reader-note-summary" data-i18n="reader.noteTitle">הערה</summary>
-          <textarea class="input" id="reader-note" rows="3" maxlength="2000" data-i18n-aria-label="reader.noteTitle" data-i18n-placeholder="reader.noteHint" aria-label="הערה"></textarea>
+          <summary id="reader-note-summary"><span data-i18n="reader.noteTitle">הערה</span><span class="note-count" id="reader-note-count" hidden></span></summary>
+          <div class="note-list" id="reader-note-list"></div>
+          <button type="button" class="copy note-add" id="reader-note-add" data-i18n="reader.noteAdd">+ הוספת הערה</button>
         </details>
         <article class="reader-page" id="reader-page" aria-live="polite" aria-busy="false"></article>
       </div>
