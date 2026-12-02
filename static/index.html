@@ -229,6 +229,11 @@
       </section>
 
       <section class="settings-section">
+        <h3 class="settings-section-title" data-i18n="tour.title">מה יש באפליקציה</h3>
+        <button type="button" class="copy" id="settings-tour" data-i18n="tour.open">סיור באפליקציה</button>
+      </section>
+
+      <section class="settings-section">
         <h3 class="settings-section-title" data-i18n="settings.appsHeading">האפליקציות שלי</h3>
         <ul class="settings-apps">
           <li><a href="https://shas-radar.vercel.app" target="_blank" rel="noopener noreferrer"><span class="settings-app-name" data-i18n="settings.app.shasRadar">ש״ס רדאר</span><span class="settings-app-desc" data-i18n="settings.app.shasRadarDesc">חיפוש ולימוד בש״ס</span></a></li>
@@ -284,6 +289,22 @@
         </div>
       </section>
     </form>
+  </dialog>
+
+  <dialog id="tour-dialog" class="tour" aria-labelledby="tour-title">
+    <div class="tour-head">
+      <h2 id="tour-title" data-i18n="tour.title">מה יש באפליקציה</h2>
+      <button type="button" class="copy" id="tour-close" data-i18n="tour.close">סגירה</button>
+    </div>
+    <figure class="tour-slide">
+      <img id="tour-image" alt="" width="390" height="780">
+      <figcaption id="tour-caption"></figcaption>
+    </figure>
+    <div class="tour-nav">
+      <button type="button" class="copy" id="tour-prev" data-i18n="tour.prev">הקודם</button>
+      <span id="tour-step" aria-live="polite"></span>
+      <button type="button" class="copy" id="tour-next" data-i18n="tour.next">הבא</button>
+    </div>
   </dialog>
 
   <script src="/config.js"></script>
