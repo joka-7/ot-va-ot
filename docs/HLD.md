@@ -26,6 +26,7 @@ chapter.
   down.
 - *Cold start pays once.* Loading and indexing ~23k verses takes roughly
   1.5s; that runs at boot rather than landing on the first user to search.
+- *A tour on the first visit.* Four screenshots (`static/tour/`, a line each in `static/i18n.js`) show what the app has, once on the first visit (not to someone who arrives by a link) and again from a button in the settings.
 - *Installable, not offline.* The PWA shell (`static/manifest.json`,
   `static/sw.js`) lets a phone add it to the home screen and paints
   instantly from the cached shell, but every search is still a live API
