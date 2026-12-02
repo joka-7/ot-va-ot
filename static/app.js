@@ -2995,4 +2995,68 @@
   else if (initial) runFromHash(initial);
   // No link and no search: open where the visitor left off, or at the first chapter of the Tanakh.
   else openLastRead();
+  // --- The tour of the app: four screens, once on the first visit and again from the settings ----------
+
+  var TOUR_SEEN_KEY = "ot-va-ot:tour-seen";
+  var TOUR_SLIDES = 4;
+  var tourDialog = document.getElementById("tour-dialog");
+  var tourImage = document.getElementById("tour-image");
+  var tourIndex = 0;
+
+  function showTourSlide() {
+    tourImage.src = "/tour/" + (tourIndex + 1) + ".webp";
+    document.getElementById("tour-caption").textContent = t(locale, "tour.slide" + (tourIndex + 1));
+    document.getElementById("tour-step").textContent = t(locale, "tour.step", { n: tourIndex + 1, total: TOUR_SLIDES });
+    document.getElementById("tour-prev").disabled = tourIndex === 0;
+    document.getElementById("tour-next").disabled = tourIndex === TOUR_SLIDES - 1;
+  }
+
+  function stepTour(delta) {
+    tourIndex = Math.min(TOUR_SLIDES - 1, Math.max(0, tourIndex + delta));
+    showTourSlide();
+  }
+
+  function openTour() {
+    tourIndex = 0;
+    showTourSlide();
+    tourDialog.showModal();
+  }
+
+  document.getElementById("tour-prev").addEventListener("click", function () { stepTour(-1); });
+  document.getElementById("tour-next").addEventListener("click", function () { stepTour(1); });
+  document.getElementById("tour-close").addEventListener("click", function () { tourDialog.close(); });
+  tourDialog.addEventListener("click", function (event) {
+    if (event.target === tourDialog) tourDialog.close();
+  });
+  tourDialog.addEventListener("keydown", function (event) {
+    var forward = DIR[locale] === "rtl" ? "ArrowLeft" : "ArrowRight";
+    if (event.key === forward) stepTour(1);
+    else if (event.key === (forward === "ArrowLeft" ? "ArrowRight" : "ArrowLeft")) stepTour(-1);
+  });
+  // Seen is remembered when it closes, however it was closed, so it does not come back by itself.
+  tourDialog.addEventListener("close", function () {
+    try {
+      localStorage.setItem(TOUR_SEEN_KEY, "1");
+    } catch (err) {
+      /* shown again next time: nothing can be remembered */
+    }
+  });
+  document.getElementById("settings-tour").addEventListener("click", function () {
+    settingsDialog.close();
+    openTour();
+  });
+
+  // On the first visit, unless the visitor came to a place (a link to a page, or back from Az Kavanu).
+  function offerTourOnFirstVisit() {
+    try {
+      if (localStorage.getItem(TOUR_SEEN_KEY)) return;
+    } catch (err) {
+      return;
+    }
+    if ((location.hash && location.hash !== "#") || location.search) return;
+    setTimeout(openTour, 1200);
+  }
+
+  offerTourOnFirstVisit();
+
 })();

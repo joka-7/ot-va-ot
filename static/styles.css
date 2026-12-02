@@ -1143,3 +1143,21 @@ mark.match { background: var(--name-bg);  color: var(--name);  font-weight: 700;
 .reader-note-box[data-has-note] > summary { color: var(--accent-text); font-weight: 600; }
 .reader-note-box textarea { width: 100%; margin-top: .4rem; font: inherit; resize: vertical; }
 .reader-note-excerpt { display: block; font-size: .8rem; color: var(--text-faint); font-weight: 400; }
+
+/* The tour of the app: a screenshot and a line at a time, in a dialog. */
+.tour {
+  width: min(24rem, calc(100vw - 1.5rem)); max-height: calc(100vh - 1.5rem); padding: 1rem; color: var(--text);
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+}
+.tour::backdrop { background: rgb(0 0 0 / .55); }
+.tour-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.tour-head h2 { margin: 0; font-size: 1.1rem; }
+.tour-slide { margin: .6rem 0 0; display: grid; gap: .6rem; }
+.tour-slide img {
+  width: 100%; height: auto; max-height: 55vh; object-fit: contain; object-position: top;
+  border: 1px solid var(--line); border-radius: 10px; background: var(--bg);
+}
+.tour-slide figcaption { color: var(--text-soft); }
+.tour-nav { display: flex; align-items: center; justify-content: space-between; gap: .6rem; margin-top: .8rem; }
+.tour-nav span { color: var(--text-soft); font-size: .9rem; }
+.tour-nav .copy:disabled { opacity: .4; cursor: default; }
