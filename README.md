@@ -429,7 +429,7 @@ Az Kavanu's link to a day's chapter carries `?kavanu=<track>&day=<date>`. The pa
 the tab only (`sessionStorage`) and drops it from the address; while it is kept the reader shows a
 "Done · back to Az Kavanu" button. It marks the chapter read, then opens `window.KAVANU_BASE`
 (`static/config.js`, a fixed address, never one taken from a link) with `#done=<track>&day=<date>`.
-A link whose track or day is not well formed is ignored. Under every chapter, a folded "עוד ללימוד באפליקציות ובאתרים" lists external links that open in a new tab (fixed in `static/app.js`, `STUDY_LINKS`): the Steinsaltz Mishnah and Tanakh app, the Steinsaltz Tanakh app and 929. The settings dialog also lists the author's other apps (Shas Radar, Az Kavanu and KachMispar (קח מספר), the names site) as links that open in a new tab; their addresses are in `static/index.html`.
+A link whose track or day is not well formed is ignored. Under every chapter, a folded "עוד ללימוד באפליקציות ובאתרים" lists external links that open in a new tab (fixed in `static/app.js`, `STUDY_LINKS`): this chapter on Sefaria, Sefaria's site and app, AlHaTorah, Mechon Mamre, the Steinsaltz Mishnah and Tanakh app, the Steinsaltz Tanakh app and 929. The settings dialog also lists the author's other apps (Shas Radar, Az Kavanu and KachMispar (קח מספר), the names site) as links that open in a new tab; their addresses are in `static/index.html`.
 
 ### The weekly parasha (שניים מקרא ואחד תרגום)
 
