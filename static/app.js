@@ -3105,7 +3105,7 @@
   // --- The tour of the app: four screens, once on the first visit and again from the settings ----------
 
   var TOUR_SEEN_KEY = "ot-va-ot:tour-seen";
-  var TOUR_SLIDES = 4;
+  var TOUR_SLIDES = 5;
   var tourDialog = document.getElementById("tour-dialog");
   var tourImage = document.getElementById("tour-image");
   var tourIndex = 0;
