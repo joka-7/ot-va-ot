@@ -294,6 +294,49 @@
     return button;
   }
 
+  // Hands the address of what is on screen to the OS share sheet, or copies it. The
+  // address already holds the page or the search (#/daf/..., #q=...), so opening it
+  // shows the same thing.
+  function shareLink(url, title) {
+    function copied() {
+      toast(t(locale, "share.linkCopied"));
+    }
+    function copy() {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(url).then(copied, function () {
+          toast(t(locale, "copy.toastFailed"));
+        });
+        return;
+      }
+      var area = document.createElement("textarea");
+      area.value = url;
+      area.setAttribute("readonly", "");
+      area.style.position = "fixed";
+      area.style.opacity = "0";
+      document.body.appendChild(area);
+      area.select();
+      try {
+        document.execCommand("copy");
+        copied();
+      } catch (err) {
+        toast(t(locale, "copy.toastFailed"));
+      }
+      document.body.removeChild(area);
+    }
+    if (navigator.share) {
+      navigator.share({ title: title, url: url }).catch(function (err) {
+        if (err && err.name === "AbortError") return; // the visitor cancelled the share sheet
+        copy();
+      });
+    } else {
+      copy();
+    }
+  }
+
+  function pageUrl(hash) {
+    return location.origin + location.pathname + hash;
+  }
+
   /*
    * Hands the verse off to whatever the OS offers to share text with
    * (Messages, WhatsApp, Mail, …) via the Web Share API. Browsers without it
@@ -1026,12 +1069,14 @@
   // server normalizes the order of marks on a letter, so a dagesh typed before
   // or after a vowel finds the same verses.
 
-  // [mark, key suffix of its `niqqud.name.*` label in i18n.js]
+  // [text to insert, key suffix of its `niqqud.name.*` label in i18n.js, true if it is a letter with its mark]
   var NIQQUD_KEYS = [
     ["\u05B0", "B0"], ["\u05B1", "B1"], ["\u05B2", "B2"], ["\u05B3", "B3"],
     ["\u05B4", "B4"], ["\u05B5", "B5"], ["\u05B6", "B6"], ["\u05B7", "B7"],
     ["\u05B8", "B8"], ["\u05B9", "B9"], ["\u05BB", "BB"], ["\u05BC", "BC"],
     ["\u05C1", "C1"], ["\u05C2", "C2"],
+    // A vav with its mark: the shuruk and the full holam are no mark of their own.
+    ["\u05D5\u05BC", "SH", true], ["\u05D5\u05B9", "HM", true],
   ];
   var DOTTED_CIRCLE = "\u25CC";
   var niqqudNames = [];
@@ -1040,7 +1085,7 @@
     var button = el("button", "niqqud-key");
     button.type = "button";
     button.dataset.mark = key[0];
-    button.appendChild(el("span", "niqqud-glyph", DOTTED_CIRCLE + key[0]));
+    button.appendChild(el("span", "niqqud-glyph", key[2] ? key[0] : DOTTED_CIRCLE + key[0]));
     var name = el("span", "niqqud-name");
     button.appendChild(name);
     niqqudNames.push([button, name, key[1]]);
@@ -1153,6 +1198,7 @@
   var readerToolsEl = document.getElementById("reader-tools");
   var readerSaveBtn = document.getElementById("reader-save");
   var readerDownloadBtn = document.getElementById("reader-download");
+  var readerShareBtn = document.getElementById("reader-share");
   var readerSavedEl = document.getElementById("reader-saved");
   var readerSavedPanel = document.getElementById("reader-saved-panel");
 
@@ -1790,6 +1836,7 @@
     syncSteinsaltzLink();
     readerSaveBtn.disabled = !readerData;
     readerDownloadBtn.disabled = !readerData;
+    readerShareBtn.disabled = !readerData;
     if (!readerData) {
       readerSaveBtn.setAttribute("aria-pressed", "false");
       setSaveLabel(readerSaveBtn, false);
@@ -2019,6 +2066,7 @@
   var searchToolsEl = document.getElementById("search-tools");
   var searchSaveBtn = document.getElementById("search-save");
   var searchDownloadBtn = document.getElementById("search-download");
+  var searchShareBtn = document.getElementById("search-share");
   var searchSavedEl = document.getElementById("search-saved");
   var searchSavedPanel = document.getElementById("search-saved-panel");
   var searchTitleEl = document.getElementById("search-title");
@@ -2072,6 +2120,7 @@
     searchTitleEl.hidden = !lastSearchQuery;
     searchSaveBtn.disabled = !lastSearchData;
     searchDownloadBtn.disabled = !lastSearchData;
+    searchShareBtn.disabled = !lastSearchData || !searchHash;
     if (!lastSearchData) {
       searchSaveBtn.setAttribute("aria-pressed", "false");
       setSaveLabel(searchSaveBtn, false);
@@ -2153,6 +2202,9 @@
 
   searchSaveBtn.addEventListener("click", toggleSavedSearch);
   searchDownloadBtn.addEventListener("click", downloadSearch);
+  searchShareBtn.addEventListener("click", function () {
+    if (searchHash) shareLink(pageUrl(searchHash), lastSearchQuery);
+  });
   document.addEventListener("click", function (event) {
     if (!event.target.closest("#search-saved")) searchSavedEl.open = false;
   });
@@ -2804,6 +2856,9 @@
   readerSaveBtn.addEventListener("click", toggleSaved);
   readerDoneBtn.addEventListener("click", toggleDone);
   readerDownloadBtn.addEventListener("click", downloadReaderPage);
+  readerShareBtn.addEventListener("click", function () {
+    if (readerPosition) shareLink(pageUrl(readerHash(readerPosition)), readerCitationEl.textContent);
+  });
   document.addEventListener("click", function (event) {
     if (!event.target.closest("#reader-saved")) readerSavedEl.open = false;
   });
