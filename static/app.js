@@ -1753,7 +1753,7 @@
     var keys = Object.keys(notes).sort(function (a, b) { return notes[b].at - notes[a].at; });
     if (!keys.length) return;
     panel.appendChild(el("p", "reader-saved-heading", t(locale, "reader.notesHeading")));
-    keys.forEach(function (key) {
+    var rows = keys.map(function (key) {
       var note = notes[key];
       var first = note.items[0].text;
       var row = el("div", "reader-saved-row");
@@ -1779,8 +1779,9 @@
       });
       row.appendChild(open);
       row.appendChild(remove);
-      panel.appendChild(row);
+      return row;
     });
+    appendLimited(panel, rows, "notes", renderSavedList);
   }
 
   function syncSaveButton() {
@@ -1887,6 +1888,24 @@
   }
 
   // The saved items of one kind, "Saved" then "Recently read", into a panel.
+  // Only the newest rows of a list show; the rest wait behind a button, so a long list stays short.
+  var SAVED_SHOWN = 10;
+  var savedExpanded = {};
+
+  function appendLimited(panel, rows, key, rerender) {
+    var expanded = !!savedExpanded[key];
+    rows.slice(0, expanded ? rows.length : SAVED_SHOWN).forEach(function (row) { panel.appendChild(row); });
+    if (rows.length <= SAVED_SHOWN) return;
+    var more = el("button", "copy saved-more", t(locale, expanded ? "reader.savedLess" : "reader.savedMore", { n: rows.length - SAVED_SHOWN }));
+    more.type = "button";
+    more.setAttribute("aria-expanded", expanded ? "true" : "false");
+    more.addEventListener("click", function () {
+      savedExpanded[key] = !expanded;
+      rerender();
+    });
+    panel.appendChild(more);
+  }
+
   function fillSavedPanel(panel, badge, items, kind, open, refresh) {
     panel.textContent = "";
     setSavedCount(badge, items, kind);
@@ -1904,7 +1923,7 @@
       if (!chosen.length) return;
       any = true;
       panel.appendChild(el("p", "reader-saved-heading", t(locale, group[0])));
-      chosen.forEach(function (item) {
+      var rows = chosen.map(function (item) {
         var row = el("div", "reader-saved-row");
         var opener = hebrewSpan("button", "reader-saved-open", item.title);
         opener.type = "button";
@@ -1919,8 +1938,9 @@
         });
         row.appendChild(opener);
         row.appendChild(remove);
-        panel.appendChild(row);
+        return row;
       });
+      appendLimited(panel, rows, kind + ":" + group[1], refresh);
     });
     if (!any) panel.appendChild(el("p", "reader-saved-heading", t(locale, "reader.savedEmpty")));
   }
