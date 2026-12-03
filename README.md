@@ -461,6 +461,7 @@ minute); a chapter opened that way is not replaced when the server answers.
 - **Notes**: under the actions of every chapter a "הערה" chip opens its notes, as many as the visitor adds with "+ הוספת הערה" (up to 2,000 characters each). A chapter with notes shows a filled chip with their number and its notes open, as tinted cards; a first, empty field appears when the chip is opened on a chapter with none (it is not focused, so a phone's keyboard stays down). Notes are kept in this browser's `localStorage` (`pasuk-leshem:notes`), apart from the saved and recent chapters, so they outlive the recent list's limit and need no save. The saved list ends with a "הערות" group of the chapters that have notes, each with the start of the first and "· ועוד N"; its ✕ deletes them all (after asking, if there are several). Notes are not synced between devices.
 - **Recent**: each chapter read is also remembered, the last 10 by default (5, 10, 20 or 50, chosen in the settings), listed under "נקראו
   לאחרונה", unless it was saved.
+- **Long lists**: each list (saved, recent, notes) shows its newest 10; the rest wait behind a "הצג עוד N" button that opens them, and "הצג פחות" folds them again.
 - **Download** writes the chapter as it is shown, every note open, into one self-contained
   `.html` file (`Isaiah_2.html`), styled with the app's stylesheet.
 - With no connection `apiFetch` fails at once instead of retrying as if for a sleeping
