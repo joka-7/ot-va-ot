@@ -1026,12 +1026,14 @@
   // server normalizes the order of marks on a letter, so a dagesh typed before
   // or after a vowel finds the same verses.
 
-  // [mark, key suffix of its `niqqud.name.*` label in i18n.js]
+  // [text to insert, key suffix of its `niqqud.name.*` label in i18n.js, true if it is a letter with its mark]
   var NIQQUD_KEYS = [
     ["\u05B0", "B0"], ["\u05B1", "B1"], ["\u05B2", "B2"], ["\u05B3", "B3"],
     ["\u05B4", "B4"], ["\u05B5", "B5"], ["\u05B6", "B6"], ["\u05B7", "B7"],
     ["\u05B8", "B8"], ["\u05B9", "B9"], ["\u05BB", "BB"], ["\u05BC", "BC"],
     ["\u05C1", "C1"], ["\u05C2", "C2"],
+    // A vav with its mark: the shuruk and the full holam are no mark of their own.
+    ["\u05D5\u05BC", "SH", true], ["\u05D5\u05B9", "HM", true],
   ];
   var DOTTED_CIRCLE = "\u25CC";
   var niqqudNames = [];
@@ -1040,7 +1042,7 @@
     var button = el("button", "niqqud-key");
     button.type = "button";
     button.dataset.mark = key[0];
-    button.appendChild(el("span", "niqqud-glyph", DOTTED_CIRCLE + key[0]));
+    button.appendChild(el("span", "niqqud-glyph", key[2] ? key[0] : DOTTED_CIRCLE + key[0]));
     var name = el("span", "niqqud-name");
     button.appendChild(name);
     niqqudNames.push([button, name, key[1]]);
