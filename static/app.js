@@ -294,6 +294,49 @@
     return button;
   }
 
+  // Hands the address of what is on screen to the OS share sheet, or copies it. The
+  // address already holds the page or the search (#/daf/..., #q=...), so opening it
+  // shows the same thing.
+  function shareLink(url, title) {
+    function copied() {
+      toast(t(locale, "share.linkCopied"));
+    }
+    function copy() {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(url).then(copied, function () {
+          toast(t(locale, "copy.toastFailed"));
+        });
+        return;
+      }
+      var area = document.createElement("textarea");
+      area.value = url;
+      area.setAttribute("readonly", "");
+      area.style.position = "fixed";
+      area.style.opacity = "0";
+      document.body.appendChild(area);
+      area.select();
+      try {
+        document.execCommand("copy");
+        copied();
+      } catch (err) {
+        toast(t(locale, "copy.toastFailed"));
+      }
+      document.body.removeChild(area);
+    }
+    if (navigator.share) {
+      navigator.share({ title: title, url: url }).catch(function (err) {
+        if (err && err.name === "AbortError") return; // the visitor cancelled the share sheet
+        copy();
+      });
+    } else {
+      copy();
+    }
+  }
+
+  function pageUrl(hash) {
+    return location.origin + location.pathname + hash;
+  }
+
   /*
    * Hands the verse off to whatever the OS offers to share text with
    * (Messages, WhatsApp, Mail, …) via the Web Share API. Browsers without it
@@ -1155,6 +1198,7 @@
   var readerToolsEl = document.getElementById("reader-tools");
   var readerSaveBtn = document.getElementById("reader-save");
   var readerDownloadBtn = document.getElementById("reader-download");
+  var readerShareBtn = document.getElementById("reader-share");
   var readerSavedEl = document.getElementById("reader-saved");
   var readerSavedPanel = document.getElementById("reader-saved-panel");
 
@@ -1792,6 +1836,7 @@
     syncSteinsaltzLink();
     readerSaveBtn.disabled = !readerData;
     readerDownloadBtn.disabled = !readerData;
+    readerShareBtn.disabled = !readerData;
     if (!readerData) {
       readerSaveBtn.setAttribute("aria-pressed", "false");
       setSaveLabel(readerSaveBtn, false);
@@ -2021,6 +2066,7 @@
   var searchToolsEl = document.getElementById("search-tools");
   var searchSaveBtn = document.getElementById("search-save");
   var searchDownloadBtn = document.getElementById("search-download");
+  var searchShareBtn = document.getElementById("search-share");
   var searchSavedEl = document.getElementById("search-saved");
   var searchSavedPanel = document.getElementById("search-saved-panel");
   var searchTitleEl = document.getElementById("search-title");
@@ -2074,6 +2120,7 @@
     searchTitleEl.hidden = !lastSearchQuery;
     searchSaveBtn.disabled = !lastSearchData;
     searchDownloadBtn.disabled = !lastSearchData;
+    searchShareBtn.disabled = !lastSearchData || !searchHash;
     if (!lastSearchData) {
       searchSaveBtn.setAttribute("aria-pressed", "false");
       setSaveLabel(searchSaveBtn, false);
@@ -2155,6 +2202,9 @@
 
   searchSaveBtn.addEventListener("click", toggleSavedSearch);
   searchDownloadBtn.addEventListener("click", downloadSearch);
+  searchShareBtn.addEventListener("click", function () {
+    if (searchHash) shareLink(pageUrl(searchHash), lastSearchQuery);
+  });
   document.addEventListener("click", function (event) {
     if (!event.target.closest("#search-saved")) searchSavedEl.open = false;
   });
@@ -2806,6 +2856,9 @@
   readerSaveBtn.addEventListener("click", toggleSaved);
   readerDoneBtn.addEventListener("click", toggleDone);
   readerDownloadBtn.addEventListener("click", downloadReaderPage);
+  readerShareBtn.addEventListener("click", function () {
+    if (readerPosition) shareLink(pageUrl(readerHash(readerPosition)), readerCitationEl.textContent);
+  });
   document.addEventListener("click", function (event) {
     if (!event.target.closest("#reader-saved")) readerSavedEl.open = false;
   });
