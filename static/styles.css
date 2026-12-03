@@ -1025,6 +1025,7 @@ mark.match { background: var(--name-bg);  color: var(--name);  font-weight: 700;
 .reader-saved .reader-commentaries-panel,
 :root[dir="rtl"] .reader-saved .reader-commentaries-panel { inset-inline-start: auto; inset-inline-end: 0; transform: none; }
 .reader-saved-heading { margin: .4rem .6rem .1rem; font-size: .8rem; font-weight: 700; color: var(--text-faint); }
+.saved-more { margin: .2rem .6rem; }
 .reader-saved-row { display: flex; align-items: center; gap: .25rem; }
 .reader-saved-open {
   flex: 1 1 auto;
