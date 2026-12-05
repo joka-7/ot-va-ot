@@ -38,6 +38,33 @@
   var installBtn = document.getElementById("install-btn");
   var installHint = document.getElementById("install-hint");
   var settingsBtn = document.getElementById("settings-btn");
+
+  // A menu of the other apps in the header, one tap from anywhere. It copies the list in the
+  // settings dialog each time it opens, so the apps and their translated names live in one place.
+  (function wireAppSwitcher() {
+    var button = document.getElementById("apps-btn");
+    var menu = document.getElementById("apps-menu");
+    function close() {
+      menu.hidden = true;
+      button.setAttribute("aria-expanded", "false");
+    }
+    button.addEventListener("click", function () {
+      if (!menu.hidden) { close(); return; }
+      var list = menu.querySelector("ul");
+      list.textContent = "";
+      document.querySelectorAll("#settings-apps li").forEach(function (item) {
+        if (!menu.contains(item)) list.appendChild(item.cloneNode(true));
+      });
+      menu.hidden = false;
+      button.setAttribute("aria-expanded", "true");
+    });
+    document.addEventListener("click", function (event) {
+      if (!menu.hidden && !menu.contains(event.target) && !button.contains(event.target)) close();
+    });
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape" && !menu.hidden) { close(); button.focus(); }
+    });
+  })();
   var settingsDialog = document.getElementById("settings-dialog");
   var modeSwitch = document.getElementById("mode-switch");
   var anyOrderLabel = document.getElementById("any-order-label");
@@ -600,8 +627,33 @@
     addSummary();
   }
 
+  // The search's first term, carried to another study app in a new tab so this page and its
+  // results stay where they are. Each target's own address (config.js) takes a #q= or #t= link
+  // that runs the search on arrival.
+  function crossAppLinks(query, targets) {
+    var term = (query || "").split(/[,،;]/)[0].trim();
+    var row = el("p", "cross-app-row");
+    if (!term) return row;
+    targets.forEach(function (target) {
+      var link = el("a", "copy cross-app", t(locale, target.label));
+      link.href = target.base + target.hash + encodeURIComponent(term);
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      row.appendChild(link);
+    });
+    return row;
+  }
+
+  function searchLinks(query) {
+    return crossAppLinks(query, [
+      { base: window.SHAS_RADAR_BASE, hash: "/#q=", label: "cross.gemara" },
+      { base: window.HELECH_BASE, hash: "/#q=", label: "cross.halakha" },
+    ]);
+  }
+
   function render(data) {
     renderResults(data);
+    results.insertBefore(searchLinks(lastSearchQuery), results.firstChild);
     if (searchShowingSaved) results.insertBefore(el("p", "attribution", t(locale, "reader.savedCopy")), results.firstChild);
   }
 
