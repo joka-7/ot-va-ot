@@ -1196,3 +1196,26 @@ mark.match { background: var(--name-bg);  color: var(--name);  font-weight: 700;
 .tour-nav { display: flex; align-items: center; justify-content: space-between; gap: .6rem; margin-top: .8rem; }
 .tour-nav span { color: var(--text-soft); font-size: .9rem; }
 .tour-nav .copy:disabled { opacity: .4; cursor: default; }
+
+/* --- App switcher: a menu of the other apps, opposite the settings button --- */
+.apps-btn { inset-inline-end: auto; inset-inline-start: 0; }
+.apps-menu {
+  position: absolute;
+  top: calc(100% + .4rem);
+  inset-inline-start: 0;
+  z-index: 20;
+  width: min(20rem, 92vw);
+  max-height: 70vh;
+  overflow-y: auto;
+  padding: .5rem;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow);
+}
+.apps-menu[hidden] { display: none; }
+
+/* Links that carry the current search to another study app. */
+.cross-app-row { display: flex; flex-wrap: wrap; gap: .4rem; margin: 0 0 .6rem; }
+.cross-app-row:empty { display: none; }
+.cross-app { text-decoration: none; }
