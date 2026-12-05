@@ -658,6 +658,7 @@
     var term = (query || "").split(/[,،;]/)[0].trim();
     var row = el("p", "cross-app-row");
     if (!term) return row;
+    row.appendChild(el("span", "cross-app-label", t(locale, "cross.label")));
     targets.forEach(function (target) {
       var link = el("a", "copy cross-app", t(locale, target.label));
       link.href = target.base + target.hash + encodeURIComponent(term);
