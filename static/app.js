@@ -44,6 +44,27 @@
   (function wireAppSwitcher() {
     var button = document.getElementById("apps-btn");
     var menu = document.getElementById("apps-menu");
+    // Each app's own logo, from its own address; an app whose logo is not there is listed without one.
+    var ICON_PATHS = { "kavanu-yahad.vercel.app": "/icon-192.png" };
+    function addIcon(entry) {
+      var link = entry.querySelector("a");
+      if (!link) return;
+      var origin;
+      try { origin = new URL(link.href).origin; } catch (err) { return; }
+      var image = document.createElement("img");
+      image.className = "apps-menu-icon";
+      image.alt = "";
+      image.width = 40;
+      image.height = 40;
+      image.loading = "lazy";
+      image.src = origin + (ICON_PATHS[new URL(origin).hostname] || "/icons/app-icon.png");
+      image.addEventListener("error", function () { image.remove(); });
+      var text = document.createElement("span");
+      text.className = "apps-menu-text";
+      while (link.firstChild) text.appendChild(link.firstChild);
+      link.appendChild(image);
+      link.appendChild(text);
+    }
     function close() {
       menu.hidden = true;
       button.setAttribute("aria-expanded", "false");
@@ -53,7 +74,10 @@
       var list = menu.querySelector("ul");
       list.textContent = "";
       document.querySelectorAll("#settings-apps li").forEach(function (item) {
-        if (!menu.contains(item)) list.appendChild(item.cloneNode(true));
+        if (menu.contains(item) || item.querySelector('a[href*="kach-mispar"]')) return; // not a study app
+        var entry = item.cloneNode(true);
+        addIcon(entry);
+        list.appendChild(entry);
       });
       menu.hidden = false;
       button.setAttribute("aria-expanded", "true");
