@@ -1218,7 +1218,9 @@ mark.match { background: var(--name-bg);  color: var(--name);  font-weight: 700;
 .apps-menu-icon { flex: 0 0 auto; width: 2.5rem; height: 2.5rem; border-radius: 10px; object-fit: cover; }
 .apps-menu-text { min-width: 0; }
 
-/* Links that carry the current search to another study app. */
-.cross-app-row { display: flex; flex-wrap: wrap; gap: .4rem; margin: 0 0 .6rem; }
+/* Links that carry the current search to another study app: one labelled line. */
+.cross-app-row { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin: 0 0 .75rem; }
 .cross-app-row:empty { display: none; }
+.cross-app-label { font-size: .85rem; color: var(--text-soft); }
 .cross-app { text-decoration: none; }
+.cross-app::after { content: " \2197"; }
