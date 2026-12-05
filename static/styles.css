@@ -1219,7 +1219,7 @@ mark.match { background: var(--name-bg);  color: var(--name);  font-weight: 700;
 .apps-menu-icon { flex: 0 0 auto; width: 2.5rem; height: 2.5rem; border-radius: 10px; object-fit: cover; }
 .apps-menu-text { min-width: 0; }
 .apps-menu-text > span { display: block; }
-.apps-menu-text > .settings-app-name { font-weight: 700; }
+.apps-menu-text > .settings-app-name { font-weight: 700; color: var(--text); }
 .apps-menu-text > .settings-app-desc { font-size: .85rem; color: var(--text-soft); }
 
 /* Links that carry the current search to another study app: one labelled line. */
