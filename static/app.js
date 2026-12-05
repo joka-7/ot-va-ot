@@ -1942,6 +1942,7 @@
     step.then(function () {
       syncSaveButton();
       renderSavedList();
+      toast(t(locale, wasSaved ? "reader.toastUnsaved" : "reader.toastSaved"));
     }).catch(function () {
       flashFailed(readerSaveBtn, "reader.saveFailed", syncSaveButton);
     }).then(function () { savingNow = false; });
@@ -2004,13 +2005,6 @@
     });
   }
 
-  // The badge on a saved list: how many items of this kind the visitor saved.
-  function setSavedCount(badge, items, kind) {
-    var count = items.filter(function (item) { return item.kept && (item.kind || "chapter") === kind; }).length;
-    badge.textContent = String(count);
-    badge.hidden = count === 0;
-  }
-
   // The saved items of one kind, "Saved" then "Recently read", into a panel.
   // Only the newest rows of a list show; the rest wait behind a button, so a long list stays short.
   var SAVED_SHOWN = 10;
@@ -2030,9 +2024,8 @@
     panel.appendChild(more);
   }
 
-  function fillSavedPanel(panel, badge, items, kind, open, refresh) {
+  function fillSavedPanel(panel, items, kind, open, refresh) {
     panel.textContent = "";
-    setSavedCount(badge, items, kind);
     var groups = [
       ["reader.savedHeading", true],
       [kind === "search" ? "reader.recentSearchesHeading" : "reader.recentHeading", false],
@@ -2071,7 +2064,7 @@
 
   function renderSavedList() {
     savedAll().then(function (items) {
-      fillSavedPanel(readerSavedPanel, readerSavedEl.querySelector(".badge"), items, "chapter", openSaved, function () { renderSavedList(); syncSaveButton(); });
+      fillSavedPanel(readerSavedPanel, items, "chapter", openSaved, function () { renderSavedList(); syncSaveButton(); });
       appendNotesToSavedPanel(readerSavedPanel);
     }).catch(function () {});
   }
@@ -2184,7 +2177,7 @@
 
   function renderSearchSavedList() {
     savedAll().then(function (items) {
-      fillSavedPanel(searchSavedPanel, searchSavedEl.querySelector(".badge"), items, "search", openSavedSearch, function () {
+      fillSavedPanel(searchSavedPanel, items, "search", openSavedSearch, function () {
         renderSearchSavedList();
         syncSearchSaveButton();
       });
@@ -2217,17 +2210,20 @@
     if (!lastSearchData || inFlight || savingSearch) return;
     savingSearch = true;
     var fresh = searchItem(true);
+    var nowSaved = false;
     savedRequest("readwrite", function (store) {
       var read = store.get(fresh.id);
       read.onsuccess = function () {
         var wasSaved = Boolean(read.result && read.result.kept);
         fresh.kept = !wasSaved;
+        nowSaved = fresh.kept;
         store.put(fresh);
       };
       return read;
     }).then(pruneRecent).then(function () {
       syncSearchSaveButton();
       renderSearchSavedList();
+      toast(t(locale, nowSaved ? "reader.toastSaved" : "reader.toastUnsaved"));
     }).catch(function () {
       flashFailed(searchSaveBtn, "reader.saveFailed", syncSearchSaveButton);
     }).then(function () { savingSearch = false; });
