@@ -632,6 +632,7 @@
       header.appendChild(el("span", "name-letters", t(locale, data.query.ordered ? "phrase.ordered" : "phrase.anywhere")));
     }
     results.appendChild(header);
+    results.appendChild(searchLinks(data.query.text));
 
     var exactDesc = data.query.ordered ? "phrase.exact.desc.ordered" : "phrase.exact.desc.anywhere";
     var groups = [
@@ -678,7 +679,6 @@
 
   function render(data) {
     renderResults(data);
-    results.insertBefore(searchLinks(lastSearchQuery), results.firstChild);
     if (searchShowingSaved) results.insertBefore(el("p", "attribution", t(locale, "reader.savedCopy")), results.firstChild);
   }
 
@@ -708,6 +708,7 @@
       header.appendChild(hebrewSpan("h2", null, entry.name));
       header.appendChild(el("span", "name-letters", entry.first + " … " + entry.last));
       results.appendChild(header);
+      results.appendChild(searchLinks(entry.name));
 
       var letterVars = { first: entry.first, last: entry.last };
       var groups = [
