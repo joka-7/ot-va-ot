@@ -36,4 +36,8 @@
   // Az Kavanu, the study tracker that links into this app: "done" is sent back to it. A fixed
   // address, never one taken from a link, so a crafted link cannot send the visitor elsewhere.
   window.KAVANU_BASE = "https://kavanu-yahad.vercel.app";
+
+  // The other study apps a search here can be carried to. Fixed addresses, like the one above.
+  window.SHAS_RADAR_BASE = "https://shas-radar.vercel.app";
+  window.HELECH_BASE = "https://helech-va-ruach.vercel.app";
 })();

@@ -38,6 +38,57 @@
   var installBtn = document.getElementById("install-btn");
   var installHint = document.getElementById("install-hint");
   var settingsBtn = document.getElementById("settings-btn");
+
+  // A menu of the other apps in the header, one tap from anywhere. It copies the list in the
+  // settings dialog each time it opens, so the apps and their translated names live in one place.
+  (function wireAppSwitcher() {
+    var button = document.getElementById("apps-btn");
+    var menu = document.getElementById("apps-menu");
+    // Each app's own logo, from its own address; an app whose logo is not there is listed without one.
+    var ICON_PATHS = { "kavanu-yahad.vercel.app": "/icon-192.png" };
+    function addIcon(entry) {
+      var link = entry.querySelector("a");
+      if (!link) return;
+      var origin;
+      try { origin = new URL(link.href).origin; } catch (err) { return; }
+      var image = document.createElement("img");
+      image.className = "apps-menu-icon";
+      image.alt = "";
+      image.width = 40;
+      image.height = 40;
+      image.loading = "lazy";
+      image.src = origin + (ICON_PATHS[new URL(origin).hostname] || "/icons/app-icon.png");
+      image.addEventListener("error", function () { image.remove(); });
+      var text = document.createElement("span");
+      text.className = "apps-menu-text";
+      while (link.firstChild) text.appendChild(link.firstChild);
+      link.appendChild(image);
+      link.appendChild(text);
+    }
+    function close() {
+      menu.hidden = true;
+      button.setAttribute("aria-expanded", "false");
+    }
+    button.addEventListener("click", function () {
+      if (!menu.hidden) { close(); return; }
+      var list = menu.querySelector("ul");
+      list.textContent = "";
+      document.querySelectorAll("#settings-apps li").forEach(function (item) {
+        if (menu.contains(item) || item.querySelector('a[href*="kach-mispar"]')) return; // not a study app
+        var entry = item.cloneNode(true);
+        addIcon(entry);
+        list.appendChild(entry);
+      });
+      menu.hidden = false;
+      button.setAttribute("aria-expanded", "true");
+    });
+    document.addEventListener("click", function (event) {
+      if (!menu.hidden && !menu.contains(event.target) && !button.contains(event.target)) close();
+    });
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape" && !menu.hidden) { close(); button.focus(); }
+    });
+  })();
   var settingsDialog = document.getElementById("settings-dialog");
   var modeSwitch = document.getElementById("mode-switch");
   var anyOrderLabel = document.getElementById("any-order-label");
@@ -600,8 +651,34 @@
     addSummary();
   }
 
+  // The search's first term, carried to another study app in a new tab so this page and its
+  // results stay where they are. Each target's own address (config.js) takes a #q= or #t= link
+  // that runs the search on arrival.
+  function crossAppLinks(query, targets) {
+    var term = (query || "").split(/[,،;]/)[0].trim();
+    var row = el("p", "cross-app-row");
+    if (!term) return row;
+    row.appendChild(el("span", "cross-app-label", t(locale, "cross.label")));
+    targets.forEach(function (target) {
+      var link = el("a", "copy cross-app", t(locale, target.label));
+      link.href = target.base + target.hash + encodeURIComponent(term);
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      row.appendChild(link);
+    });
+    return row;
+  }
+
+  function searchLinks(query) {
+    return crossAppLinks(query, [
+      { base: window.SHAS_RADAR_BASE, hash: "/#q=", label: "cross.gemara" },
+      { base: window.HELECH_BASE, hash: "/#q=", label: "cross.halakha" },
+    ]);
+  }
+
   function render(data) {
     renderResults(data);
+    results.insertBefore(searchLinks(lastSearchQuery), results.firstChild);
     if (searchShowingSaved) results.insertBefore(el("p", "attribution", t(locale, "reader.savedCopy")), results.firstChild);
   }
 
