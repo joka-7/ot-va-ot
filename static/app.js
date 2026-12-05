@@ -53,7 +53,8 @@
       var list = menu.querySelector("ul");
       list.textContent = "";
       document.querySelectorAll("#settings-apps li").forEach(function (item) {
-        if (!menu.contains(item)) list.appendChild(item.cloneNode(true));
+        if (menu.contains(item) || item.querySelector('a[href*="kach-mispar"]')) return; // not a study app
+        list.appendChild(item.cloneNode(true));
       });
       menu.hidden = false;
       button.setAttribute("aria-expanded", "true");
