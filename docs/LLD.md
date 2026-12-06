@@ -250,6 +250,16 @@ phrase codes' Hebrew messages live in `PHRASE_ERRORS`.
 `parse_names(raw)` splits on `,`، or `;`, drops blanks, and enforces
 `MAX_NAMES`.
 
+## `static/drive-sync.js` — saved items to Google Drive
+
+`DriveSync.create({clientId, prefix, store, validate, onPulled})` returns `{configured, state, onStatus, preload, resume, connect, disconnect, changed, refreshIfStale, syncNow}`. `store` is `{listKept(), put(item), remove(id)}` over the saved-items IndexedDB; `validate(item)` rebuilds a downloaded item or throws.
+
+- One Drive file per saved item in `appDataFolder`, named `item-<first 40 hex of SHA-256(id)>`; appProperties `sa` (the item's `savedAt`) and `del` (`"1"` for a tombstone, an empty file kept for 90 days).
+- `reconcile(local, remote, ledger, now)` is pure: per item the newer `savedAt` wins; an item present only on Drive is pulled unless the ledger (what this device last synced) shows it was deleted here, which writes a tombstone.
+- Downloaded content is untrusted: `validate` failing leaves the item untouched and counts it in `state().skipped`.
+- The access token lives in memory and `sessionStorage` (`<prefix>:drive-token`), never `localStorage`. Google's script loads on `preload()` (settings opened) or `resume()` (already connected).
+- Errors are `SyncError` with `code` `auth`, `network` or `drive`; the status phase is `off`, `signedOut`, `syncing`, `synced`, `needsSignIn` or `error`.
+
 ## `scripts/build_dataset.py` — corpus build
 
 Build-time only; never imported by the running service.
