@@ -1217,3 +1217,18 @@ mark.match { background: var(--name-bg);  color: var(--name);  font-weight: 700;
 .cross-app-label { font-size: .85rem; color: var(--text-soft); }
 .cross-app { text-decoration: none; }
 .cross-app::after { content: " \2197"; }
+
+.drive-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin: .5rem 0; }
+
+/* Sync needs signing in again: a dot on the settings button, where the sign-in button is. */
+.settings-btn.needs-attention::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  inset-inline-end: 2px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #e5484d;
+  border: 2px solid #fff;
+}

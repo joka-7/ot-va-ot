@@ -1,0 +1,428 @@
+/*
+ * Google Drive sync for the saved items, with no server of ours in between.
+ *
+ * The visitor signs in with Google in the browser; this page then reads and writes files in the
+ * app's own hidden Drive folder (scope drive.appdata), which only this Google client can see.
+ * Only what the visitor saved (`kept`) travels. Recent items, settings, AI keys and the access token
+ * never do: the token lives in memory and sessionStorage, not localStorage.
+ *
+ * One Drive file per saved item, named from a hash of the item's id, so two devices saving different
+ * items never rewrite each other's file. Each file carries its item's `savedAt` in appProperties and
+ * a deleted item stays behind as an empty file marked `del`, so a delete on one device is not undone
+ * by another that still holds the item. The newer `savedAt` wins, per item (clocks are the devices'
+ * own, so two edits in the same few seconds can resolve either way).
+ *
+ * Drive content is untrusted input: every downloaded item goes through the app's `validate` before
+ * it reaches the store, and one that fails is left alone, never overwritten.
+ *
+ * `reconcile` is pure and has no browser dependency, so it can be run and tested under Node.
+ */
+(function (root) {
+  "use strict";
+
+  var SCOPE = "https://www.googleapis.com/auth/drive.appdata";
+  var API = "https://www.googleapis.com/drive/v3";
+  var UPLOAD = "https://www.googleapis.com/upload/drive/v3";
+  var GSI_SRC = "https://accounts.google.com/gsi/client";
+  var NAME_PATTERN = /^item-[0-9a-f]{40}$/;
+  var TOMBSTONE_MS = 90 * 24 * 60 * 60 * 1000;
+  var CHANGE_DELAY_MS = 5000;
+  var STALE_MS = 5 * 60 * 1000;
+  var PARALLEL = 4;
+
+  function SyncError(code, message) {
+    var error = new Error(message);
+    error.name = "SyncError";
+    error.code = code; // "auth", "network" or "drive"
+    return error;
+  }
+
+  // What to do so local and remote agree. `local` and `remote` map a file name to the saved item
+  // ({savedAt}) or the Drive file ({fileId, sa, del}); `ledger` is what this device last synced
+  // ({sa}), which is how "deleted here" is told from "never had it".
+  function reconcile(local, remote, ledger, now) {
+    var names = {};
+    [local, remote, ledger].forEach(function (map) {
+      Object.keys(map).forEach(function (name) { names[name] = true; });
+    });
+    var actions = [];
+    Object.keys(names).forEach(function (name) {
+      var l = local[name];
+      var r = remote[name];
+      var e = ledger[name];
+      if (l && !r) {
+        actions.push({ type: "push", name: name, sa: l.savedAt });
+      } else if (l && r && !r.del) {
+        if (r.sa > l.savedAt) actions.push({ type: "pull", name: name, fileId: r.fileId, sa: r.sa });
+        else if (r.sa < l.savedAt) actions.push({ type: "push", name: name, fileId: r.fileId, sa: l.savedAt });
+        else actions.push({ type: "note", name: name, sa: r.sa });
+      } else if (l && r) {
+        if (r.sa > l.savedAt) actions.push({ type: "removeLocal", name: name });
+        else actions.push({ type: "push", name: name, fileId: r.fileId, sa: l.savedAt });
+      } else if (r && !r.del) {
+        if (e && r.sa <= e.sa) actions.push({ type: "tombstone", name: name, fileId: r.fileId, sa: now });
+        else actions.push({ type: "pull", name: name, fileId: r.fileId, sa: r.sa });
+      } else if (r) {
+        if (now - r.sa > TOMBSTONE_MS) actions.push({ type: "prune", name: name, fileId: r.fileId });
+        else actions.push({ type: "forget", name: name });
+      } else {
+        actions.push({ type: "forget", name: name });
+      }
+    });
+    return actions;
+  }
+
+  function hex(buffer) {
+    return Array.prototype.map.call(new Uint8Array(buffer), function (byte) {
+      return ("0" + byte.toString(16)).slice(-2);
+    }).join("");
+  }
+
+  function nameOf(id, subtle) {
+    var bytes = new TextEncoder().encode(id);
+    return subtle.digest("SHA-256", bytes).then(function (digest) {
+      return "item-" + hex(digest).slice(0, 40);
+    });
+  }
+
+  function mapLimit(items, limit, run) {
+    var next = 0;
+    function worker() {
+      if (next >= items.length) return Promise.resolve();
+      var item = items[next++];
+      return run(item).then(worker);
+    }
+    var workers = [];
+    for (var i = 0; i < Math.min(limit, items.length); i++) workers.push(worker());
+    return Promise.all(workers);
+  }
+
+  function multipart(metadata, content) {
+    var boundary = "drivesync" + Math.random().toString(36).slice(2);
+    var body = "--" + boundary + "\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n" +
+      JSON.stringify(metadata) + "\r\n--" + boundary + "\r\nContent-Type: application/json\r\n\r\n" +
+      content + "\r\n--" + boundary + "--";
+    return { body: body, type: "multipart/related; boundary=" + boundary };
+  }
+
+  // options: clientId, prefix (storage keys), store {listKept, put, remove}, validate(item) -> item
+  // (throws on a bad one), onPulled() after the local store changed, and for tests fetch, subtle,
+  // local, session, now.
+  function create(options) {
+    var clientId = options.clientId || "";
+    var store = options.store;
+    var fetchFn = options.fetch || function () { return root.fetch.apply(root, arguments); };
+    var subtle = options.subtle || (root.crypto && root.crypto.subtle);
+    var local = options.local || root.localStorage;
+    var session = options.session || root.sessionStorage;
+    var now = options.now || Date.now;
+    var enabledKey = options.prefix + ":drive-on";
+    var ledgerKey = options.prefix + ":drive-ledger";
+    var tokenKey = options.prefix + ":drive-token";
+
+    var status = { phase: clientId ? "signedOut" : "off", at: 0, detail: "", skipped: 0 };
+    var listeners = [];
+    var running = null;
+    var again = false;
+    var changeTimer = null;
+    var tokenClient = null;
+    var gsiPromise = null;
+    var pendingToken = null;
+    var lastSyncAt = 0;
+
+    function setStatus(phase, detail, extra) {
+      status = { phase: phase, at: now(), detail: detail || "", skipped: (extra && extra.skipped) || 0 };
+      listeners.forEach(function (listener) { listener(status); });
+    }
+
+    function read(storage, key) {
+      try { return storage.getItem(key); } catch (err) { return null; }
+    }
+    function write(storage, key, value) {
+      try {
+        if (value === null) storage.removeItem(key); else storage.setItem(key, value);
+      } catch (err) { /* private browsing: the choice holds until the page is reloaded */ }
+    }
+
+    function readLedger() {
+      try {
+        var parsed = JSON.parse(read(local, ledgerKey) || "{}");
+        return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+      } catch (err) {
+        return {};
+      }
+    }
+
+    function cachedToken() {
+      try {
+        var stored = JSON.parse(read(session, tokenKey) || "null");
+        if (stored && typeof stored.token === "string" && stored.exp - 60000 > now()) return stored.token;
+      } catch (err) { /* a damaged value is the same as none */ }
+      return null;
+    }
+
+    function loadGsi() {
+      if (gsiPromise) return gsiPromise;
+      gsiPromise = new Promise(function (resolve, reject) {
+        if (root.google && root.google.accounts && root.google.accounts.oauth2) {
+          resolve();
+          return;
+        }
+        var script = root.document.createElement("script");
+        script.src = GSI_SRC;
+        script.async = true;
+        script.onload = function () { resolve(); };
+        script.onerror = function () {
+          gsiPromise = null;
+          reject(SyncError("network", "Google sign-in could not be loaded"));
+        };
+        root.document.head.appendChild(script);
+      });
+      return gsiPromise;
+    }
+
+    function ensureTokenClient() {
+      if (tokenClient) return tokenClient;
+      tokenClient = root.google.accounts.oauth2.initTokenClient({
+        client_id: clientId,
+        scope: SCOPE,
+        callback: function (response) {
+          var pending = pendingToken;
+          pendingToken = null;
+          if (!pending) return;
+          if (response.error || !response.access_token) {
+            pending.reject(SyncError("auth", response.error || "no token"));
+            return;
+          }
+          write(session, tokenKey, JSON.stringify({
+            token: response.access_token,
+            exp: now() + Number(response.expires_in || 3600) * 1000,
+          }));
+          pending.resolve(response.access_token);
+        },
+        error_callback: function (failure) {
+          var pending = pendingToken;
+          pendingToken = null;
+          if (pending) pending.reject(SyncError("auth", (failure && failure.type) || "sign-in closed"));
+        },
+      });
+      return tokenClient;
+    }
+
+    // Must be called straight from a click: the sign-in popup is blocked otherwise.
+    function requestToken() {
+      if (!root.google || !root.google.accounts) {
+        return Promise.reject(SyncError("network", "Google sign-in is not loaded yet"));
+      }
+      return new Promise(function (resolve, reject) {
+        pendingToken = { resolve: resolve, reject: reject };
+        ensureTokenClient().requestAccessToken({ prompt: "" });
+      });
+    }
+
+    function drive(url, init) {
+      var token = cachedToken();
+      if (!token) return Promise.reject(SyncError("auth", "no access token"));
+      var request = Object.assign({}, init);
+      request.headers = Object.assign({ Authorization: "Bearer " + token }, init && init.headers);
+      return fetchFn(url, request).then(function (response) {
+        if (response.status === 401) {
+          write(session, tokenKey, null);
+          throw SyncError("auth", "token rejected");
+        }
+        if (!response.ok) throw SyncError("drive", "Drive answered " + response.status);
+        return response;
+      }, function () {
+        throw SyncError("network", "no connection");
+      });
+    }
+
+    function listRemote() {
+      var remote = {};
+      function page(token) {
+        var url = API + "/files?spaces=appDataFolder&pageSize=1000&fields=" +
+          encodeURIComponent("nextPageToken,files(id,name,appProperties)") +
+          (token ? "&pageToken=" + encodeURIComponent(token) : "");
+        return drive(url).then(function (response) { return response.json(); }).then(function (body) {
+          (body.files || []).forEach(function (file) {
+            var props = file.appProperties || {};
+            var sa = Number(props.sa);
+            if (NAME_PATTERN.test(file.name) && isFinite(sa)) {
+              remote[file.name] = { fileId: file.id, sa: sa, del: props.del === "1" };
+            }
+          });
+          return body.nextPageToken ? page(body.nextPageToken) : remote;
+        });
+      }
+      return page(null);
+    }
+
+    function upload(name, fileId, sa, deleted, content) {
+      var props = { sa: String(sa), del: deleted ? "1" : "0" };
+      var metadata = fileId ? { appProperties: props } : { name: name, parents: ["appDataFolder"], appProperties: props };
+      var form = multipart(metadata, content);
+      var url = UPLOAD + "/files" + (fileId ? "/" + encodeURIComponent(fileId) : "") + "?uploadType=multipart";
+      return drive(url, { method: fileId ? "PATCH" : "POST", headers: { "Content-Type": form.type }, body: form.body });
+    }
+
+    function download(fileId) {
+      return drive(API + "/files/" + encodeURIComponent(fileId) + "?alt=media").then(function (response) { return response.text(); });
+    }
+
+    function apply(action, localByName, ledger, outcome) {
+      var item = localByName[action.name];
+      switch (action.type) {
+        case "push":
+          return upload(action.name, action.fileId, action.sa, false, JSON.stringify({ v: 1, item: item })).then(function () {
+            ledger[action.name] = { sa: action.sa };
+          });
+        case "pull":
+          return download(action.fileId).then(function (text) {
+            var parsed = JSON.parse(text);
+            var pulled = options.validate(parsed && parsed.item);
+            pulled.kept = true;
+            pulled.savedAt = action.sa;
+            return store.put(pulled).then(function () {
+              ledger[action.name] = { sa: action.sa };
+              outcome.changed = true;
+            });
+          }).catch(function (err) {
+            if (err instanceof SyntaxError || (err && err.name !== "SyncError")) {
+              outcome.skipped++;
+              return undefined;
+            }
+            throw err;
+          });
+        case "removeLocal":
+          return store.remove(item.id).then(function () {
+            delete ledger[action.name];
+            outcome.changed = true;
+          });
+        case "tombstone":
+          return upload(action.name, action.fileId, action.sa, true, "{}").then(function () {
+            delete ledger[action.name];
+          });
+        case "prune":
+          return drive(API + "/files/" + encodeURIComponent(action.fileId), { method: "DELETE" }).then(function () {
+            delete ledger[action.name];
+          });
+        case "note":
+          ledger[action.name] = { sa: action.sa };
+          return Promise.resolve();
+        default: // "forget"
+          delete ledger[action.name];
+          return Promise.resolve();
+      }
+    }
+
+    function runOnce() {
+      var outcome = { changed: false, skipped: 0 };
+      var ledger = readLedger();
+      var localByName = {};
+      return Promise.all([store.listKept(), listRemote()]).then(function (results) {
+        return Promise.all(results[0].map(function (item) {
+          return nameOf(item.id, subtle).then(function (name) { localByName[name] = item; });
+        })).then(function () {
+          var actions = reconcile(localByName, results[1], ledger, now());
+          return mapLimit(actions, PARALLEL, function (action) {
+            return apply(action, localByName, ledger, outcome);
+          });
+        });
+      }).then(function () {
+        write(local, ledgerKey, JSON.stringify(ledger));
+        return outcome;
+      }, function (err) {
+        write(local, ledgerKey, JSON.stringify(ledger)); // what did finish is not redone
+        throw err;
+      });
+    }
+
+    function syncNow() {
+      if (!clientId || read(local, enabledKey) !== "1") return Promise.resolve();
+      if (running) {
+        again = true;
+        return running;
+      }
+      if (!cachedToken()) {
+        setStatus("needsSignIn");
+        return Promise.resolve();
+      }
+      setStatus("syncing");
+      running = runOnce().then(function (outcome) {
+        lastSyncAt = now();
+        setStatus("synced", "", { skipped: outcome.skipped });
+        if (outcome.changed && options.onPulled) options.onPulled();
+      }, function (err) {
+        if (err.code === "auth") setStatus("needsSignIn");
+        else setStatus("error", err.code === "network" ? "network" : "drive");
+      }).then(function () {
+        running = null;
+        if (again) {
+          again = false;
+          return syncNow();
+        }
+        return undefined;
+      });
+      return running;
+    }
+
+    return {
+      configured: !!clientId,
+      state: function () { return status; },
+      onStatus: function (listener) { listeners.push(listener); },
+
+      // Loads Google's sign-in script ahead of the click that needs it, and only for a visitor who
+      // opened the sync settings or already connected: everyone else makes no request to Google.
+      preload: function () {
+        if (!clientId) return Promise.resolve();
+        return loadGsi().catch(function () { setStatus("error", "network"); });
+      },
+
+      // Start from the page load: a connected visitor with a live token syncs without asking.
+      resume: function () {
+        if (!clientId || read(local, enabledKey) !== "1") return Promise.resolve();
+        if (cachedToken()) return syncNow();
+        setStatus("needsSignIn");
+        return loadGsi().catch(function () { /* the button retries */ });
+      },
+
+      // Call straight from a click.
+      connect: function () {
+        if (!clientId) return Promise.reject(SyncError("auth", "no client id"));
+        return requestToken().then(function () {
+          write(local, enabledKey, "1");
+          return syncNow();
+        }, function (err) {
+          setStatus(err.code === "auth" ? "signedOut" : "error", err.code === "network" ? "network" : "");
+        });
+      },
+
+      disconnect: function () {
+        var token = cachedToken();
+        if (token && root.google && root.google.accounts) root.google.accounts.oauth2.revoke(token);
+        write(session, tokenKey, null);
+        write(local, enabledKey, null);
+        write(local, ledgerKey, null);
+        setStatus("signedOut");
+      },
+
+      // After a local save or delete; syncs a few seconds later so a burst becomes one pass.
+      changed: function () {
+        if (!clientId || read(local, enabledKey) !== "1") return;
+        clearTimeout(changeTimer);
+        changeTimer = setTimeout(syncNow, CHANGE_DELAY_MS);
+      },
+
+      // When the page becomes visible again after a while.
+      refreshIfStale: function () {
+        if (now() - lastSyncAt > STALE_MS) syncNow();
+      },
+
+      syncNow: syncNow,
+    };
+  }
+
+  var api = { create: create, reconcile: reconcile, nameOf: nameOf, SyncError: SyncError };
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+  else root.DriveSync = api;
+})(typeof window !== "undefined" ? window : globalThis);
