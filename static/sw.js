@@ -29,6 +29,7 @@ var SHELL = [
   "/index.html",
   "/config.js",
   "/i18n.js",
+  "/drive-sync.js",
   "/app.js",
   "/styles.css",
   "/manifest.json",

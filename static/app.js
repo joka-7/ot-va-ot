@@ -440,12 +440,35 @@
   }
 
   /*
+   * Puts a note's text into `target`. Notes carry only <b>, <small> and <br> (a build-time whitelist),
+   * but a saved copy can also come from Drive, which is untrusted: it is parsed inertly and rebuilt
+   * from those three tags and text, so nothing else in it can run or load.
+   */
+  var NOTE_TAGS = { B: true, SMALL: true, BR: true };
+  function appendNoteHtml(target, html) {
+    var parsed = new DOMParser().parseFromString(String(html), "text/html");
+    (function copy(from, to) {
+      from.childNodes.forEach(function (node) {
+        if (node.nodeType === 3) {
+          to.appendChild(document.createTextNode(node.nodeValue));
+        } else if (node.nodeType === 1 && NOTE_TAGS[node.tagName]) {
+          var kept = document.createElement(node.tagName.toLowerCase());
+          copy(node, kept);
+          to.appendChild(kept);
+        } else if (node.nodeType === 1) {
+          copy(node, to);
+        }
+      });
+    })(parsed.body, target);
+  }
+
+  /*
    * Rashi's commentary, hidden behind a native <details> disclosure -- same
    * pattern as `exampleDisclosure` below, closed by default so a card stays
    * short until the reader chooses to open it. Only rendered when the verse
    * has one: Rashi didn't comment on every verse in the Tanakh.
    *
-   * `verse.rashi` is set via .innerHTML rather than .textContent because it
+   * `verse.rashi` goes through appendNoteHtml rather than .textContent because it
    * carries a few marks (the phrase Rashi is glossing, in <b>) as HTML. That
    * HTML is produced at dataset build time from Sefaria's text, not from user
    * input, and is limited there to a hand-verified tag whitelist
@@ -462,7 +485,7 @@
     details.appendChild(summary);
 
     var body = hebrewSpan("div", "rashi-text", null);
-    body.innerHTML = verse.rashi;
+    appendNoteHtml(body, verse.rashi);
     details.appendChild(body);
 
     return details;
@@ -850,6 +873,7 @@
       buttons[k].classList.toggle("active", isActive);
       buttons[k].setAttribute("aria-pressed", isActive ? "true" : "false");
     }
+    if (drive) renderDrive(drive.state());
   }
 
   function setLocale(next) {
@@ -875,6 +899,7 @@
   // for free, same pattern as shas-radar's AI settings dialog.
 
   function openSettings() {
+    if (drive) drive.preload();
     if (typeof settingsDialog.showModal === "function") {
       settingsDialog.showModal();
     } else {
@@ -1396,11 +1421,17 @@
   }
 
   function savedPut(item) {
-    return savedRequest("readwrite", function (store) { return store.put(item); });
+    return savedRequest("readwrite", function (store) { return store.put(item); }).then(function (result) {
+      if (drive) drive.changed();
+      return result;
+    });
   }
 
   function savedDelete(id) {
-    return savedRequest("readwrite", function (store) { return store.delete(id); });
+    return savedRequest("readwrite", function (store) { return store.delete(id); }).then(function (result) {
+      if (drive) drive.changed();
+      return result;
+    });
   }
 
   function savedKey(data) {
@@ -2056,6 +2087,87 @@
       if (typeof renderSearchSavedList === "function") renderSearchSavedList();
   });
 
+  // Drive content is untrusted: a saved item that came from there is checked and rebuilt from the
+  // fields this app reads, so nothing else in it is ever used.
+  function validSyncedItem(item) {
+    var bad = function () { throw new Error("not a saved item"); };
+    if (!item || typeof item !== "object" || typeof item.id !== "string" || item.id.length > 600) bad();
+    if (typeof item.title !== "string" || !item.data || typeof item.data !== "object") bad();
+    if (item.kind === "chapter") {
+      var book = item.data.book;
+      if (!book || typeof book.he !== "string" || typeof book.en !== "string" || !isFinite(item.data.chapter)) bad();
+      return {
+        id: item.id, kind: "chapter", kept: true, savedAt: 0, title: item.title, data: item.data,
+        commentaries: item.commentaries && typeof item.commentaries === "object" ? item.commentaries : {},
+        commentaryList: Array.isArray(item.commentaryList) ? item.commentaryList : [],
+      };
+    }
+    if (item.kind === "search") {
+      if (typeof item.query !== "string" || typeof item.mode !== "string" || typeof item.anyOrder !== "boolean") bad();
+      return { id: item.id, kind: "search", kept: true, savedAt: 0, title: item.title, query: item.query, mode: item.mode, anyOrder: item.anyOrder, data: item.data };
+    }
+    return bad();
+  }
+
+  var drive = null;
+  var driveSectionEl = document.getElementById("drive-section");
+  var driveStatusEl = document.getElementById("drive-status");
+  var driveButtons = {
+    connect: document.getElementById("drive-connect"),
+    sync: document.getElementById("drive-sync"),
+    disconnect: document.getElementById("drive-disconnect"),
+  };
+
+  function renderDrive(state) {
+    var settingsButton = document.getElementById("settings-btn");
+    var attention = state.phase === "needsSignIn";
+    settingsButton.classList.toggle("needs-attention", attention);
+    settingsButton.setAttribute("aria-label", t(locale, "settings.button") + (attention ? " — " + t(locale, "drive.statusNeedsSignIn") : ""));
+    if (!driveStatusEl || state.phase === "off") return;
+    var key = "drive.status" + state.phase.charAt(0).toUpperCase() + state.phase.slice(1);
+    if (state.phase === "error") key = state.detail === "network" ? "drive.statusNetwork" : "drive.statusError";
+    var text = t(locale, key, { time: new Date(state.at).toLocaleString(locale, { dateStyle: "short", timeStyle: "short" }) });
+    if (state.skipped) text += " " + t(locale, "drive.statusSkipped", { n: state.skipped });
+    driveStatusEl.textContent = text;
+    var connected = state.phase !== "signedOut" && state.phase !== "off";
+    driveButtons.connect.hidden = state.phase !== "signedOut" && state.phase !== "needsSignIn";
+    driveButtons.connect.textContent = t(locale, state.phase === "needsSignIn" ? "drive.reconnect" : "drive.connect");
+    driveButtons.sync.hidden = !(state.phase === "synced" || state.phase === "syncing" || state.phase === "error");
+    driveButtons.sync.disabled = state.phase === "syncing";
+    driveButtons.disconnect.hidden = !connected;
+  }
+
+  drive = window.DriveSync.create({
+    clientId: window.GOOGLE_CLIENT_ID || "",
+    prefix: "pasuk-leshem",
+    store: {
+      listKept: function () {
+        return savedAll().then(function (items) {
+          return items.filter(function (item) { return item.kept === true && !item.ahead && (item.kind === "chapter" || item.kind === "search"); });
+        });
+      },
+      put: function (item) { return savedRequest("readwrite", function (store) { return store.put(item); }); },
+      remove: function (id) { return savedRequest("readwrite", function (store) { return store["delete"](id); }); },
+    },
+    validate: validSyncedItem,
+    onPulled: function () {
+      renderSavedList();
+      renderSearchSavedList();
+    },
+  });
+  if (drive.configured) {
+    driveSectionEl.hidden = false;
+    drive.onStatus(renderDrive);
+    renderDrive(drive.state());
+    driveButtons.connect.addEventListener("click", function () { drive.connect(); });
+    driveButtons.sync.addEventListener("click", function () { drive.syncNow(); });
+    driveButtons.disconnect.addEventListener("click", function () { drive.disconnect(); });
+    document.addEventListener("visibilitychange", function () {
+      if (document.visibilityState === "visible") drive.refreshIfStale();
+    });
+    drive.resume();
+  }
+
   function fillSavedPanel(panel, items, kind, open, refresh) {
     panel.textContent = "";
     var groups = [
@@ -2404,7 +2516,7 @@
       content.lang = "en";
       content.setAttribute("dir", "ltr");
     }
-    content.innerHTML = text;
+    appendNoteHtml(content, text);
     details.appendChild(content);
     if (commentary.clamp) clampNote(details, content);
     var later = null;
@@ -2458,7 +2570,7 @@
         var number = locale === "he" && shown ? shown.verseHe : String(verse.verse);
         passage.appendChild(el("summary", null, t(locale, "reader.midrashOnVerse", { verse: number })));
         var content = hebrewSpan("div", "rashi-text", null);
-        content.innerHTML = verse.text;
+        appendNoteHtml(content, verse.text);
         passage.appendChild(content);
         out.appendChild(passage);
         clampNote(passage, content);

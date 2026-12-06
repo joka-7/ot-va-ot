@@ -237,6 +237,17 @@
         <p class="settings-hint" data-i18n="settings.listShownHint">ברשימות השמורים והאחרונים מוצגות בהתחלה כל כך הרבה שורות. כל לחיצה על ״הצג עוד״ מוסיפה עוד כמה.</p>
       </section>
 
+      <section class="settings-section" id="drive-section" hidden>
+        <h3 class="settings-section-title" data-i18n="drive.heading">סנכרון עם Google Drive</h3>
+        <p class="settings-hint" id="drive-status" role="status" aria-live="polite"></p>
+        <div class="drive-actions">
+          <button type="button" class="copy" id="drive-connect" data-i18n="drive.connect">התחברות ל-Google</button>
+          <button type="button" class="copy" id="drive-sync" data-i18n="drive.syncNow">סנכרון עכשיו</button>
+          <button type="button" class="copy" id="drive-disconnect" data-i18n="drive.disconnect">ניתוק</button>
+        </div>
+        <p class="settings-hint" data-i18n="drive.hint">הפרקים והחיפושים ששמרת נשמרים גם בתיקייה הפרטית של האפליקציה ב-Google Drive שלך, ומופיעים בכל מכשיר שתתחבר בו. הם עוברים ישירות מהדפדפן שלך לדרייב שלך, ואנחנו לא רואים אותם. ההגדרות, רשימת האחרונים ומפתחות ה-AI לא נשלחים.</p>
+      </section>
+
       <section class="settings-section" id="install-section" hidden>
         <button type="button" class="install-btn" id="install-btn">
           <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
@@ -329,6 +340,7 @@
   </dialog>
 
   <script src="/config.js"></script>
+  <script src="/drive-sync.js"></script>
   <script src="/i18n.js"></script>
   <script src="/app.js"></script>
 </body>

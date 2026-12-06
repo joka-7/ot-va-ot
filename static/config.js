@@ -35,6 +35,10 @@
 
   // Az Kavanu, the study tracker that links into this app: "done" is sent back to it. A fixed
   // address, never one taken from a link, so a crafted link cannot send the visitor elsewhere.
+  // The OAuth client ID of the Google Cloud project used for Drive sync (not a secret). Empty hides the
+  // sync settings.
+  window.GOOGLE_CLIENT_ID = "888725284768-ssfh4g03mhm4usudabg46lft1fhmc5r5.apps.googleusercontent.com";
+
   window.KAVANU_BASE = "https://kavanu-yahad.vercel.app";
 
   // The other study apps a search here can be carried to. Fixed addresses, like the one above.
