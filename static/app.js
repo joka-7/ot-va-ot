@@ -2008,22 +2008,53 @@
 
   // The saved items of one kind, "Saved" then "Recently read", into a panel.
   // Only the newest rows of a list show; the rest wait behind a button, so a long list stays short.
-  var SAVED_SHOWN = 10;
-  var savedExpanded = {};
+  var LIST_SHOWN_KEY = RECENT_LIMIT_KEY.replace("recent-limit", "list-shown");
+
+  // How many rows a list shows when it opens, and how many each "show more" adds; set in the settings.
+  function savedShown() {
+    try {
+      var chosen = Number(localStorage.getItem(LIST_SHOWN_KEY));
+      return RECENT_LIMIT_CHOICES.indexOf(chosen) !== -1 ? chosen : RECENT_LIMIT_DEFAULT;
+    } catch (err) {
+      return RECENT_LIMIT_DEFAULT; // private browsing: the default holds
+    }
+  }
+  var savedExpanded = {}; // list key -> rows showing, once the reader asked for more
 
   function appendLimited(panel, rows, key, rerender) {
-    var expanded = !!savedExpanded[key];
-    rows.slice(0, expanded ? rows.length : SAVED_SHOWN).forEach(function (row) { panel.appendChild(row); });
-    if (rows.length <= SAVED_SHOWN) return;
-    var more = el("button", "copy saved-more", t(locale, expanded ? "reader.savedLess" : "reader.savedMore", { n: rows.length - SAVED_SHOWN }));
+    var step = savedShown();
+    var visible = Math.max(savedExpanded[key] || 0, step);
+    rows.slice(0, visible).forEach(function (row) { panel.appendChild(row); });
+    if (rows.length <= step) return;
+    var remaining = rows.length - visible;
+    var more = el("button", "copy saved-more", t(locale, remaining > 0 ? "reader.savedMore" : "reader.savedLess", { n: Math.min(step, remaining) }));
     more.type = "button";
-    more.setAttribute("aria-expanded", expanded ? "true" : "false");
+    more.setAttribute("aria-expanded", remaining > 0 ? "false" : "true");
     more.addEventListener("click", function () {
-      savedExpanded[key] = !expanded;
+      savedExpanded[key] = remaining > 0 ? visible + step : 0;
       rerender();
     });
     panel.appendChild(more);
   }
+
+  var listShownSelect = document.getElementById("list-shown");
+  RECENT_LIMIT_CHOICES.forEach(function (count) {
+    var option = document.createElement("option");
+    option.value = String(count);
+    option.textContent = String(count);
+    listShownSelect.appendChild(option);
+  });
+  listShownSelect.value = String(savedShown());
+  listShownSelect.addEventListener("change", function () {
+    try {
+      localStorage.setItem(LIST_SHOWN_KEY, listShownSelect.value);
+    } catch (err) {
+      /* the choice holds until the page is reloaded */
+    }
+    savedExpanded = {};
+    renderSavedList();
+      if (typeof renderSearchSavedList === "function") renderSearchSavedList();
+  });
 
   function fillSavedPanel(panel, items, kind, open, refresh) {
     panel.textContent = "";
