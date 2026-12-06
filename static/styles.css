@@ -1217,3 +1217,5 @@ mark.match { background: var(--name-bg);  color: var(--name);  font-weight: 700;
 .cross-app-label { font-size: .85rem; color: var(--text-soft); }
 .cross-app { text-decoration: none; }
 .cross-app::after { content: " \2197"; }
+
+.drive-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin: .5rem 0; }
