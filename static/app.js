@@ -1789,6 +1789,10 @@
         record.items = typeof record.text === "string" ? [{ text: record.text, at: record.at || 0 }] : [];
       }
       record.items = record.items.filter(function (item) { return item && typeof item.text === "string" && item.text; });
+      record.items.forEach(function (item) {
+        if (!Number.isInteger(item.part) || item.part < 0) delete item.part;
+        if (typeof item.label !== "string" || !("part" in item)) delete item.label;
+      });
       if (!record.items.length) delete stored[key];
     });
     return stored;
@@ -1807,9 +1811,25 @@
     return { key: savedKey(data), title: data.ref, position: { book: data.book.he, chapter: data.chapter } };
   }
 
-  // One note's field, with a button to remove it.
-  function noteItem(text) {
+  // The verse number and opening words of a verse, to say which one a note is about.
+  var NOTE_LABEL_WORDS = 5;
+  function segmentLabel(index) {
+    var row = readerPageEl.querySelectorAll(".reader-verse")[index];
+    var verse = row && row.querySelector(".verse");
+    if (!verse) return "";
+    var words = verse.textContent.trim().split(/\s+/);
+    return row.querySelector(".reader-verse-num").textContent + " " + words.slice(0, NOTE_LABEL_WORDS).join(" ") + (words.length > NOTE_LABEL_WORDS ? "…" : "");
+  }
+
+  // One note's field, with a button to remove it. A note on one verse (`part` is its place among the
+  // chapter's verses) says which, by its number and opening words; the label is kept with the note.
+  function noteItem(text, part, label) {
     var row = el("div", "note-item");
+    if (Number.isInteger(part)) {
+      row.dataset.part = String(part);
+      row.dataset.label = label || segmentLabel(part);
+      row.appendChild(hebrewSpan("span", "note-part", row.dataset.label));
+    }
     var field = document.createElement("textarea");
     field.className = "input";
     field.rows = 2;
@@ -1829,10 +1849,16 @@
     return row;
   }
 
-  function fieldTexts() {
-    return Array.prototype.map.call(readerNoteList.querySelectorAll("textarea"), function (field) {
-      return field.value.trim();
-    }).filter(Boolean);
+  // What the box holds: the notes with text, each with its verse if it has one.
+  function fieldItems() {
+    return Array.prototype.map.call(readerNoteList.querySelectorAll(".note-item"), function (row) {
+      var item = { text: row.querySelector("textarea").value.trim() };
+      if (row.dataset.part !== undefined) {
+        item.part = Number(row.dataset.part);
+        item.label = row.dataset.label;
+      }
+      return item;
+    }).filter(function (item) { return item.text; });
   }
 
   // The summary says there are notes: a filled chip with their number, and the notes open.
@@ -1845,13 +1871,16 @@
   // The box shows the notes of the page on screen.
   function syncNoteBox() {
     readerNoteBox.hidden = !(readerData);
-    if (readerNoteBox.hidden || readerNoteList.contains(document.activeElement)) return;
+    if (readerNoteBox.hidden) return;
+    if (readerNoteBox.open) addVersePencils();
+    if (readerNoteList.contains(document.activeElement)) return;
     var record = readNotes()[savedKey(readerData)];
     var items = record ? record.items : [];
     readerNoteList.textContent = "";
-    items.forEach(function (item) { readerNoteList.appendChild(noteItem(item.text)); });
+    items.forEach(function (item) { readerNoteList.appendChild(noteItem(item.text, item.part, item.label)); });
     readerNoteBox.open = items.length > 0;
     markNotes(items.length);
+    markNotedVerses(items);
   }
 
   // The page's notes are what its fields hold; the page is taken as it is when the visitor types, not
@@ -1859,23 +1888,27 @@
   function saveNotesSoon() {
     if (!(readerData)) return;
     var target = noteTarget(readerData);
-    var texts = fieldTexts();
+    var items = fieldItems();
     clearTimeout(noteSaveTimer);
-    noteSaveTimer = setTimeout(function () { storeNotes(target, texts); }, 400);
+    noteSaveTimer = setTimeout(function () { storeNotes(target, items); }, 400);
   }
 
   function saveNotesNow() {
     if (!(readerData)) return;
     clearTimeout(noteSaveTimer);
-    storeNotes(noteTarget(readerData), fieldTexts());
+    storeNotes(noteTarget(readerData), fieldItems());
   }
 
-  function storeNotes(target, texts) {
+  function storeNotes(target, fields) {
     var notes = readNotes();
     var kept = notes[target.key] ? notes[target.key].items : [];
-    if (texts.length) {
+    if (fields.length) {
       notes[target.key] = Object.assign({}, target, {
-        items: texts.map(function (text, index) { return { text: text, at: kept[index] && kept[index].text === text ? kept[index].at : Date.now() }; }),
+        items: fields.map(function (field, index) {
+          var before = kept[index];
+          var unchanged = before && before.text === field.text;
+          return Object.assign({}, field, { at: unchanged ? before.at : Date.now() });
+        }),
         at: Date.now(),
       });
     } else {
@@ -1885,7 +1918,8 @@
       flashFailed(readerNoteSummary, "reader.saveFailed", syncNoteBox);
       return;
     }
-    markNotes(texts.length);
+    markNotes(fields.length);
+    markNotedVerses(fields);
     renderSavedList();
   }
 
@@ -1896,9 +1930,47 @@
     row.querySelector("textarea").focus();
   });
 
+  // While the note box is open, each verse has a small pencil: tapping it adds a note about that verse
+  // to the box (or goes to the one it has). Closed, the page is as it was.
+  function addVersePencils() {
+    readerPageEl.querySelectorAll(".reader-verse").forEach(function (row, index) {
+      if (row.querySelector(".seg-note")) return;
+      var pencil = el("button", "seg-note");
+      pencil.type = "button";
+      pencil.setAttribute("aria-label", t(locale, "reader.noteOnPart"));
+      pencil.addEventListener("click", function () { noteOnVerse(index); });
+      row.appendChild(pencil);
+    });
+  }
+
+  // The pencils of the verses that have a note are coloured.
+  function markNotedVerses(items) {
+    var noted = items.filter(function (item) { return Number.isInteger(item.part); }).map(function (item) { return item.part; });
+    readerPageEl.querySelectorAll(".reader-verse").forEach(function (row, index) {
+      row.classList.toggle("has-seg-note", noted.indexOf(index) !== -1);
+    });
+  }
+
+  function noteOnVerse(index) {
+    var field = readerNoteList.querySelector('.note-item[data-part="' + index + '"] textarea');
+    if (!field) {
+      // The empty field the box opens with is not wanted once the note has a verse.
+      readerNoteList.querySelectorAll(".note-item:not([data-part])").forEach(function (blank) {
+        if (!blank.querySelector("textarea").value) blank.remove();
+      });
+      var row = noteItem("", index);
+      readerNoteList.appendChild(row);
+      field = row.querySelector("textarea");
+    }
+    readerNoteBox.scrollIntoView({ block: "center" });
+    field.focus({ preventScroll: true });
+  }
+
   // Opening the box on a page with no notes gives it a first, empty field. It is not focused, so a phone's
   // keyboard does not come up until the visitor taps it.
   readerNoteBox.addEventListener("toggle", function () {
+    readerPageEl.classList.toggle("notes-open", readerNoteBox.open);
+    if (readerNoteBox.open) addVersePencils();
     if (readerNoteBox.open && !readerNoteList.children.length) readerNoteList.appendChild(noteItem(""));
   });
 
