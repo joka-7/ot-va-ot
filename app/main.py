@@ -18,13 +18,15 @@ from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from datetime import date
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Any, Literal
 
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, ConfigDict, Field
 
+from . import ai
 from .commentary import CommentaryError, CommentaryStores
 from .corpus import load_corpus
 from .parasha import ParashaError, week_plan
@@ -91,10 +93,11 @@ app.add_middleware(
     # those can't be listed one by one. Matched in full, and against this
     # project's name, so it covers this app's previews and nothing else.
     allow_origin_regex=r"https://ot-va-ot-[a-z0-9-]+\.vercel\.app",
-    # Every endpoint here is a GET, and none of them takes a custom request
-    # header, so a browser treats them as "simple" requests and never sends a
-    # preflight at all.
-    allow_methods=["GET", "OPTIONS"],
+    # The GET endpoints are "simple" requests and never trigger a preflight; only the
+    # JSON POST of /api/chat/prompt does, and only in a split setup (the deployed page
+    # is same-origin through the Vercel rewrite).
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["Content-Type"],
     allow_credentials=False,
 )
 
@@ -283,6 +286,57 @@ def random_endpoint(name: str = Query(..., description="A single name")) -> Payl
         raise HTTPException(status_code=404, detail=error("not_found", "לא נמצא פסוק מתאים"))
     verse = corpus.verses[random.choice(matches)]
     return {"name": parsed.raw, "verse": serialize(verse, letter_highlights(verse))}
+
+
+class ChatTurn(BaseModel):
+    """One turn of a chat, sent back by the client on every question.
+
+    There is no server-side session: the whole exchange rides along with each request.
+    """
+
+    model_config = ConfigDict(str_max_length=2000)
+
+    role: Literal["user", "assistant"]
+    content: str
+
+
+class ChatPage(BaseModel):
+    """The chapter the visitor has open, as plain text, to ground a chat in."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    citation: str = Field(max_length=200)
+    text: str = Field(max_length=20000)
+
+
+class ChatBody(BaseModel):
+    """One chat turn: the exchange so far (ending with the new question) and the open chapter.
+
+    Unknown fields are rejected so that a client can never hand this server a key.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    locale: str = "he"
+    page: ChatPage | None = None
+    selection: str = Field(default="", max_length=4000)
+    history: list[ChatTurn] = Field(min_length=1, max_length=ai.MAX_HISTORY_TURNS)
+
+
+@app.post("/api/chat/prompt")
+def chat_prompt_endpoint(body: ChatBody) -> dict[str, Any]:
+    """The exact prompt for a chat, for the browser to send with the visitor's own key.
+
+    No model call and no key: the browser calls the vendor directly (see app/ai.py), so a
+    visitor's key, and the model's answer, never reach this server.
+    """
+    prompt = ai.build_chat_prompt(
+        body.page.model_dump() if body.page else None,
+        body.selection,
+        body.locale,
+        [turn.model_dump() for turn in body.history],
+    )
+    return {"system": prompt.system, "messages": prompt.messages}
 
 
 @app.exception_handler(HTTPException)

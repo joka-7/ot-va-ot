@@ -4,7 +4,9 @@
  * The visitor signs in with Google in the browser; this page then reads and writes files in the
  * app's own hidden Drive folder (scope drive.appdata), which only this Google client can see.
  * Only what the visitor saved (`kept`) travels. Recent items, settings, AI keys and the access token
- * never do: the token lives in memory and sessionStorage, not localStorage.
+ * never do. The access token (valid about an hour, only for this app's hidden Drive folder) is kept in
+ * localStorage with its expiry, so a reload or a new visit within the hour stays connected without a
+ * tap; after that Google offers no silent renewal in a browser, so the visitor signs in again.
  *
  * One Drive file per saved item, named from a hash of the item's id, so two devices saving different
  * items never rewrite each other's file. Each file carries its item's `savedAt` in appProperties and
@@ -114,7 +116,7 @@
     var fetchFn = options.fetch || function () { return root.fetch.apply(root, arguments); };
     var subtle = options.subtle || (root.crypto && root.crypto.subtle);
     var local = options.local || root.localStorage;
-    var session = options.session || root.sessionStorage;
+    var session = options.session || root.localStorage;
     var now = options.now || Date.now;
     var enabledKey = options.prefix + ":drive-on";
     var ledgerKey = options.prefix + ":drive-ledger";
