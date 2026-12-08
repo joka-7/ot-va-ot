@@ -62,6 +62,13 @@ ENGLISH_LICENSES = frozenset({"Public Domain", "CC0", "CC-BY", "CC-BY-NC"})
 SPECS: dict[str, CommentarySpec] = {
     spec.id: spec
     for spec in (
+        # Rashi's Hebrew sits inside data/tanakh.json.gz, so only his English is built here.
+        CommentarySpec(
+            "rashi",
+            ("Tanakh", "Rishonim on Tanakh", "Rashi"),
+            "Rashi on ",
+            frozenset({"Public Domain", "CC0"}),
+        ),
         # Metsudah's Onkelos is CC-BY-NC, the only version Sefaria has of it.
         CommentarySpec(
             "onkelos",
@@ -373,6 +380,12 @@ def commented_verses(book: dict[str, Any]) -> int:
 
 def hebrew_verse_counts(commentary_id: str) -> dict[str, int]:
     """Verses with text, by book, in the commentary's own (Hebrew) archive."""
+    if commentary_id == "rashi":
+        with gzip.open(TANAKH_PATH, "rt", encoding="utf-8") as handle:
+            tanakh = json.load(handle)
+        return {
+            entry["en"]: commented_verses({"chapters": entry["rashi"]}) for entry in tanakh["books"]
+        }
     with zipfile.ZipFile(DATA_DIR / f"{commentary_id}.zip") as archive:
         header = json.loads(archive.read("header.json"))
         return {
@@ -424,6 +437,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
     spec = SPECS[args.commentary]
+    if spec.id == "rashi" and not args.english:
+        raise SystemExit(
+            "Rashi's Hebrew is built into data/tanakh.json.gz; only --english builds here"
+        )
     if args.english:
         if spec.language == "English":
             raise SystemExit(f"{spec.id} is already in English")

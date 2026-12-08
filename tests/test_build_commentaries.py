@@ -172,6 +172,13 @@ class TestDropThinEnglish:
         assert ("Genesis" in found) is kept
 
 
+class TestHebrewVerseCounts:
+    def test_counts_rashis_verses_from_the_tanakh_dataset_not_from_an_archive(self):
+        counts = build.hebrew_verse_counts("rashi")
+        assert counts["Genesis"] > 1000
+        assert set(counts) <= set(BOOK_NAMES)
+
+
 class TestWriteArchive:
     def test_writes_a_header_and_a_member_per_book(self, tmp_path):
         books = [{"en": "Genesis", "he": "בראשית", "license": "CC-BY-NC", "chapters": [["א"]]}]
@@ -193,9 +200,19 @@ class TestSpecs:
         from scripts import build_midrashim
 
         specs = {**build.SPECS, **build_midrashim.SPECS}
+        specs.pop("rashi")  # his Hebrew is in the Tanakh dataset; only his English is built here
         assert set(specs) == {info.id for info in KNOWN_COMMENTARIES}
         for info in KNOWN_COMMENTARIES:
             with zipfile.ZipFile(info.data_path) as archive:
                 header = json.loads(archive.read("header.json"))
             licenses = {book["license"] for book in header["books"]}
             assert licenses <= specs[info.id].allowed_licenses, info.id
+
+    def test_every_english_archive_is_under_the_english_licenses(self):
+        archives = sorted(build.DATA_DIR.glob("*.en.zip"))
+        assert archives
+        for path in archives:
+            with zipfile.ZipFile(path) as archive:
+                header = json.loads(archive.read("header.json"))
+            licenses = {book["license"] for book in header["books"]}
+            assert licenses <= build.ENGLISH_LICENSES, path.name

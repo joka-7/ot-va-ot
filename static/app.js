@@ -3208,9 +3208,38 @@
     return block;
   }
 
+  // Outside Hebrew, Rashi's English replaces his Hebrew under each verse that has it; a verse or
+  // chapter without a translation keeps the Hebrew.
+  function showEnglishRashi(data, bodies, render) {
+    if (locale === "he" || readerCommentaryChoice.indexOf("rashi") === -1) return;
+    var key = commentaryCacheKey("rashi", data);
+    var params = new URLSearchParams({ book: data.book.he, chapter: String(data.chapter), commentary: "rashi", lang: "en" });
+    var request = readerCommentaryCache[key]
+      ? Promise.resolve(readerCommentaryCache[key])
+      : apiFetch("/api/commentary?" + params.toString()).then(function (response) {
+        if (!response.ok) throw new Error("rashi " + response.status);
+        return response.json();
+      }).then(function (loaded) {
+        readerCommentaryCache[key] = loaded;
+        return loaded;
+      });
+    request.then(function (loaded) {
+      if (render !== readerRender || loaded.lang !== "en") return;
+      loaded.verses.forEach(function (verse) {
+        var body = bodies[verse.verse] && bodies[verse.verse].querySelector("details.rashi > .rashi-text");
+        if (!body) return;
+        body.textContent = "";
+        body.lang = "en";
+        body.setAttribute("dir", "ltr");
+        appendNoteHtml(body, verse.text);
+      });
+    }).catch(function () { /* his Hebrew stays, as it comes with the chapter */ });
+  }
+
   // The ticked commentaries other than Rashi, fetched one by one for the page just drawn.
   function showReaderCommentaries(data, bodies) {
     var render = ++readerRender;
+    showEnglishRashi(data, bodies, render);
     var midrashim = midrashBlock(data, render);
     if (midrashim) readerPageEl.appendChild(midrashim);
     // The credits and "not available" lines sit together under one title that opens on tap.

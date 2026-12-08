@@ -204,18 +204,14 @@ def match_highlights(
         word = spans[at]
         needle = ""
         if partial:
-            spec = next(
-                s for s in query.words if _word_matches(s, plain[at], pointed[at], True)
-            )
+            spec = next(s for s in query.words if _word_matches(s, plain[at], pointed[at], True))
             # With niqqud the consonantal position can differ from the pointed
             # one, so the whole word is highlighted rather than a guessed part.
             needle = spec.plain if spec.pointed is None else ""
         span = word.span_of(needle) if needle else None
         if span:
             start, raw_end = span
-            highlights.append(
-                {"start": start, "end": mark_end(text, raw_end - 1), "kind": "match"}
-            )
+            highlights.append({"start": start, "end": mark_end(text, raw_end - 1), "kind": "match"})
         else:
             highlights.append({"start": word.start, "end": word.end, "kind": "match"})
     return highlights

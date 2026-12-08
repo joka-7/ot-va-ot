@@ -322,3 +322,47 @@ class CommentaryStores:
             if text
         ]
         return ChapterCommentary(store.info, stored.license, verses, served)
+
+
+RASHI_ID = "rashi"
+RASHI_INFO = Commentary(RASHI_ID, "רש״י", "Rashi", "Rachi", "rashi.en.zip")
+
+
+class RashiTranslation:
+    """Rashi in English (``data/rashi.en.zip``), served like a commentary on a chapter.
+
+    His Hebrew comes with the verses in ``data/tanakh.json.gz``, so this holds the translation
+    alone: a chapter without it is answered with no verses, and the page keeps his Hebrew.
+    """
+
+    def __init__(self, path: Path | None = None, cache_size: int = DEFAULT_CACHE_SIZE):
+        """Open the archive, if there is one.
+
+        Args:
+            path: The archive; ``data/rashi.en.zip`` unless a test supplies another.
+            cache_size: How many books to keep in memory.
+        """
+        path = path or RASHI_INFO.data_path
+        self._archive = _Archive(path, cache_size) if path.is_file() else None
+
+    def on_chapter(self, book_en: str, chapter: int, verse_count: int) -> ChapterCommentary:
+        """Rashi's English on each verse of one chapter.
+
+        Args:
+            book_en: The book's English name.
+            chapter: The chapter number, from 1.
+            verse_count: How many verses the chapter has; text past it is ignored.
+
+        Returns:
+            The verses it has text on, with ``lang`` ``"en"``; no verses, in ``"he"``, for a
+            book or chapter it does not cover.
+        """
+        stored = self._archive.book(book_en) if self._archive else None
+        if stored is None or chapter > len(stored.chapters):
+            return ChapterCommentary(RASHI_INFO, None, [])
+        verses = [
+            (number, text)
+            for number, text in enumerate(stored.chapters[chapter - 1][:verse_count], start=1)
+            if text
+        ]
+        return ChapterCommentary(RASHI_INFO, stored.license, verses, "en")

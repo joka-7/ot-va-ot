@@ -52,6 +52,7 @@ ot-va-ot/
 │   ├── ralbag.zip
 │   ├── rashbam.en.zip
 │   ├── rashbam.zip
+│   ├── rashi.en.zip
 │   ├── sekhel-tov.zip
 │   ├── sforno.en.zip
 │   ├── sforno.zip
