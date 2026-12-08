@@ -86,6 +86,7 @@ ot-va-ot/
 │   │   └── 5.webp
 │   ├── app.js
 │   ├── config.js
+│   ├── drive-sync.js
 │   ├── i18n.js
 │   ├── index.html
 │   ├── manifest.json
