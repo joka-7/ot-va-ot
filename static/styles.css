@@ -1411,6 +1411,7 @@ mark.match { background: var(--name-bg);  color: var(--name);  font-weight: 700;
   border: 1px solid var(--line);
   color: var(--text);
 }
+.ai-chat-detail { margin: .4rem 0 0; font-size: .78rem; color: var(--text-soft); overflow-wrap: anywhere; text-align: start; }
 
 .ai-chat-composer { display: flex; gap: .5rem; margin-top: .75rem; }
 .ai-chat-composer .ai-chat-input { flex: 1; }

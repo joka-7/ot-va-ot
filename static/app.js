@@ -1210,6 +1210,13 @@
   function showChatError(err, question, userBubble) {
     var errorBubble = el("div", "ai-chat-bubble ai-chat-bubble-error");
     errorBubble.appendChild(document.createTextNode(chatErrorMessage(err)));
+    // The provider's own reason (a rejected key, a missing model, a blocked request) is what tells the
+    // visitor what to fix; it never contains the key.
+    if (err.message && err.message !== err.code) {
+      var detail = el("p", "ai-chat-detail", err.message);
+      detail.dir = "ltr";
+      errorBubble.appendChild(detail);
+    }
     if (err.code && NEEDS_KEY_CODES.indexOf(err.code) !== -1) {
       errorBubble.appendChild(el("p", "ai-chat-keyneeded", t(locale, "chat.keyNeeded")));
       lendPickerToChat(errorBubble);
