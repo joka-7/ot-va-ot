@@ -17,6 +17,7 @@ ot-va-ot/
 │   ├── copilot-instructions.md     # AGENTS.md
 │   └── dependabot.yml
 ├── app/
+│   ├── ai.py                       # AI chat: the prompt for a free conversation about what the visitor is…
 │   ├── commentary.py               # Commentaries shown beside a chapter, such as Onkelos and Ibn Ezra.
 │   ├── corpus.py                   # Loading and indexing the Tanakh corpus.
 │   ├── hebrew.py                   # Hebrew text normalization primitives.
@@ -60,6 +61,18 @@ ot-va-ot/
 │   ├── HLD.md                      # High-level design — אות ואות
 │   ├── LLD.md                      # Low-level design — אות ואות
 │   └── STRUCTURE.md                # Repository structure
+├── frontend/                       # Frontend/
+│   ├── src/
+│   │   ├── browserAi.ts
+│   │   └── main.tsx
+│   ├── .gitignore
+│   ├── .prettierrc
+│   ├── README.md                   # Frontend/
+│   ├── eslint.config.js
+│   ├── package-lock.json
+│   ├── package.json
+│   ├── tsconfig.json
+│   └── vite.config.ts
 ├── scripts/
 │   ├── build_chapters.py           # Write `static/chapters/<Book>.json`: each Torah book's chapters, as…
 │   ├── build_commentaries.py       # Build the commentaries the reader shows beside a chapter but never searches.
@@ -85,8 +98,15 @@ ot-va-ot/
 │   │   ├── 3.webp
 │   │   ├── 4.webp
 │   │   └── 5.webp
+│   ├── vendor/
+│   │   └── model-picker/
+│   │       ├── browser-ai.js
+│   │       ├── chunk-config.js
+│   │       ├── main.css
+│   │       └── main.js
 │   ├── app.js
 │   ├── config.js
+│   ├── drive-sync.js
 │   ├── i18n.js
 │   ├── index.html
 │   ├── manifest.json
@@ -95,6 +115,7 @@ ot-va-ot/
 │   ├── sw.js
 │   └── weeks.json
 ├── tests/
+│   ├── test_ai.py                  # Tests for app/ai.py and POST /api/chat/prompt: the server only builds the…
 │   ├── test_build_chapters.py      # Tests for scripts/build_chapters.py: the Torah chapters shipped with the page.
 │   ├── test_build_commentaries.py  # Tests for scripts/build_commentaries.py, on synthetic data (no network).
 │   ├── test_build_dataset.py       # Tests for the Rashi-alignment logic in scripts/build_dataset.py.

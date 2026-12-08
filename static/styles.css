@@ -1136,7 +1136,6 @@ mark.match { background: var(--name-bg);  color: var(--name);  font-weight: 700;
 .reader-actions .reader-note-box { margin: 0; align-self: center; }
 .reader-actions .reader-note-box[open] { flex: 1 1 100%; order: 9; }
 .reader-actions .reader-note-box > summary { min-height: 40px; }
-.reader-actions .reader-icons { margin-inline-start: auto; }
 .abtn {
   display: inline-flex; align-items: center; gap: .45rem; min-height: 40px; padding: 0 .9rem;
   font: inherit; font-size: .9rem; font-weight: 600; color: var(--text-soft); cursor: pointer;
@@ -1243,15 +1242,182 @@ mark.match { background: var(--name-bg);  color: var(--name);  font-weight: 700;
 
 .drive-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin: .5rem 0; }
 
-/* Sync needs signing in again: a dot on the settings button, where the sign-in button is. */
-.settings-btn.needs-attention::after {
+/* Whether saved pages are synced, always in view: a cloud with a status dot, opposite the apps menu. */
+.sync-chip { inset-inline-end: 44px; }
+.sync-chip[hidden] { display: none; }
+.sync-chip::after {
   content: "";
   position: absolute;
-  top: 2px;
-  inset-inline-end: 2px;
+  top: 1px;
+  inset-inline-end: 1px;
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: #e5484d;
   border: 2px solid #fff;
+  background: #9aa4b2;
 }
+.sync-chip[data-phase="synced"]::after { background: #2f9e5b; }
+.sync-chip[data-phase="syncing"]::after { background: #e0a100; animation: sync-pulse 1s ease-in-out infinite; }
+.sync-chip[data-phase="needsSignIn"]::after,
+.sync-chip[data-phase="error"]::after { background: #e5484d; }
+@keyframes sync-pulse { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .sync-chip[data-phase="syncing"]::after { animation: none; } }
+
+/* Every explanatory paragraph in the settings waits behind one button, so the dialog is short at first look. */
+.settings-dialog:not(.show-explain) .settings-explain { display: none; }
+.settings-explain-toggle { margin: 0 0 .6rem; }
+.settings-explain-toggle .when-expanded,
+.settings-explain-toggle[aria-expanded="true"] .when-collapsed { display: none; }
+.settings-explain-toggle[aria-expanded="true"] .when-expanded { display: inline; }
+/* One box for a count: type it, or open the list of the usual ones. */
+.count-setting { display: flex; align-items: center; gap: .4rem; }
+.count-input { flex: 0 0 5rem; width: 5rem; text-align: center; }
+.count-preset { flex: 1 1 0; min-width: 0; padding-inline: 0; min-height: 44px; text-align: center; justify-content: center; }
+.count-preset[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-text); border-color: var(--accent); }
+
+/* The AI chat button always sits beside the apps menu button. */
+.ai-btn { inset-inline-end: auto; inset-inline-start: 44px; }
+
+.ai-settings-desc, .ai-settings-trust {
+  font-size: .82rem;
+  line-height: 1.6;
+  color: var(--text-soft);
+  margin: 0 0 .6rem;
+}
+.ai-settings-trust { font-size: .75rem; color: var(--text-faint); }
+
+/* The mounted <ModelPicker> island (frontend/src/main.tsx) styles its own
+   contents via modeldispatcher-react-ui's stylesheet -- this just gives it
+   dialog-appropriate vertical spacing on either side. */
+#ai-model-picker-root { margin-bottom: .8rem; }
+
+/* modeldispatcher-react-ui/styles.css (vendored, generated -- see
+   frontend/README.md -- never hand-edit static/vendor/model-picker/main.css
+   itself) hardcodes a single light palette on its own --md-* custom
+   properties with no dark variant, so in this app's dark theme its near-
+   black --md-text/--md-surface render almost invisibly on this dialog's
+   dark background. Re-declared here instead: every selector below matches
+   one in that stylesheet that sets these vars (or, for .md-conversation-
+   intro, a literal color with no var at all) -- an ID-scoped selector
+   always outranks its plain-class one on specificity, so this wins
+   regardless of which stylesheet loads second (main.css is injected into
+   <head> on first dialog open, after this file). */
+@media (prefers-color-scheme: dark) {
+  #ai-model-picker-root .md-picker {
+    --md-accent: var(--accent);
+    --md-accent-ink: #fff;
+    --md-accent-soft: var(--accent-soft);
+    --md-border: var(--line);
+    --md-text: var(--text);
+    --md-text-muted: var(--text-soft);
+    --md-danger: #f87171;
+    --md-success: #4ade80;
+    --md-surface: var(--surface-2);
+    --md-surface-muted: var(--surface-2);
+  }
+  #ai-model-picker-root .md-ask-externally,
+  #ai-model-picker-root .md-no-provider {
+    --md-accent: var(--accent);
+    --md-accent-ink: #fff;
+    --md-border: var(--line);
+    --md-text-muted: var(--text-soft);
+  }
+  #ai-model-picker-root .md-paste-reply {
+    --md-accent: var(--accent);
+    --md-accent-ink: #fff;
+    --md-border: var(--line);
+    --md-text: var(--text);
+    --md-text-muted: var(--text-soft);
+    --md-surface: var(--surface-2);
+  }
+  #ai-model-picker-root .md-conversation-intro {
+    background: var(--surface-2);
+    color: var(--text-soft);
+  }
+}
+
+.ai-settings-note { font-size: .75rem; color: var(--text-faint); line-height: 1.5; margin: 0; }
+
+/* --- AI chat dialog ---
+   Same shell as .settings-dialog above (native <dialog>, showModal()),
+   just laid out as a column so the message list can grow/scroll between a
+   fixed header and composer -- see openAiChat/sendChatMessage in app.js. */
+
+/* [open] guard matters here: an unconditional `display: flex` is an author
+   rule, which always outranks the UA stylesheet's own
+   `dialog:not([open]) { display: none }` regardless of specificity -- so
+   without it this dialog would render inline in the page flow even while
+   closed (see .connections-btn's own such note above for the same
+   author-vs-UA-stylesheet reasoning). */
+.ai-chat-dialog[open] { display: flex; flex-direction: column; }
+.ai-chat-form { display: flex; flex-direction: column; min-height: 0; }
+
+.ai-chat-messages {
+  flex: 1;
+  min-height: 8rem;
+  max-height: 55vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: .6rem;
+  padding-inline-end: .1rem; /* room for the scrollbar, not under the text */
+}
+.ai-chat-bubble {
+  margin: 0;
+  max-width: 88%;
+  padding: .55rem .75rem;
+  border-radius: var(--radius-sm);
+  font-size: .9rem;
+  line-height: 1.6;
+}
+.ai-chat-bubble-assistant { align-self: flex-start; background: var(--surface-2); color: var(--text); }
+.ai-chat-bubble-user { align-self: flex-end; background: var(--accent-soft); color: var(--accent-text); }
+.ai-chat-bubble-pending { opacity: .65; }
+.ai-chat-bubble-error {
+  align-self: stretch;
+  max-width: 100%;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--text);
+}
+
+.ai-chat-composer { display: flex; gap: .5rem; margin-top: .75rem; }
+.ai-chat-composer .ai-chat-input { flex: 1; }
+.ai-chat-prose { margin: 0 0 .4rem; }
+.ai-chat-search {
+  display: block;
+  margin-top: .35rem;
+  padding: .35rem .7rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--accent-text);
+  font: inherit;
+  font-size: .85rem;
+  cursor: pointer;
+}
+
+/* Under the last verse of a day's reading that goes on into the next chapter. */
+.reader-range-continue { margin: .4rem 0 .8rem; }
+
+/* A note on one verse: its pencil shows only while the note box is open, and is coloured on a verse
+   that has a note. It is drawn by CSS, so copying the text never copies the pencil. */
+.seg-note { display: none; }
+.notes-open .seg-note {
+  display: inline-block;
+  flex: 0 0 auto;
+  padding: .2rem .3rem;
+  border: 0;
+  background: none;
+  color: var(--text-faint);
+  font: inherit;
+  font-size: .85rem;
+  line-height: 1;
+  cursor: pointer;
+  opacity: .7;
+}
+.seg-note::before { content: "\270E"; }
+.has-seg-note .seg-note { color: var(--accent); opacity: 1; }
+.note-item:has(.note-part) { flex-wrap: wrap; }
+.note-part { flex: 1 1 100%; font-size: .8rem; color: var(--text-soft); }
+.note-item:has(.note-part) textarea { flex: 1 1 0; }

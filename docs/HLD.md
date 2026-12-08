@@ -28,6 +28,7 @@ chapter.
   1.5s; that runs at boot rather than landing on the first user to search.
 - *A tour on the first visit.* Four screenshots (`static/tour/`, a line each in `static/i18n.js`) show what the app has, once on the first visit (not to someone who arrives by a link) and again from a button in the settings.
 - *Sync without a server.* `static/drive-sync.js` copies what the visitor saved to the app's hidden Google Drive folder (scope `drive.appdata`) straight from the browser, when they connect it in the settings; `static/config.js`'s `GOOGLE_CLIENT_ID` turns it on. Nothing else is synced and no server of ours is involved.
+- *AI without a key of ours.* The header's chat button talks to a language model from the visitor's own browser with a key they add; the server only builds the prompt (`app/ai.py`) and never holds a key. The key picker is the one built part of the page (`frontend/` -> `static/vendor/model-picker/`, committed and drift-checked in CI).
 - *Installable, not offline.* The PWA shell (`static/manifest.json`,
   `static/sw.js`) lets a phone add it to the home screen and paints
   instantly from the cached shell, but every search is still a live API
