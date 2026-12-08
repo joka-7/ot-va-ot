@@ -90,6 +90,24 @@
         <summary id="sources-summary"></summary>
         <div class="sources-list" id="sources-list"></div>
       </details>
+      <div class="controls" id="context-controls" hidden>
+        <div class="stepper" id="stepper-before">
+          <span class="stepper-label" data-i18n="stepper.before">מילים לפני</span>
+          <div class="stepper-row">
+            <button type="button" class="stepper-btn" data-step="-1" data-i18n-aria-label="stepper.less" aria-label="פחות">−</button>
+            <output class="stepper-value">12</output>
+            <button type="button" class="stepper-btn" data-step="1" data-i18n-aria-label="stepper.more" aria-label="יותר">+</button>
+          </div>
+        </div>
+        <div class="stepper" id="stepper-after">
+          <span class="stepper-label" data-i18n="stepper.after">מילים אחרי</span>
+          <div class="stepper-row">
+            <button type="button" class="stepper-btn" data-step="-1" data-i18n-aria-label="stepper.less" aria-label="פחות">−</button>
+            <output class="stepper-value">12</output>
+            <button type="button" class="stepper-btn" data-step="1" data-i18n-aria-label="stepper.more" aria-label="יותר">+</button>
+          </div>
+        </div>
+      </div>
       <div class="niqqud" id="niqqud" hidden>
         <button type="button" class="niqqud-toggle" id="niqqud-toggle" aria-expanded="false" aria-controls="niqqud-pad" data-i18n="search.niqqud.toggle">מקלדת ניקוד</button>
         <div class="niqqud-pad" id="niqqud-pad" role="group" dir="rtl" data-i18n-aria-label="search.niqqud.toggle" aria-label="מקלדת ניקוד" hidden></div>
