@@ -231,15 +231,10 @@ body {
 .niqqud-key:active { transform: scale(.96); }
 .any-order input { width: 1.1rem; height: 1.1rem; accent-color: var(--accent); }
 
-/* --- Where a text search looks: scope, verses or commentaries --- */
-.scope { margin-top: .8rem; display: grid; gap: .5rem; }
-.scope[hidden] { display: none; }
-.scope-row { display: flex; align-items: center; gap: .6rem; min-width: 0; }
-.scope-row[hidden] { display: none; }
-.scope-label { flex: 0 0 auto; min-width: 5.5rem; font-size: .95rem; color: var(--text-soft); }
-.scope-row .select { flex: 1 1 0; min-width: 0; }
+/* --- Which commentaries a text search also looks in --- */
 .sources[hidden] { display: none; }
-.sources summary { cursor: pointer; font-size: .95rem; color: var(--text-soft); }
+.sources { margin-top: .9rem; }
+.sources summary { cursor: pointer; font-size: .85rem; font-weight: 500; color: var(--text-soft); }
 .sources-list { display: flex; flex-wrap: wrap; gap: .4rem .5rem; margin-top: .5rem; }
 .source-option {
   display: inline-flex;
@@ -391,7 +386,10 @@ body {
   color: var(--text-soft);
   margin-bottom: .5rem;
 }
-.field { display: flex; gap: .5rem; }
+.label-inline { margin-bottom: .35rem; }
+/* :not([hidden]) so a field's `hidden` attribute still hides it. */
+.field:not([hidden]) { display: flex; gap: .5rem; }
+.field-filter { flex-direction: column; margin-top: .9rem; }
 .input {
   flex: 1;
   min-width: 0;
