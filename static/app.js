@@ -3141,6 +3141,14 @@
       }
     });
     if (!inside) return;
+    // A day that goes on into the next chapter says so under its last verse here, and goes on there.
+    if (to > data.chapter * 1000 + 999 && data.next) {
+      var targets = readerPageEl.querySelectorAll(".reader-verse-target");
+      var more = el("button", "copy reader-range-continue", t(locale, "reader.rangeContinue"));
+      more.type = "button";
+      more.addEventListener("click", function () { goToReaderChapter(data.next); });
+      targets[targets.length - 1].after(more);
+    }
     var note = el("p", "reader-range-note");
     var toggle = el("button", "copy");
     toggle.type = "button";
