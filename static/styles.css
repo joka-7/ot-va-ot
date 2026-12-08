@@ -1374,3 +1374,6 @@ mark.match { background: var(--name-bg);  color: var(--name);  font-weight: 700;
   font-size: .85rem;
   cursor: pointer;
 }
+
+/* Under the last verse of a day's reading that goes on into the next chapter. */
+.reader-range-continue { margin: .4rem 0 .8rem; }
