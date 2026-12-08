@@ -93,6 +93,8 @@
   var modeSwitch = document.getElementById("mode-switch");
   var anyOrderLabel = document.getElementById("any-order-label");
   var anyOrderBox = document.getElementById("any-order");
+  var sourcesBox = document.getElementById("sources");
+  var sourcesList = document.getElementById("sources-list");
   var examplesName = document.getElementById("examples");
   var examplesText = document.getElementById("examples-text");
   var niqqudBox = document.getElementById("niqqud");
@@ -125,6 +127,35 @@
   // next to each other.
   var mode = "name";
   var anyOrder = false;
+
+  // Rashi and the commentaries a text search may also look in (GET /api/books's searchSources,
+  // empty when the server offers none), and which of them the visitor ticked. The ticks are a
+  // preference kept on the device, not part of a search's link.
+  var SEARCH_SOURCES_KEY = "pasuk-leshem:search-sources";
+  var searchSources = [];
+  var chosenSources = loadChosenSources();
+
+  function loadChosenSources() {
+    try {
+      var stored = JSON.parse(localStorage.getItem(SEARCH_SOURCES_KEY) || "[]");
+      return Array.isArray(stored) ? stored.filter(function (id) { return typeof id === "string"; }) : [];
+    } catch (err) {
+      return []; // storage disabled or a mangled value: nothing ticked
+    }
+  }
+
+  function saveChosenSources() {
+    try {
+      localStorage.setItem(SEARCH_SOURCES_KEY, JSON.stringify(chosenSources));
+    } catch (err) {
+      /* not persisted this session; the ticks still work */
+    }
+  }
+
+  // The ticked sources the server still offers, in the server's order.
+  function sourcesToSearch() {
+    return searchSources.filter(function (source) { return chosenSources.indexOf(source.id) !== -1; });
+  }
 
   function loadLocale() {
     try {
@@ -639,6 +670,49 @@
     return sections;
   }
 
+  // One match in a commentary: where it is, and the part of the comment around the words found.
+  // The ellipses are drawn by CSS so the highlight offsets stay the server's.
+  function sourceMatchCard(match) {
+    var card = el("article", "card");
+
+    var head = el("div", "card-head");
+    head.appendChild(hebrewSpan("span", "badge badge-book", bookName(match)));
+    head.appendChild(el("span", "badge", t(locale, "badge.chapter", { n: localizedNumber(match, "chapter") })));
+    head.appendChild(el("span", "badge", t(locale, "badge.verse", { n: localizedNumber(match, "verse") })));
+    card.appendChild(head);
+
+    var text = renderVerse(match.text, match.highlights);
+    text.classList.toggle("cut-before", Boolean(match.cutBefore));
+    text.classList.toggle("cut-after", Boolean(match.cutAfter));
+    card.appendChild(text);
+
+    var foot = el("div", "card-foot");
+    foot.appendChild(readerLink(match));
+    card.appendChild(foot);
+    return card;
+  }
+
+  function renderSourceGroup(entry) {
+    if (!entry.total) return null;
+
+    var section = el("section", "group");
+    section.dataset.total = entry.total;
+    var head = el("div", "group-head");
+    head.appendChild(hebrewSpan("h3", "group-title", entry.source[locale] || entry.source.he));
+    var shown = entry.matches.length;
+    var label = shown < entry.total
+      ? t(locale, "count.showingOf", { shown: I18N.formatNumber(locale, shown), totalPhrase: plural(locale, "sources.passages", entry.total) })
+      : plural(locale, "sources.passages", entry.total);
+    head.appendChild(el("span", "group-count", label));
+    section.appendChild(head);
+    section.appendChild(el("p", "group-desc", t(locale, "sources.desc")));
+
+    entry.matches.forEach(function (match) {
+      section.appendChild(sourceMatchCard(match));
+    });
+    return section;
+  }
+
   /*
    * Results of a text search: one header with the query, then the whole-word
    * tier and the inside-a-longer-word tier -- the same two tiers (and the same
@@ -661,7 +735,7 @@
     var groups = [
       renderGroup("phrase.exact.title", exactDesc, null, data.exact, null),
       renderGroup("phrase.partial.title", "group.partialWord.desc", null, data.partial, null),
-    ].filter(Boolean);
+    ].concat((data.sources || []).map(renderSourceGroup)).filter(Boolean);
 
     if (!groups.length) {
       results.appendChild(
@@ -855,6 +929,8 @@
     examplesText.hidden = mode !== "text";
     anyOrderLabel.hidden = mode !== "text";
     niqqudBox.hidden = mode !== "text";
+    syncSourcePicker();
+    if (mode === "text" && !searchSources.length) loadSourcePicker();
     if (mode !== "text") setNiqqudPadOpen(false);
 
     if (readerBooks) populateReaderBooks();
@@ -1021,7 +1097,10 @@
 
   function searchPath(query) {
     if (mode === "name") return "/api/search?names=" + encodeURIComponent(query);
-    return "/api/phrase?q=" + encodeURIComponent(query) + "&ordered=" + (anyOrder ? "false" : "true");
+    var path = "/api/phrase?q=" + encodeURIComponent(query) + "&ordered=" + (anyOrder ? "false" : "true");
+    var wanted = sourcesToSearch();
+    if (wanted.length) path += "&sources=" + wanted.map(function (source) { return source.id; }).join(",");
+    return path;
   }
 
   // A phone's keyboard comes up whenever a field is focused, so a field is focused for the visitor only
@@ -1270,6 +1349,34 @@
     var button = event.target.closest(".mode-btn");
     if (button) setMode(button.dataset.mode);
   });
+
+  // The row of "also search in" ticks: only in text mode, and only when the server offers sources.
+  function syncSourcePicker() {
+    sourcesBox.hidden = mode !== "text" || !searchSources.length;
+    sourcesList.innerHTML = "";
+    searchSources.forEach(function (source) {
+      var label = el("label", "source-option");
+      var box = document.createElement("input");
+      box.type = "checkbox";
+      box.checked = chosenSources.indexOf(source.id) !== -1;
+      box.addEventListener("change", function () {
+        chosenSources = chosenSources.filter(function (id) { return id !== source.id; });
+        if (box.checked) chosenSources.push(source.id);
+        saveChosenSources();
+        // Re-run in place only when there is a text result to change.
+        if (lastSearchData && lastSearchMode === "text") runSearch(input.value);
+      });
+      label.appendChild(box);
+      label.appendChild(hebrewSpan("span", null, source[locale] || source.he));
+      sourcesList.appendChild(label);
+    });
+  }
+
+  // The offer comes with /api/books, which is otherwise fetched when the reader first opens, so
+  // text mode asks for it. A server that cannot answer (asleep, offline) just shows no row.
+  function loadSourcePicker() {
+    ensureReaderBooks().then(syncSourcePicker, function () { /* no row without the offer */ });
+  }
 
   anyOrderBox.addEventListener("change", function () {
     anyOrder = anyOrderBox.checked;
@@ -2937,6 +3044,7 @@
       .then(function (data) {
         readerBooks = data.books;
         readerCommentaries = Array.isArray(data.commentaries) ? data.commentaries : [];
+        searchSources = Array.isArray(data.searchSources) ? data.searchSources : [];
         disarm();
       }, function (error) {
         disarm();
