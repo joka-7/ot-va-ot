@@ -217,7 +217,9 @@ Hebrew/English/French the UI is currently in. `/api/phrase` adds its own codes:
 `empty_text` | `invalid_phrase` | `too_short` | `too_long` | `unknown_source` | `unknown_scope`. `/api/chapter` adds
 `unknown_book` | `chapter_not_found`.
 
-A text search answers with `exact` and `partial` groups of the same
+A text search answers with `exact` and `partial` groups (the words with attached ו/ה/ב/כ/ל/מ/ש/ד
+prefixes and up to two more letters; a different word that merely begins the same does not
+count) of the same
 `{"total", "verses"}` shape, and a `query` echo:
 
 ```jsonc

@@ -21,7 +21,13 @@ from typing import Protocol
 from .commentary import KNOWN_COMMENTARIES, CommentaryStore, CommentaryStores
 from .corpus import Corpus, Verse
 from .hebrew import word_spans, words
-from .phrase import PhraseQuery, QueryWord, match_highlights, matched_word_indexes
+from .phrase import (
+    PhraseQuery,
+    QueryWord,
+    inside_word_source,
+    match_highlights,
+    matched_word_indexes,
+)
 from .search import Highlight, Payload
 
 SEARCH_SOURCES_ENV = "ENABLED_SEARCH_SOURCES"
@@ -222,7 +228,26 @@ def _match(
     }
 
 
-def _tier_of(forms: str, query: PhraseQuery, phrase: str, inside: re.Pattern[str]) -> int | None:
+def _inside_patterns(needed: Sequence[str]) -> list[re.Pattern[str]]:
+    """One pattern per query word, matching it as a word with prefix letters and a short ending."""
+    return [re.compile(f"(?<![^ ]){inside_word_source(word)}(?![^ ])") for word in needed]
+
+
+def _in_a_row(forms: str, patterns: Sequence[re.Pattern[str]]) -> bool:
+    """Whether the words fit ``patterns`` one after another, each in its own word of ``forms``."""
+    tokens = forms.split(" ")
+    return any(
+        all(
+            pattern.fullmatch(token)
+            for pattern, token in zip(patterns, tokens[start:], strict=False)
+        )
+        for start in range(len(tokens) - len(patterns) + 1)
+    )
+
+
+def _tier_of(
+    forms: str, query: PhraseQuery, phrase: str, inside: Sequence[re.Pattern[str]]
+) -> int | None:
     """Which tier a comment belongs to: ``0`` whole words, ``1`` inside words, else ``None``.
 
     The same answer :func:`matched_word_indexes` gives, from string checks that run in C:
@@ -232,10 +257,10 @@ def _tier_of(forms: str, query: PhraseQuery, phrase: str, inside: re.Pattern[str
     if query.ordered:
         if f" {phrase} " in padded:
             return 0
-        return 1 if inside.search(forms) else None
+        return 1 if _in_a_row(forms, inside) else None
     if all(f" {word.plain} " in padded for word in query.words):
         return 0
-    return 1
+    return 1 if all(pattern.search(forms) for pattern in inside) else None
 
 
 def search_source(
@@ -265,7 +290,7 @@ def search_source(
     plain_query = _unpointed(query)
     needed = [word.plain for word in plain_query.words]
     phrase = " ".join(needed)
-    inside = re.compile(" ".join(f"[^ ]*{re.escape(word)}[^ ]*" for word in needed))
+    inside = _inside_patterns(needed)
     tiers: tuple[list[int], list[int]] = ([], [])
     for verse_index, forms in zip(index.verse_indexes, index.forms, strict=True):
         if all(word in forms for word in needed):

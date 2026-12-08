@@ -577,6 +577,7 @@ body {
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
+.group-subhead { margin: 1rem 0 .5rem; font-size: .9rem; color: var(--text-soft); }
 .group-desc { margin: 0 0 .85rem; font-size: .85rem; color: var(--text-soft); }
 
 .example { margin: -.4rem 0 .85rem; font-size: .85rem; }

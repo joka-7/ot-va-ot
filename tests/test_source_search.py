@@ -78,6 +78,9 @@ class TestSearchSource:
             ("אמר רבי יצחק", "בראשית", True, False),
             ("אמר רבי יצחק", "רבִּי", True, True),  # niqqud in the query is ignored here
             ("", "רבי", True, False),
+            ("בראשית בראשית", "בראשית ברא", True, False),  # ברא is not a prefix of a word's stem
+            ("בראשית בראשית", "בראשית ברא", False, False),
+            ("בראשית וברא", "בראשית ברא", True, True),  # an attached ו is fine
         ],
     )
     def test_matching_rules(self, corpus, text, query, ordered, found):

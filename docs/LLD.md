@@ -177,7 +177,9 @@ Result limits are `search.py`'s `DEFAULT_LIMIT` / `MAX_LIMIT`.
 | `search_phrase(corpus, query, limit)` | `{"query": {...}, "exact": group, "partial": group}` |
 
 `matched_word_indexes` is the matching rule. *Ordered*: the query words must
-equal (or, when `partial`, be contained in) consecutive verse words, and every
+equal (or, when `partial`, be `is_inside_word` of: the query word with up to 3 attached
+prefix letters from ו ה ב כ ל מ ש ד and an ending of at most 2 letters, so `ברא` is not found
+inside `בראשית`) consecutive verse words, and every
 occurrence is reported. *Anywhere*: each query word must match some verse
 word; all matching words are reported. A query word with niqqud is compared
 against the pointed form, one without against the plain form.
@@ -226,7 +228,7 @@ rather than a stricter per-request check.
 | --- | --- | --- |
 | `GET /api/health` | — | `status`, `verses`, `books`, `version`, `source`, `license` |
 | `GET /api/search` | `names` (required), `limit` (1..500) | `query`, `names[]`, and `pairs` when ≥2 names |
-| `GET /api/phrase` | `q` (required), `ordered` (default `true`), `limit` (1..500), `sources` (comma-separated ids from `searchSources`), `scope` (a section or one book by Hebrew name) | `query`, `exact`, `partial`, and `sources[]` of `source`, `total`, `exact`, `matches[]` when asked for |
+| `GET /api/phrase` | `q` (required), `ordered` (default `true`), `limit` (1..500), `sources` (comma-separated ids from `searchSources`), `scope` (a section or one book by Hebrew name), `before` / `after` (0..50 commentary words around a match) | `query`, `exact`, `partial`, and `sources[]` of `source`, `total`, `exact`, `matches[]` when asked for |
 | `GET /api/random` | `name` (required) | `{"name", "verse"}` — one random letter-match |
 | `GET /api/books` | — | `books[]` of `he`, `en`, `fr`, `section`, `chapters`, `chaptersHe[]`; and `commentaries[]` of `id`, `he`, `en`, `fr` (and `clamp: true` on the midrashim and the four long Torah commentaries, whose notes the page shortens, `lang: "en"` on Rav Hirsch, which the page sets left to right, and `kind: "midrash"` on the twelve midrashim, which the page keeps out of the verses and lists in one block under a Torah chapter), the enabled display-only ones |
 | `GET /api/chapter` | `book` (Hebrew name, required), `chapter` (1..999, required) | `book`, `section`, `chapter`, `chapterHe`, `ref`, `verses[]`, `previous`, `next` — see `app/reader.py` |
