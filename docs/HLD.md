@@ -127,6 +127,16 @@ verse ids and `by_word` (normalized word) → verse ids, so letter and
 exact-word lookups are dict hits. Pair search is the exception and does walk
 the verse list.
 
+Searching Rashi and the commentaries is `app/source_search.py`, asked for with
+`GET /api/phrase?sources=`. A source is indexed on first use into one string of
+normalized words per comment (no text kept, so an indexed source costs roughly a third of
+holding it as `Verse` objects); a comment is classified by C-level substring and regex
+checks, and word positions are computed only for the 25 matches per source shown. The
+text of a match is read back from its archive through `CommentaryStore`. The registry
+(`SourceIndexes`) never evicts, so `ENABLED_SEARCH_SOURCES` is the memory budget: measured
+with Rashi and fourteen commentaries all indexed, 225 MB resident, 236 MB peak, on a
+512 MB plan. Not measured: Render's slower CPU.
+
 Text search (`GET /api/phrase`) follows the same path as a name search —
 `parse` → search → `serialize` — but never uses those indexes. It makes one
 pass over the verse list, first discarding every verse whose letters do not

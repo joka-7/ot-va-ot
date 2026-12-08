@@ -17,6 +17,12 @@ services:
       # the frontend moves to a domain that default doesn't cover.
       - key: ALLOWED_ORIGINS
         sync: false
+      # ENABLED_SEARCH_SOURCES: which of Rashi and the commentaries /api/phrase may search
+      # (comma-separated ids, app/source_search.py). Unset means none. All fifteen indexed
+      # measured 225MB resident of the 512MB plan (docs/HLD.md); each is indexed only when
+      # first searched.
+      - key: ENABLED_SEARCH_SOURCES
+        sync: false
       # ENABLED_COMMENTARIES is deliberately not set: unset serves every commentary
       # shown in the reader besides Rashi (app/commentary.py). Set it in the dashboard only to
       # serve fewer (an empty value serves none). Each is read a book at a time from

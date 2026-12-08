@@ -40,6 +40,7 @@ from .search import (
     search,
     serialize,
 )
+from .source_search import SourceError, SourceIndexes, search_source
 
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 
@@ -182,7 +183,11 @@ PHRASE_ERRORS = {
     "invalid_phrase": "יש להזין טקסט באותיות עבריות",
     "too_short": "יש להזין לפחות שתי אותיות",
     "too_long": "הטקסט ארוך מדי",
+    "unknown_source": "מקור החיפוש המבוקש אינו קיים",
 }
+
+commentary_stores = CommentaryStores.from_environ(os.environ)
+source_indexes = SourceIndexes.from_environ(os.environ, load_corpus(), commentary_stores)
 
 
 @app.get("/api/phrase")
@@ -190,18 +195,26 @@ def phrase_endpoint(
     q: str = Query(..., description="A word or phrase to find in the Tanakh"),
     ordered: bool = Query(True, description="True: consecutive words in order; False: anywhere"),
     limit: int = Query(DEFAULT_LIMIT, ge=1, le=MAX_LIMIT),
+    sources: str | None = Query(
+        None, description="Also search these commentaries, comma-separated; see /api/books"
+    ),
 ) -> Payload:
-    """Search the Tanakh for a word or phrase, with or without niqqud."""
+    """Search the Tanakh for a word or phrase, with or without niqqud, and optionally Rashi
+    and the commentaries."""
     try:
         query = PhraseQuery.parse(q, ordered=ordered)
-    except InvalidPhrase as exc:
+        parts = (part.strip() for part in (sources or "").split(","))
+        wanted = list(dict.fromkeys(part for part in parts if part))
+        indexes = [source_indexes.get(source_id) for source_id in wanted]
+    except (InvalidPhrase, SourceError) as exc:
         raise HTTPException(
             status_code=400, detail=error(exc.code, PHRASE_ERRORS[exc.code])
         ) from None
-    return search_phrase(load_corpus(), query, limit=limit)
-
-
-commentary_stores = CommentaryStores.from_environ(os.environ)
+    corpus = load_corpus()
+    answer = search_phrase(corpus, query, limit=limit)
+    if indexes:
+        answer["sources"] = [search_source(corpus, index, query, limit) for index in indexes]
+    return answer
 
 
 @app.get("/api/books")
@@ -210,6 +223,7 @@ def books_endpoint() -> Payload:
     return {
         "books": list_books(load_corpus()),
         "commentaries": [info.as_dict() for info in commentary_stores.infos()],
+        "searchSources": [info.as_dict() for info in source_indexes.infos()],
     }
 
 
