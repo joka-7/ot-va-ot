@@ -180,7 +180,9 @@ class Corpus:
         if not scope:
             return None
         chosen = frozenset(
-            index for index, book in enumerate(self.books) if scope in (book["section"], book["he"])
+            index
+            for index, book in enumerate(self.books)
+            if scope in (book["section"], book["he"])
         )
         if not chosen:
             raise ScopeError("unknown_scope")
