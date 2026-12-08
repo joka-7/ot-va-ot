@@ -13,6 +13,7 @@ from app.main import app
 from app.phrase import (
     InvalidPhrase,
     PhraseQuery,
+    is_inside_word,
     matched_word_indexes,
     pointed_words,
     search_phrase,
@@ -108,6 +109,25 @@ class TestPointedWords:
         assert [m for m in every_mark if len(pointed_words(f"א{m}ב")) != 1] == []
 
 
+class TestIsInsideWord:
+    @pytest.mark.parametrize(
+        ("needle", "word", "expected"),
+        [
+            ("אור", "אור", True),
+            ("אור", "והאור", True),  # attached prefix letters
+            ("אור", "שבאור", True),
+            ("אור", "אורימ", True),  # a short ending
+            ("אור", "אורותיו", False),  # an ending too long to be an inflection
+            ("אור", "ושבהאור", False),  # more attached letters than a word takes
+            ("אור", "ראור", False),  # ר is not a prefix letter
+            ("ברא", "בראשית", False),  # a different word that begins with the same letters
+            ("ברא", "וברא", True),
+        ],
+    )
+    def test_prefix_letters_and_short_endings_only(self, needle, word, expected):
+        assert is_inside_word(needle, word) is expected
+
+
 class TestMatchedWordIndexes:
     # Normalized the way Verse.word_list is: final letters folded (אלהים -> אלהימ).
     PLAIN = ("אמר", "אלהימ", "יהי", "אור", "ויהי", "אור")
@@ -126,7 +146,8 @@ class TestMatchedWordIndexes:
             ("אמר אור", False, False, [0, 3, 5]),  # every occurrence of every word
             ("אמר חשך", False, False, []),  # one word missing -> no match
             ("הי", True, False, []),  # not a whole word
-            ("הי", True, True, [1, 2, 4]),  # but it is inside longer words
+            ("אור", True, True, [3, 5]),  # whole words are inside themselves too
+            ("הי", True, True, []),  # inside a word, but not with a prefix or short suffix
         ],
     )
     def test_matching(self, raw, ordered, partial, expected):

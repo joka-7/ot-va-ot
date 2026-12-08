@@ -732,7 +732,12 @@
     section.appendChild(head);
     section.appendChild(el("p", "group-desc", t(locale, "sources.desc")));
 
+    var partialShown = false;
     entry.matches.forEach(function (match) {
+      if (match.partial && !partialShown) {
+        partialShown = true;
+        section.appendChild(el("h4", "group-subhead", t(locale, "phrase.partial.title")));
+      }
       section.appendChild(sourceMatchCard(match));
     });
     return section;
