@@ -885,6 +885,7 @@
     // Redraw the current results in the new language without a network
     // round-trip -- the data itself doesn't change, only its labels.
     if (lastSearchData) render(lastSearchData);
+    window.dispatchEvent(new CustomEvent(LOCALE_CHANGED_EVENT, { detail: locale }));
   }
 
   langSwitch.addEventListener("click", function (event) {
@@ -896,10 +897,11 @@
   //
   // Holds the language switcher (moved out of the header banner). Native
   // <dialog>: focus trapping, Escape-to-close, and the ::backdrop all come
-  // for free, same pattern as shas-radar's AI settings dialog.
+  // for free.
 
   function openSettings() {
     if (drive) drive.preload();
+    ensureModelPickerLoaded();
     if (typeof settingsDialog.showModal === "function") {
       settingsDialog.showModal();
     } else {
@@ -908,6 +910,264 @@
   }
 
   settingsBtn.addEventListener("click", openSettings);
+
+  var explainToggle = document.getElementById("settings-explain-toggle");
+  explainToggle.addEventListener("click", function () {
+    var shown = settingsDialog.classList.toggle("show-explain");
+    explainToggle.setAttribute("aria-expanded", shown ? "true" : "false");
+  });
+
+  // --- AI chat: bring your own key ---------------------------------------------
+  //
+  // The provider/model/key picker is a React island mounted in the settings dialog (see
+  // frontend/src/main.tsx -> static/vendor/model-picker/). This side only bridges it: the
+  // server builds the chat prompt (POST /api/chat/prompt, app/ai.py) and this browser sends it
+  // to the vendor with the visitor's own key (browser-ai.js). A key lives only in this
+  // browser's localStorage and goes only to the vendor, never to this app's server.
+
+  var LOCALE_CHANGED_EVENT = "pasuk-leshem:locale-changed";
+  var NEEDS_KEY_CODES = ["no_credential", "own_key_failed", "provider_error"];
+  var SEARCH_LINE = /^\s*SEARCH:\s*(.+?)\s*$/;
+
+  function codedError(code, message) {
+    var err = new Error(message || code);
+    err.code = code;
+    return err;
+  }
+
+  function postChatRequest(payload) {
+    return apiFetch("/api/chat/prompt", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }).then(function (response) {
+      return response.json().then(function (result) {
+        if (!response.ok) throw codedError(result.code || "request_failed", result.error || "");
+        return result;
+      });
+    });
+  }
+
+  // Small (no React) and only needed once a message is sent, so it is imported then.
+  var browserAiModule = null;
+  function loadBrowserAi() {
+    browserAiModule = browserAiModule || import("/vendor/model-picker/browser-ai.js").catch(function (err) {
+      browserAiModule = null; // a failed load (offline) is retried next time
+      throw err;
+    });
+    return browserAiModule;
+  }
+
+  // One chat turn, run in this browser on the visitor's own key; resolves to the answer text.
+  function requestChat(page, selection, history) {
+    var payload = { locale: locale, history: history };
+    if (page) payload.page = page;
+    if (selection) payload.selection = selection;
+    return loadBrowserAi().then(function (browserAi) {
+      if (!browserAi.hasOwnKey()) throw codedError("no_credential");
+      return postChatRequest(payload)
+        .then(function (prompt) { return browserAi.completeAnalysis(prompt); })
+        .catch(function (err) {
+          if (err.code === "all_providers_exhausted") throw codedError("own_key_failed", err.message);
+          throw err;
+        });
+    });
+  }
+
+  // `t` answers its own key for a missing string, so an unknown code falls back to the generic one.
+  function chatErrorMessage(err) {
+    var key = "chat.error.code." + (err && err.code);
+    var message = err && err.code ? t(locale, key) : key;
+    return message === key ? t(locale, "chat.error.generic") : message;
+  }
+
+  // The picker (~180KB gzipped: React and its DOM) loads on first need, not with every page:
+  // most visitors never open the AI settings.
+  var modelPickerLoadStarted = false;
+  function ensureModelPickerLoaded() {
+    if (modelPickerLoadStarted) return;
+    modelPickerLoadStarted = true;
+    var link = document.createElement("link");
+    link.rel = "stylesheet";
+    link.href = "/vendor/model-picker/main.css";
+    document.head.appendChild(link);
+    var script = document.createElement("script");
+    script.type = "module";
+    script.src = "/vendor/model-picker/main.js";
+    document.body.appendChild(script);
+  }
+
+  var chatDialog = document.getElementById("ai-chat-dialog");
+  var chatMessagesEl = document.getElementById("ai-chat-messages");
+  var chatInput = document.getElementById("ai-chat-input");
+  var chatSendBtn = document.getElementById("ai-chat-send");
+  var chatTurns = []; // the exchange so far: [{role, content}, ...]
+  var chatOpen = false;
+  var chatPage = null; // the chapter the chat is about, or null
+  var chatSelectionText = ""; // the passage selected when the chat was opened
+
+  function chatBubble(role, text) {
+    return el("p", "ai-chat-bubble ai-chat-bubble-" + role, text);
+  }
+
+  // An answer's "SEARCH: term" lines become buttons that run that search; the rest stays text.
+  function assistantBubble(text) {
+    var terms = [];
+    var prose = text.split("\n").filter(function (line) {
+      var found = SEARCH_LINE.exec(line);
+      if (found) terms.push(found[1]);
+      return !found;
+    }).join("\n").trim();
+    if (!terms.length) return chatBubble("assistant", text);
+    var bubble = el("div", "ai-chat-bubble ai-chat-bubble-assistant");
+    if (prose) bubble.appendChild(el("p", "ai-chat-prose", prose));
+    terms.forEach(function (term) {
+      var button = el("button", "ai-chat-search", t(locale, "chat.searchFor", { term: term }));
+      button.type = "button";
+      button.addEventListener("click", function () {
+        chatDialog.close();
+        setMode("text");
+        runSearch(term, true);
+      });
+      bubble.appendChild(button);
+    });
+    return bubble;
+  }
+
+  // Grows the question box with what is typed, so a longer question stays in view.
+  function autosizeTextarea(node) {
+    node.style.height = "auto";
+    node.style.height = node.scrollHeight + "px";
+  }
+
+  function scrollChatToEnd() {
+    chatMessagesEl.scrollTop = chatMessagesEl.scrollHeight;
+  }
+
+  // The chapter open in the reader (its text, capped to what the server accepts), or null elsewhere.
+  function chatPageContext() {
+    if (readerEl.hidden || !readerData) return null;
+    var text = readerData.verses.map(function (verse) { return verse.text; }).join("\n");
+    return { citation: readerData.ref, text: text.slice(0, 19000) };
+  }
+
+  function chatSelection() {
+    var selected = window.getSelection ? window.getSelection().toString().trim() : "";
+    return selected.slice(0, 3900);
+  }
+
+  // Asked at any time, about the open chapter and the selected passage if there are any.
+  function openChat() {
+    chatTurns = [];
+    chatPage = chatPageContext();
+    chatSelectionText = chatSelection();
+    chatMessagesEl.innerHTML = "";
+    var intro = chatPage
+      ? t(locale, "chat.introPage", { citation: chatPage.citation })
+      : t(locale, "chat.intro");
+    chatMessagesEl.appendChild(chatBubble("assistant", intro));
+    chatInput.value = "";
+    autosizeTextarea(chatInput);
+    chatOpen = true;
+    if (typeof chatDialog.showModal === "function") {
+      chatDialog.showModal();
+    } else {
+      chatDialog.setAttribute("open", "");
+    }
+    scrollChatToEnd();
+    chatInput.focus();
+  }
+
+  // The key picker is the one in the AI settings, borrowed while the chat needs a key so the visitor
+  // adds it without leaving the conversation; it goes back to the settings when the chat closes.
+  var pickerRoot = null;
+  var pickerHome = null;
+
+  function lendPickerToChat(into) {
+    pickerRoot = pickerRoot || document.getElementById("ai-model-picker-root");
+    pickerHome = pickerHome || { parent: pickerRoot.parentNode, next: pickerRoot.nextSibling };
+    ensureModelPickerLoaded();
+    into.appendChild(pickerRoot);
+  }
+
+  function returnPickerToSettings() {
+    if (!pickerHome) return;
+    pickerHome.parent.insertBefore(pickerRoot, pickerHome.next);
+    pickerHome = null;
+  }
+
+  chatDialog.addEventListener("close", function () {
+    chatOpen = false;
+    returnPickerToSettings();
+  });
+
+  function showChatError(err, question, userBubble) {
+    var errorBubble = el("div", "ai-chat-bubble ai-chat-bubble-error");
+    errorBubble.appendChild(document.createTextNode(chatErrorMessage(err)));
+    if (err.code && NEEDS_KEY_CODES.indexOf(err.code) !== -1) {
+      errorBubble.appendChild(el("p", "ai-chat-keyneeded", t(locale, "chat.keyNeeded")));
+      lendPickerToChat(errorBubble);
+      var retry = el("button", "copy ai-chat-retry", t(locale, "chat.retry"));
+      retry.type = "button";
+      retry.addEventListener("click", function () {
+        returnPickerToSettings();
+        errorBubble.remove();
+        userBubble.remove();
+        chatInput.value = question;
+        sendChatMessage();
+      });
+      errorBubble.appendChild(retry);
+    }
+    chatMessagesEl.appendChild(errorBubble);
+  }
+
+  function sendChatMessage() {
+    var question = chatInput.value.trim();
+    if (!question || !chatOpen || chatSendBtn.disabled) return;
+
+    var userBubble = chatBubble("user", question);
+    chatMessagesEl.appendChild(userBubble);
+    chatInput.value = "";
+    autosizeTextarea(chatInput);
+    chatSendBtn.disabled = true;
+
+    var pending = chatBubble("assistant", t(locale, "chat.thinking"));
+    pending.classList.add("ai-chat-bubble-pending");
+    chatMessagesEl.appendChild(pending);
+    scrollChatToEnd();
+
+    // Sent, not yet committed to chatTurns: only a successful reply is, so a failed question
+    // can be retried without being duplicated in the history.
+    var turnsForRequest = chatTurns.concat([{ role: "user", content: question }]);
+
+    requestChat(chatPage, chatSelectionText, turnsForRequest)
+      .then(function (answer) {
+        pending.remove();
+        chatMessagesEl.appendChild(assistantBubble(answer));
+        chatTurns = turnsForRequest.concat([{ role: "assistant", content: answer }]);
+      })
+      .catch(function (err) {
+        pending.remove();
+        showChatError(err, question, userBubble);
+      })
+      .then(function () {
+        chatSendBtn.disabled = false;
+        scrollChatToEnd();
+      });
+  }
+
+  chatInput.addEventListener("input", function () {
+    autosizeTextarea(chatInput);
+  });
+  // Enter sends (a textarea does not submit its form on Enter); Shift+Enter inserts a newline.
+  chatInput.addEventListener("keydown", function (event) {
+    if (event.key === "Enter" && !event.shiftKey) {
+      event.preventDefault();
+      sendChatMessage();
+    }
+  });
+  chatSendBtn.addEventListener("click", sendChatMessage);
+  document.getElementById("chat-btn").addEventListener("click", openChat);
 
   // --- Install (Add to Home Screen) ---------------------------------------
   //
@@ -1371,17 +1631,76 @@
   var SAVED_DB_NAME = "pasuk-leshem";
   var SAVED_STORE = "saved";
   var RECENT_LIMIT_KEY = "pasuk-leshem:recent-limit";
-  var RECENT_LIMIT_CHOICES = [5, 10, 20, 50];
   var RECENT_LIMIT_DEFAULT = 10;
 
-  // How many of the merely recent items (pages and searches, each) are kept; set in the settings.
-  function recentLimit() {
+  var COUNT_MIN = 1;
+  var COUNT_MAX = 500;
+
+  // A saved count setting: a whole number from COUNT_MIN to COUNT_MAX, else the default.
+  function readCount(key) {
     try {
-      var chosen = Number(localStorage.getItem(RECENT_LIMIT_KEY));
-      return RECENT_LIMIT_CHOICES.indexOf(chosen) !== -1 ? chosen : RECENT_LIMIT_DEFAULT;
+      var chosen = Number(localStorage.getItem(key));
+      return Number.isInteger(chosen) && chosen >= COUNT_MIN && chosen <= COUNT_MAX ? chosen : RECENT_LIMIT_DEFAULT;
     } catch (err) {
       return RECENT_LIMIT_DEFAULT; // private browsing: the default holds
     }
+  }
+
+  function saveCount(key, count) {
+    try {
+      localStorage.setItem(key, String(count));
+    } catch (err) {
+      /* the choice holds until the page is reloaded */
+    }
+  }
+
+  var COUNT_PRESETS = [5, 10, 20, 50];
+
+  // A count to set: type a whole number into the box, or tap one of the usual counts beside it.
+  // `choose(count)` runs only with a valid whole number; anything else is flagged and not saved.
+  function mountCountSetting(field, current, choose) {
+    var row = document.createElement("div");
+    row.className = "count-setting";
+    field.replaceWith(row);
+    row.appendChild(field);
+    var presets = COUNT_PRESETS.map(function (count) {
+      var button = el("button", "copy count-preset", String(count));
+      button.type = "button";
+      button.addEventListener("click", function () {
+        field.value = String(count);
+        field.setCustomValidity("");
+        commit(count);
+      });
+      row.appendChild(button);
+      return button;
+    });
+
+    function showPressed() {
+      presets.forEach(function (button) {
+        button.setAttribute("aria-pressed", button.textContent === field.value ? "true" : "false");
+      });
+    }
+
+    function commit(count) {
+      showPressed();
+      choose(count);
+    }
+
+    field.value = String(current);
+    showPressed();
+    field.addEventListener("change", function () {
+      var count = Number(field.value);
+      var valid = field.value !== "" && Number.isInteger(count) && count >= COUNT_MIN && count <= COUNT_MAX;
+      field.setCustomValidity(valid ? "" : t(locale, "settings.countCustomLabel"));
+      showPressed();
+      if (valid) choose(count);
+      else field.reportValidity();
+    });
+  }
+
+  // How many of the merely recent items (pages and searches, each) are kept; set in the settings.
+  function recentLimit() {
+    return readCount(RECENT_LIMIT_KEY);
   }
   var AHEAD_LIMIT = 40; // chapters of the weeks ahead kept ready on the device
   var savedDbPromise = null;
@@ -1610,20 +1929,8 @@
     });
   }
 
-  var recentLimitSelect = document.getElementById("recent-limit");
-  RECENT_LIMIT_CHOICES.forEach(function (count) {
-    var option = document.createElement("option");
-    option.value = String(count);
-    option.textContent = String(count);
-    recentLimitSelect.appendChild(option);
-  });
-  recentLimitSelect.value = String(recentLimit());
-  recentLimitSelect.addEventListener("change", function () {
-    try {
-      localStorage.setItem(RECENT_LIMIT_KEY, recentLimitSelect.value);
-    } catch (err) {
-      /* the choice holds until the page is reloaded */
-    }
+  mountCountSetting(document.getElementById("recent-limit"), recentLimit(), function (count) {
+    saveCount(RECENT_LIMIT_KEY, count);
     // A smaller number forgets the oldest at once.
     pruneRecent().then(function () {
       renderSavedList();
@@ -2043,12 +2350,7 @@
 
   // How many rows a list shows when it opens, and how many each "show more" adds; set in the settings.
   function savedShown() {
-    try {
-      var chosen = Number(localStorage.getItem(LIST_SHOWN_KEY));
-      return RECENT_LIMIT_CHOICES.indexOf(chosen) !== -1 ? chosen : RECENT_LIMIT_DEFAULT;
-    } catch (err) {
-      return RECENT_LIMIT_DEFAULT; // private browsing: the default holds
-    }
+    return readCount(LIST_SHOWN_KEY);
   }
   var savedExpanded = {}; // list key -> rows showing, once the reader asked for more
 
@@ -2068,23 +2370,11 @@
     panel.appendChild(more);
   }
 
-  var listShownSelect = document.getElementById("list-shown");
-  RECENT_LIMIT_CHOICES.forEach(function (count) {
-    var option = document.createElement("option");
-    option.value = String(count);
-    option.textContent = String(count);
-    listShownSelect.appendChild(option);
-  });
-  listShownSelect.value = String(savedShown());
-  listShownSelect.addEventListener("change", function () {
-    try {
-      localStorage.setItem(LIST_SHOWN_KEY, listShownSelect.value);
-    } catch (err) {
-      /* the choice holds until the page is reloaded */
-    }
+  mountCountSetting(document.getElementById("list-shown"), savedShown(), function (count) {
+    saveCount(LIST_SHOWN_KEY, count);
     savedExpanded = {};
     renderSavedList();
-      if (typeof renderSearchSavedList === "function") renderSearchSavedList();
+    if (typeof renderSearchSavedList === "function") renderSearchSavedList();
   });
 
   // Drive content is untrusted: a saved item that came from there is checked and rebuilt from the
@@ -2119,14 +2409,15 @@
   };
 
   function renderDrive(state) {
-    var settingsButton = document.getElementById("settings-btn");
-    var attention = state.phase === "needsSignIn";
-    settingsButton.classList.toggle("needs-attention", attention);
-    settingsButton.setAttribute("aria-label", t(locale, "settings.button") + (attention ? " — " + t(locale, "drive.statusNeedsSignIn") : ""));
-    if (!driveStatusEl || state.phase === "off") return;
+    if (state.phase === "off") return;
     var key = "drive.status" + state.phase.charAt(0).toUpperCase() + state.phase.slice(1);
     if (state.phase === "error") key = state.detail === "network" ? "drive.statusNetwork" : "drive.statusError";
     var text = t(locale, key, { time: new Date(state.at).toLocaleString(locale, { dateStyle: "short", timeStyle: "short" }) });
+    var chip = document.getElementById("sync-chip");
+    chip.dataset.phase = state.phase;
+    chip.setAttribute("aria-label", text);
+    chip.title = text;
+    if (!driveStatusEl) return;
     if (state.skipped) text += " " + t(locale, "drive.statusSkipped", { n: state.skipped });
     driveStatusEl.textContent = text;
     var connected = state.phase !== "signedOut" && state.phase !== "off";
@@ -2157,6 +2448,25 @@
   });
   if (drive.configured) {
     driveSectionEl.hidden = false;
+    var syncChip = document.getElementById("sync-chip");
+    syncChip.hidden = false;
+    // Google's script is fetched only when a visitor reaches for the sign-in, never on page load.
+    syncChip.addEventListener("pointerdown", function () {
+      var phase = drive.state().phase;
+      if (phase === "signedOut" || phase === "needsSignIn") drive.preload();
+    });
+    // Not connected: the tap signs in. Failed: it tries again. Otherwise it opens the sync settings.
+    syncChip.addEventListener("click", function () {
+      var phase = drive.state().phase;
+      if (phase === "signedOut" || phase === "needsSignIn") {
+        drive.preload().then(function () { return drive.connect(); });
+      } else if (phase === "error") {
+        drive.syncNow();
+      } else {
+        openSettings();
+        driveSectionEl.scrollIntoView({ block: "start" });
+      }
+    });
     drive.onStatus(renderDrive);
     renderDrive(drive.state());
     driveButtons.connect.addEventListener("click", function () { drive.connect(); });
