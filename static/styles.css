@@ -1113,7 +1113,6 @@ mark.match { background: var(--name-bg);  color: var(--name);  font-weight: 700;
 .reader-actions .reader-note-box { margin: 0; align-self: center; }
 .reader-actions .reader-note-box[open] { flex: 1 1 100%; order: 9; }
 .reader-actions .reader-note-box > summary { min-height: 40px; }
-.reader-actions .reader-icons { margin-inline-start: auto; }
 .abtn {
   display: inline-flex; align-items: center; gap: .45rem; min-height: 40px; padding: 0 .9rem;
   font: inherit; font-size: .9rem; font-weight: 600; color: var(--text-soft); cursor: pointer;
@@ -1377,3 +1376,25 @@ mark.match { background: var(--name-bg);  color: var(--name);  font-weight: 700;
 
 /* Under the last verse of a day's reading that goes on into the next chapter. */
 .reader-range-continue { margin: .4rem 0 .8rem; }
+
+/* A note on one verse: its pencil shows only while the note box is open, and is coloured on a verse
+   that has a note. It is drawn by CSS, so copying the text never copies the pencil. */
+.seg-note { display: none; }
+.notes-open .seg-note {
+  display: inline-block;
+  flex: 0 0 auto;
+  padding: .2rem .3rem;
+  border: 0;
+  background: none;
+  color: var(--text-faint);
+  font: inherit;
+  font-size: .85rem;
+  line-height: 1;
+  cursor: pointer;
+  opacity: .7;
+}
+.seg-note::before { content: "\270E"; }
+.has-seg-note .seg-note { color: var(--accent); opacity: 1; }
+.note-item:has(.note-part) { flex-wrap: wrap; }
+.note-part { flex: 1 1 100%; font-size: .8rem; color: var(--text-soft); }
+.note-item:has(.note-part) textarea { flex: 1 1 0; }
