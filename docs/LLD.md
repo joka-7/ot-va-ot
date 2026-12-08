@@ -213,7 +213,9 @@ returning visitor can be served a stale bundle indefinitely.
 
 **CORS.** `ALLOWED_ORIGINS` is an explicit allowlist (default:
 `ot-va-ot.vercel.app` plus localhost), overridable via the environment
-without a code change when the frontend moves to a custom domain.
+without a code change when the frontend moves to a custom domain. The
+methods are `GET`, `POST` and `OPTIONS` (with the `Content-Type` header): only the JSON
+`POST /api/chat/prompt` triggers a preflight, and only in a split setup.
 `allow_credentials` stays `False` — there is no auth and nothing for a
 credentialed cross-origin request to carry, so a plain allowlist is enough
 rather than a stricter per-request check.
@@ -229,6 +231,7 @@ rather than a stricter per-request check.
 | `GET /api/books` | — | `books[]` of `he`, `en`, `fr`, `section`, `chapters`, `chaptersHe[]`; and `commentaries[]` of `id`, `he`, `en`, `fr` (and `clamp: true` on the midrashim and the four long Torah commentaries, whose notes the page shortens, `lang: "en"` on Rav Hirsch, which the page sets left to right, and `kind: "midrash"` on the twelve midrashim, which the page keeps out of the verses and lists in one block under a Torah chapter), the enabled display-only ones |
 | `GET /api/chapter` | `book` (Hebrew name, required), `chapter` (1..999, required) | `book`, `section`, `chapter`, `chapterHe`, `ref`, `verses[]`, `previous`, `next` — see `app/reader.py` |
 | `GET /api/parasha` | `day` (`YYYY-MM-DD`, required: any date in the week, in the reader's own zone), `israel` (default `true`) | `weekStart`, `readOn`, `portions[]` of `he`, `en`, and `days[]` of `day` (1 = Saturday .. 7 = Friday), `date`, `book`, `start`/`end` (`chapter`, `verse`, `chapterHe`, `verseHe`), `words`, `hebrew` (`day`, `dayHe`, `monthHe`, `monthEn`, `year`, `yearHe`) — see `app/parasha.py`; 404 `no_portion` |
+| `POST /api/chat/prompt` | JSON: `history[]` of `role` (`user`/`assistant`) and `content` (1..20 turns, required), `locale` (default `he`), `page` (`citation`, `text`; optional), `selection` (≤ 4000 characters) | `system`, `messages[]` — the prompt for the browser to send; unknown fields (a key, say) are rejected with 422 — see `app/ai.py` |
 | `GET /api/commentary` | `book`, `chapter` (1..999), `commentary` (an id from `/api/books`), all required | `commentary`, `license`, `verses[]` of `verse` and `text` (only verses it has text on); 404 with `unknown_book`, `chapter_not_found` or `unknown_commentary` |
 | `GET /` + `/static/*` | — | The frontend, same origin |
 
@@ -250,6 +253,12 @@ phrase codes' Hebrew messages live in `PHRASE_ERRORS`.
 `parse_names(raw)` splits on `,`، or `;`, drops blanks, and enforces
 `MAX_NAMES`.
 
+## `app/ai.py` — the chat prompt
+
+`build_chat_prompt(page, selection, locale, history)` returns a `ChatPrompt(system, messages)` and is pure: no key, no network. `page` is `{"citation", "text"}` or `None`; the page text is capped at `MAX_PAGE_WORDS` words and the selection at `MAX_SELECTION_WORDS`; only the newest `MAX_HISTORY_TURNS` turns are used, and any role but `assistant` is sent as `user`. The system prompt asks for plain prose in the UI language (`he`, `en`, `fr`; anything else is Hebrew) and for at most `MAX_SUGGESTED_SEARCHES` searches, each on its own line starting `SEARCH:` — `static/app.js` turns those lines into buttons that run a text search.
+
+The server never calls a model: the browser sends the prompt to the vendor with the visitor's own key (`frontend/src/browserAi.ts`, built to `static/vendor/model-picker/browser-ai.js`; the picker for the key is `main.js` there, mounted at `#ai-model-picker-root` in the settings). The header's chat button opens `#ai-chat-dialog`; with no key the chat lends the picker to the failed message so the key can be added in place.
+
 ## `static/drive-sync.js` — saved items to Google Drive
 
 `DriveSync.create({clientId, prefix, store, validate, onPulled})` returns `{configured, state, onStatus, preload, resume, connect, disconnect, changed, refreshIfStale, syncNow}`. `store` is `{listKept(), put(item), remove(id)}` over the saved-items IndexedDB; `validate(item)` rebuilds a downloaded item or throws.
@@ -257,7 +266,7 @@ phrase codes' Hebrew messages live in `PHRASE_ERRORS`.
 - One Drive file per saved item in `appDataFolder`, named `item-<first 40 hex of SHA-256(id)>`; appProperties `sa` (the item's `savedAt`) and `del` (`"1"` for a tombstone, an empty file kept for 90 days).
 - `reconcile(local, remote, ledger, now)` is pure: per item the newer `savedAt` wins; an item present only on Drive is pulled unless the ledger (what this device last synced) shows it was deleted here, which writes a tombstone.
 - Downloaded content is untrusted: `validate` failing leaves the item untouched and counts it in `state().skipped`.
-- The access token lives in memory and `sessionStorage` (`<prefix>:drive-token`), never `localStorage`. Google's script loads on `preload()` (settings opened) or `resume()` (already connected).
+- The access token (valid about an hour, only for the app's hidden Drive folder) lives in memory and in `localStorage` (`<prefix>:drive-token`) with its expiry, so a reload or a new visit within the hour stays connected; after that Google offers no silent renewal in a browser and the visitor signs in again. Google's script loads on `preload()` (settings opened, or the header's cloud pressed) or `resume()` (already connected).
 - Errors are `SyncError` with `code` `auth`, `network` or `drive`; the status phase is `off`, `signedOut`, `syncing`, `synced`, `needsSignIn` or `error`.
 
 ## `scripts/build_dataset.py` — corpus build
@@ -291,6 +300,7 @@ Arrange–Act–Assert throughout, no mocking of the corpus.
 | `tests/test_search.py` | Index correctness, all three match kinds, pair search across chapter boundaries, the cleaned-text regressions, and the HTTP surface via `TestClient` — status codes, the error contract, `limit` clamping |
 | `tests/test_reader.py` | A chapter's verses and neighbours at the start, middle and end of the Tanakh and across a book boundary, every error with its code, the JSON shape, Rashi present and absent, and the book listing with its Hebrew numerals, on the real data |
 | `tests/test_phrase.py` | Query validation, `matched_word_indexes` rules (ordered, anywhere, partial, niqqud) as a table, both result tiers against the real corpus, highlights, the index-alignment invariant, and the `/api/phrase` endpoint |
+| `tests/test_ai.py` | The chat prompt: the open chapter and the selection in the system prompt, the caps, the newest turns kept, the language and the search marker, and `/api/chat/prompt` with its rejected bodies |
 | `tests/test_commentary.py` | The store reading real archives and its cache, `ENABLED_COMMENTARIES`, the verses a commentary has text on, and `/api/commentary` and the `commentaries` in `/api/books` with their error codes |
 | `tests/test_build_midrashim.py` | Which verses a reference covers, shortening, finding a passage in sectioned, plain and placeholder-holding texts, headings, which links are a text's own, joining texts and refusing mixed licenses, own-book passages first, and the archive layout, on synthetic data |
 | `tests/test_build_commentaries.py` | Which title is a commentary's own, alignment, which version is chosen, and the archive layout, on synthetic data |
