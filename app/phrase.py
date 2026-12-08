@@ -14,7 +14,7 @@ A query is one or more words, matched in one of two ways:
 Results come in two tiers that never overlap, mirroring the name search: verses
 where each query word is a whole word, and verses where the words only occur
 *inside* longer words: with attached prefix letters (up to ``MAX_PREFIXES`` of ``PREFIX_LETTERS``,
-such as ``וַ``) and an ending of at most ``MAX_ENDING`` letters (such as ``ים``). A word that merely
+such as ``וַ``) and one of the inflection ``ENDINGS`` (such as ``ים``). A word that merely
 begins with the same letters, like ``בראשית`` for ``ברא``, is a different word and does not count.
 
 Niqqud is optional. A query word typed without vowels matches the word however
@@ -143,12 +143,33 @@ class PhraseQuery:
 
 PREFIX_LETTERS = "והבכלמשד"
 MAX_PREFIXES = 3
-MAX_ENDING = 2
+# Inflection endings, final letters folded as in Verse.word_list (ם -> מ, ן -> נ, ך -> כ). A word
+# may carry one of these after the stem; any other tail makes it a different word.
+_POSSESSIVES = ("כ", "ו", "ה", "נו", "כמ", "כנ", "המ", "הנ")
+_SIMPLE_ENDINGS = (
+    *("ה", "ו", "י", "כ", "מ", "נ", "ת", "הו", "ני", "תי", "תמ", "תנ", "ונ", "ימ", "ינ"),
+    *("נו", "כמ", "כנ", "המ", "הנ"),
+)
+ENDINGS = tuple(
+    sorted(
+        {
+            *_SIMPLE_ENDINGS,
+            *(f"י{p}" for p in _POSSESSIVES),
+            "ות",
+            "ותי",
+            *(f"ות{p}" for p in _POSSESSIVES),
+            *(f"ותי{p}" for p in _POSSESSIVES),
+        },
+        key=len,
+        reverse=True,
+    )
+)
 
 
 def inside_word_source(needle: str) -> str:
-    """Regex source for ``needle`` with attached prefix letters and a short ending."""
-    return f"[{PREFIX_LETTERS}]{{0,{MAX_PREFIXES}}}{re.escape(needle)}[א-ת]{{0,{MAX_ENDING}}}"
+    """Regex source for ``needle`` with attached prefix letters and an inflection ending."""
+    endings = "|".join(ENDINGS)
+    return f"[{PREFIX_LETTERS}]{{0,{MAX_PREFIXES}}}{re.escape(needle)}(?:{endings})?"
 
 
 @functools.lru_cache(maxsize=1024)
@@ -157,7 +178,7 @@ def _inside_word(needle: str) -> re.Pattern[str]:
 
 
 def is_inside_word(needle: str, word: str) -> bool:
-    """Whether ``word`` is ``needle`` with attached prefix letters and a short ending.
+    """Whether ``word`` is ``needle`` with attached prefix letters and an inflection ending.
 
     Args:
         needle: A query word, letters only.

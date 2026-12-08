@@ -229,7 +229,7 @@ def _match(
 
 
 def _inside_patterns(needed: Sequence[str]) -> list[re.Pattern[str]]:
-    """One pattern per query word, matching it as a word with prefix letters and a short ending."""
+    """One pattern per query word: the word with prefix letters and an inflection ending."""
     return [re.compile(f"(?<![^ ]){inside_word_source(word)}(?![^ ])") for word in needed]
 
 

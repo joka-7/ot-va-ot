@@ -178,7 +178,7 @@ Result limits are `search.py`'s `DEFAULT_LIMIT` / `MAX_LIMIT`.
 
 `matched_word_indexes` is the matching rule. *Ordered*: the query words must
 equal (or, when `partial`, be `is_inside_word` of: the query word with up to 3 attached
-prefix letters from ו ה ב כ ל מ ש ד and an ending of at most 2 letters, so `ברא` is not found
+prefix letters from ו ה ב כ ל מ ש ד and one of the inflection `ENDINGS` (ים, ות, ותיהם …), so `ברא` is not found
 inside `בראשית`) consecutive verse words, and every
 occurrence is reported. *Anywhere*: each query word must match some verse
 word; all matching words are reported. A query word with niqqud is compared

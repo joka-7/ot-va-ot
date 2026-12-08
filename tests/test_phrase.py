@@ -116,15 +116,18 @@ class TestIsInsideWord:
             ("אור", "אור", True),
             ("אור", "והאור", True),  # attached prefix letters
             ("אור", "שבאור", True),
-            ("אור", "אורימ", True),  # a short ending
-            ("אור", "אורותיו", False),  # an ending too long to be an inflection
+            ("אור", "אורימ", True),  # a plural ending
+            ("אור", "אורותיו", True),  # a real long ending: plural + his
+            ("ארצ", "ארצותיהמ", True),  # their lands, finals folded
+            ("אור", "אורשית", False),  # an ending that is not an inflection
             ("אור", "ושבהאור", False),  # more attached letters than a word takes
             ("אור", "ראור", False),  # ר is not a prefix letter
             ("ברא", "בראשית", False),  # a different word that begins with the same letters
             ("ברא", "וברא", True),
+            ("ברא", "בראנו", True),  # created us
         ],
     )
-    def test_prefix_letters_and_short_endings_only(self, needle, word, expected):
+    def test_prefix_letters_and_inflection_endings_only(self, needle, word, expected):
         assert is_inside_word(needle, word) is expected
 
 
