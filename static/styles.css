@@ -231,15 +231,37 @@ body {
 .niqqud-key:active { transform: scale(.96); }
 .any-order input { width: 1.1rem; height: 1.1rem; accent-color: var(--accent); }
 
-/* --- Where a text search looks: scope, verses or commentaries --- */
-.scope { margin-top: .8rem; display: grid; gap: .5rem; }
-.scope[hidden] { display: none; }
-.scope-row { display: flex; align-items: center; gap: .6rem; min-width: 0; }
-.scope-row[hidden] { display: none; }
-.scope-label { flex: 0 0 auto; min-width: 5.5rem; font-size: .95rem; color: var(--text-soft); }
-.scope-row .select { flex: 1 1 0; min-width: 0; }
+/* --- Which commentaries a text search also looks in --- */
 .sources[hidden] { display: none; }
-.sources summary { cursor: pointer; font-size: .95rem; color: var(--text-soft); }
+.controls { display: flex; gap: .6rem; margin-top: .9rem; }
+.controls[hidden] { display: none; }
+.stepper { flex: 1; }
+.stepper-label { display: block; font-size: .78rem; color: var(--text-soft); margin-bottom: .3rem; }
+.stepper-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--bg);
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: .3rem;
+}
+.stepper-btn {
+  width: 36px;
+  height: 36px;
+  font: 700 1.1rem var(--font);
+  color: var(--accent-text);
+  background: var(--accent-soft);
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+  line-height: 1;
+}
+.stepper-btn:active { transform: scale(.93); }
+.stepper-value { font: 700 1.05rem var(--font); font-variant-numeric: tabular-nums; min-width: 1.6rem; text-align: center; }
+
+.sources { margin-top: .9rem; }
+.sources summary { cursor: pointer; font-size: .85rem; font-weight: 500; color: var(--text-soft); }
 .sources-list { display: flex; flex-wrap: wrap; gap: .4rem .5rem; margin-top: .5rem; }
 .source-option {
   display: inline-flex;
@@ -391,7 +413,10 @@ body {
   color: var(--text-soft);
   margin-bottom: .5rem;
 }
-.field { display: flex; gap: .5rem; }
+.label-inline { margin-bottom: .35rem; }
+/* :not([hidden]) so a field's `hidden` attribute still hides it. */
+.field:not([hidden]) { display: flex; gap: .5rem; }
+.field-filter { flex-direction: column; margin-top: .9rem; }
 .input {
   flex: 1;
   min-width: 0;
@@ -552,6 +577,7 @@ body {
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
+.group-subhead { margin: 1rem 0 .5rem; font-size: .9rem; color: var(--text-soft); }
 .group-desc { margin: 0 0 .85rem; font-size: .85rem; color: var(--text-soft); }
 
 .example { margin: -.4rem 0 .85rem; font-size: .85rem; }
