@@ -93,9 +93,9 @@
   var modeSwitch = document.getElementById("mode-switch");
   var anyOrderLabel = document.getElementById("any-order-label");
   var anyOrderBox = document.getElementById("any-order");
-  var scopeBox = document.getElementById("scope-box");
+  var scopeField = document.getElementById("scope-field");
   var scopeSelect = document.getElementById("scope");
-  var lookInRow = document.getElementById("look-in-row");
+  var lookInField = document.getElementById("look-in-field");
   var lookInSelect = document.getElementById("look-in");
   var sourcesBox = document.getElementById("sources");
   var sourcesSummary = document.getElementById("sources-summary");
@@ -1703,12 +1703,12 @@
   // once /api/books has said which books there are and which sources the server offers.
   function syncSearchOptions() {
     var ready = mode === "text" && Array.isArray(readerBooks);
-    scopeBox.hidden = !ready;
+    scopeField.hidden = !ready;
+    lookInField.hidden = !ready || !searchSources.length;
+    sourcesBox.hidden = !ready || !searchSources.length || lookIn !== "both";
     if (!ready) return;
     populateScope();
-    lookInRow.hidden = !searchSources.length;
     lookInSelect.value = lookIn;
-    sourcesBox.hidden = !searchSources.length || lookIn !== "both";
     populateSources();
   }
 
