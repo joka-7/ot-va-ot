@@ -93,7 +93,12 @@
   var modeSwitch = document.getElementById("mode-switch");
   var anyOrderLabel = document.getElementById("any-order-label");
   var anyOrderBox = document.getElementById("any-order");
+  var scopeBox = document.getElementById("scope-box");
+  var scopeSelect = document.getElementById("scope");
+  var lookInRow = document.getElementById("look-in-row");
+  var lookInSelect = document.getElementById("look-in");
   var sourcesBox = document.getElementById("sources");
+  var sourcesSummary = document.getElementById("sources-summary");
   var sourcesList = document.getElementById("sources-list");
   var examplesName = document.getElementById("examples");
   var examplesText = document.getElementById("examples-text");
@@ -128,33 +133,48 @@
   var mode = "name";
   var anyOrder = false;
 
-  // Rashi and the commentaries a text search may also look in (GET /api/books's searchSources,
-  // empty when the server offers none), and which of them the visitor ticked. The ticks are a
-  // preference kept on the device, not part of a search's link.
+  // Where a text search looks, kept on the device and not part of a search's link:
+  // "scope" is "" for the whole Tanakh, or a section or one book by its Hebrew name;
+  // "lookIn" is "verses", or "both" to also search Rashi and the commentaries; and
+  // "chosenSources" is which of those the visitor kept ticked (null: all the server offers).
+  // "searchSources" is GET /api/books's searchSources, empty when the server offers none.
+  var SEARCH_SCOPE_KEY = "pasuk-leshem:search-scope";
   var SEARCH_SOURCES_KEY = "pasuk-leshem:search-sources";
+  var SECTION_KEYS = { "תורה": "scope.torah", "נביאים": "scope.neviim", "כתובים": "scope.ketuvim" };
   var searchSources = [];
-  var chosenSources = loadChosenSources();
+  var searchScope = "";
+  var lookIn = "verses";
+  var chosenSources = null;
+  loadSearchChoices();
 
-  function loadChosenSources() {
+  function loadSearchChoices() {
     try {
-      var stored = JSON.parse(localStorage.getItem(SEARCH_SOURCES_KEY) || "[]");
-      return Array.isArray(stored) ? stored.filter(function (id) { return typeof id === "string"; }) : [];
+      var saved = JSON.parse(localStorage.getItem(SEARCH_SCOPE_KEY) || "{}");
+      if (typeof saved.scope === "string") searchScope = saved.scope;
+      if (saved.lookIn === "both") lookIn = "both";
+      var ids = JSON.parse(localStorage.getItem(SEARCH_SOURCES_KEY) || "null");
+      if (Array.isArray(ids)) chosenSources = ids.filter(function (id) { return typeof id === "string"; });
     } catch (err) {
-      return []; // storage disabled or a mangled value: nothing ticked
+      /* storage disabled or a mangled value: the defaults stand */
     }
   }
 
-  function saveChosenSources() {
+  function saveSearchChoices() {
     try {
+      localStorage.setItem(SEARCH_SCOPE_KEY, JSON.stringify({ scope: searchScope, lookIn: lookIn }));
       localStorage.setItem(SEARCH_SOURCES_KEY, JSON.stringify(chosenSources));
     } catch (err) {
-      /* not persisted this session; the ticks still work */
+      /* not persisted this session; the choices still work */
     }
   }
 
-  // The ticked sources the server still offers, in the server's order.
+  // The sources a search asks for: none unless "verses and commentaries" is chosen, then the
+  // ticked ones the server still offers, in the server's order.
   function sourcesToSearch() {
-    return searchSources.filter(function (source) { return chosenSources.indexOf(source.id) !== -1; });
+    if (lookIn !== "both") return [];
+    return searchSources.filter(function (source) {
+      return chosenSources === null || chosenSources.indexOf(source.id) !== -1;
+    });
   }
 
   function loadLocale() {
@@ -929,8 +949,8 @@
     examplesText.hidden = mode !== "text";
     anyOrderLabel.hidden = mode !== "text";
     niqqudBox.hidden = mode !== "text";
-    syncSourcePicker();
-    if (mode === "text" && !searchSources.length) loadSourcePicker();
+    syncSearchOptions();
+    if (mode === "text" && !Array.isArray(readerBooks)) loadSearchOptions();
     if (mode !== "text") setNiqqudPadOpen(false);
 
     if (readerBooks) populateReaderBooks();
@@ -1360,6 +1380,7 @@
     var path = "/api/phrase?q=" + encodeURIComponent(query) + "&ordered=" + (anyOrder ? "false" : "true");
     var wanted = sourcesToSearch();
     if (wanted.length) path += "&sources=" + wanted.map(function (source) { return source.id; }).join(",");
+    if (searchScope) path += "&scope=" + encodeURIComponent(searchScope);
     return path;
   }
 
@@ -1610,33 +1631,102 @@
     if (button) setMode(button.dataset.mode);
   });
 
-  // The row of "also search in" ticks: only in text mode, and only when the server offers sources.
-  function syncSourcePicker() {
-    sourcesBox.hidden = mode !== "text" || !searchSources.length;
+  // Re-run in place only when there is a text result to change.
+  function searchChoicesChanged() {
+    saveSearchChoices();
+    syncSearchOptions();
+    if (lastSearchData && lastSearchMode === "text") runSearch(input.value);
+  }
+
+  function scopeOption(value, label) {
+    var option = document.createElement("option");
+    option.value = value;
+    option.textContent = label;
+    return option;
+  }
+
+  function sectionName(section) {
+    return SECTION_KEYS[section] ? t(locale, SECTION_KEYS[section]) : section;
+  }
+
+  // "The whole Tanakh", the three sections, then every book under its section.
+  function populateScope() {
+    scopeSelect.textContent = "";
+    scopeSelect.appendChild(scopeOption("", t(locale, "scope.all")));
+    var sections = [];
+    readerBooks.forEach(function (book) {
+      if (sections.indexOf(book.section) === -1) sections.push(book.section);
+    });
+    sections.forEach(function (section) {
+      scopeSelect.appendChild(scopeOption(section, sectionName(section)));
+    });
+    sections.forEach(function (section) {
+      var group = document.createElement("optgroup");
+      group.label = sectionName(section);
+      readerBooks.forEach(function (book) {
+        if (book.section === section) group.appendChild(scopeOption(book.he, book[locale] || book.he));
+      });
+      scopeSelect.appendChild(group);
+    });
+    var known = Array.prototype.some.call(scopeSelect.options, function (option) {
+      return option.value === searchScope;
+    });
+    if (!known) searchScope = ""; // a saved book this server no longer has
+    scopeSelect.value = searchScope;
+  }
+
+  function populateSources() {
     sourcesList.innerHTML = "";
+    var shown = sourcesToSearch();
     searchSources.forEach(function (source) {
       var label = el("label", "source-option");
       var box = document.createElement("input");
       box.type = "checkbox";
-      box.checked = chosenSources.indexOf(source.id) !== -1;
+      box.checked = chosenSources === null || chosenSources.indexOf(source.id) !== -1;
       box.addEventListener("change", function () {
-        chosenSources = chosenSources.filter(function (id) { return id !== source.id; });
+        var ticked = chosenSources === null ? searchSources.map(function (each) { return each.id; }) : chosenSources;
+        chosenSources = ticked.filter(function (id) { return id !== source.id; });
         if (box.checked) chosenSources.push(source.id);
-        saveChosenSources();
-        // Re-run in place only when there is a text result to change.
-        if (lastSearchData && lastSearchMode === "text") runSearch(input.value);
+        searchChoicesChanged();
       });
       label.appendChild(box);
       label.appendChild(hebrewSpan("span", null, source[locale] || source.he));
       sourcesList.appendChild(label);
     });
+    sourcesSummary.textContent = t(locale, "sources.which", {
+      n: I18N.formatNumber(locale, lookIn === "both" ? shown.length : 0),
+      total: I18N.formatNumber(locale, searchSources.length),
+    });
   }
 
-  // The offer comes with /api/books, which is otherwise fetched when the reader first opens, so
-  // text mode asks for it. A server that cannot answer (asleep, offline) just shows no row.
-  function loadSourcePicker() {
-    ensureReaderBooks().then(syncSourcePicker, function () { /* no row without the offer */ });
+  // The scope, "verses or also commentaries", and which commentaries: text mode only, and only
+  // once /api/books has said which books there are and which sources the server offers.
+  function syncSearchOptions() {
+    var ready = mode === "text" && Array.isArray(readerBooks);
+    scopeBox.hidden = !ready;
+    if (!ready) return;
+    populateScope();
+    lookInRow.hidden = !searchSources.length;
+    lookInSelect.value = lookIn;
+    sourcesBox.hidden = !searchSources.length || lookIn !== "both";
+    populateSources();
   }
+
+  // /api/books is otherwise fetched when the reader first opens, so text mode asks for it. A
+  // server that cannot answer (asleep, offline) just shows no controls: the search still works.
+  function loadSearchOptions() {
+    ensureReaderBooks().then(syncSearchOptions, function () { /* no controls without the list */ });
+  }
+
+  scopeSelect.addEventListener("change", function () {
+    searchScope = scopeSelect.value;
+    searchChoicesChanged();
+  });
+
+  lookInSelect.addEventListener("change", function () {
+    lookIn = lookInSelect.value;
+    searchChoicesChanged();
+  });
 
   anyOrderBox.addEventListener("change", function () {
     anyOrder = anyOrderBox.checked;

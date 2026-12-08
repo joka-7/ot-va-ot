@@ -199,6 +199,7 @@ The UI is a client of this API; nothing is private to it.
 GET /api/search?names=אברהם,שרה&limit=100
 GET /api/phrase?q=בראשית ברא&ordered=true&limit=100
 GET /api/phrase?q=רבותינו&sources=rashi,ibn-ezra   -- also search Rashi and commentaries (see below)
+GET /api/phrase?q=על פני&scope=תורה           -- only a section (תורה, נביאים, כתובים) or one book by Hebrew name
 GET /api/random?name=דוד
 POST /api/chat/prompt        # JSON {history, page?, selection?, locale?} -> {system, messages}
 GET /api/books                            -- the books, their chapter counts and Hebrew chapter numerals
@@ -212,7 +213,7 @@ back as `{"error": "…", "code": "…"}` — `error` is a Hebrew message ready 
 display as-is; `code` (`empty` | `too_many` | `invalid_name` | `not_found`) is
 a stable string the frontend uses to show the same error in whichever of
 Hebrew/English/French the UI is currently in. `/api/phrase` adds its own codes:
-`empty_text` | `invalid_phrase` | `too_short` | `too_long` | `unknown_source`. `/api/chapter` adds
+`empty_text` | `invalid_phrase` | `too_short` | `too_long` | `unknown_source` | `unknown_scope`. `/api/chapter` adds
 `unknown_book` | `chapter_not_found`.
 
 A text search answers with `exact` and `partial` groups of the same
@@ -380,7 +381,7 @@ the excerpt of the comment in `text` with `highlights` inside it, and `cutBefore
 letters alone. `ENABLED_SEARCH_SOURCES` lists what may be asked for (`rashi` and the Hebrew
 commentaries on the verses: Onkelos, Targum Jonathan, Rashbam, Ibn Ezra, Ralbag, Sforno, Da'at
 Zekenim, Metzudat David, Or HaChaim, Kli Yakar, Malbim, Ha'amek Davar, Siftei Chakhamim, Torah
-Temimah); unset means none, and `/api/books` lists them as `searchSources`. In text mode the page shows a row of ticks under the box ("Also search in commentaries") for those, once `/api/books` has answered; a tick re-runs the search, is kept in the browser (`pasuk-leshem:search-sources`) and is not part of a search's link, and each source's matches appear after the verse results with a link to the verse in the reader. Midrashim are not
+Temimah); unset means none, and `/api/books` lists them as `searchSources`. In text mode, once `/api/books` has answered, the page shows two selects under the box: "Search in" (the whole Tanakh, תורה, נביאים, כתובים, or one book) and "Sources" (verses, or verses and commentaries; shown only when the server offers sources), and with the second a collapsed list of which commentaries, all ticked at first. A change re-runs the search. The choices are kept in the browser (`pasuk-leshem:search-scope`, `pasuk-leshem:search-sources`), not in a search's link, and each source's matches appear after the verse results with a link to the verse in the reader. `scope` (a section or one book by Hebrew name; empty means all) limits the verses and every source alike, and an unknown value is a 400 `unknown_scope`. It applies to text search only, not to the name search. Midrashim are not
 searchable and Rav Hirsch is in English. `app/source_search.py` indexes a source the first time it
 is searched, as one string of normalized words per comment, and reads the text back from the
 archive only for the matches shown. With all fourteen plus Rashi searched, measured on a

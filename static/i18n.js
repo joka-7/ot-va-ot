@@ -149,7 +149,15 @@ var I18N = (function () {
       "phrase.partial.title": "הטקסט כחלק ממילים",
       "phrase.ordered": "ברצף",
       "phrase.anywhere": "בכל סדר",
-      "search.sources.legend": "לחפש גם בפירושים:",
+      "scope.label": "תחום החיפוש",
+      "scope.all": "כל התנ״ך",
+      "scope.torah": "תורה",
+      "scope.neviim": "נביאים",
+      "scope.ketuvim": "כתובים",
+      "lookIn.label": "מקורות",
+      "lookIn.verses": "פסוקים",
+      "lookIn.both": "פסוקים ופירושים",
+      "sources.which": "אילו פירושים ({n} מתוך {total})",
       "sources.desc": "המילים בפירוש עצמו, לא בפסוק.",
       "sources.passages": { one: "קטע אחד", two: "שני קטעים", other: "{n} קטעים" },
       "sources.cutBefore": "המשך הקטע לפני",
@@ -278,6 +286,7 @@ var I18N = (function () {
       "error.code.too_short": "יש להזין לפחות שתי אותיות",
       "error.code.too_long": "הטקסט ארוך מדי",
       "error.code.unknown_source": "מקור החיפוש המבוקש אינו קיים",
+      "error.code.unknown_scope": "התחום המבוקש אינו קיים",
 
       "footer.attributionHtml":
         "נוסח המקרא: <strong>תנ״ך עם טעמי המקרא</strong> — מתוך " +
@@ -424,7 +433,15 @@ var I18N = (function () {
       "phrase.partial.title": "The Text as Part of Words",
       "phrase.ordered": "In order",
       "phrase.anywhere": "Any order",
-      "search.sources.legend": "Also search in commentaries:",
+      "scope.label": "Search in",
+      "scope.all": "The whole Tanakh",
+      "scope.torah": "Torah",
+      "scope.neviim": "Nevi'im (Prophets)",
+      "scope.ketuvim": "Ketuvim (Writings)",
+      "lookIn.label": "Sources",
+      "lookIn.verses": "Verses",
+      "lookIn.both": "Verses and commentaries",
+      "sources.which": "Which commentaries ({n} of {total})",
       "sources.desc": "The words in the commentary itself, not in the verse.",
       "sources.passages": { one: "1 passage", other: "{n} passages" },
       "sources.cutBefore": "The passage continues before this",
@@ -553,6 +570,7 @@ var I18N = (function () {
       "error.code.too_short": "Enter at least two letters",
       "error.code.too_long": "The text is too long",
       "error.code.unknown_source": "That search source does not exist",
+      "error.code.unknown_scope": "That part of the Tanakh does not exist",
 
       "footer.attributionHtml":
         "Biblical text: <strong>Tanach with Ta'amei Hamikra</strong> — from " +
@@ -699,7 +717,15 @@ var I18N = (function () {
       "phrase.partial.title": "Le texte au sein de mots",
       "phrase.ordered": "Dans l'ordre",
       "phrase.anywhere": "Sans ordre",
-      "search.sources.legend": "Chercher aussi dans les commentaires :",
+      "scope.label": "Rechercher dans",
+      "scope.all": "Tout le Tanakh",
+      "scope.torah": "Torah",
+      "scope.neviim": "Neviim (Prophètes)",
+      "scope.ketuvim": "Ketouvim (Hagiographes)",
+      "lookIn.label": "Sources",
+      "lookIn.verses": "Versets",
+      "lookIn.both": "Versets et commentaires",
+      "sources.which": "Quels commentaires ({n} sur {total})",
       "sources.desc": "Les mots dans le commentaire lui-même, pas dans le verset.",
       "sources.passages": { one: "1 passage", other: "{n} passages" },
       "sources.cutBefore": "Le passage continue avant",
@@ -828,6 +854,7 @@ var I18N = (function () {
       "error.code.too_short": "Saisissez au moins deux lettres",
       "error.code.too_long": "Le texte est trop long",
       "error.code.unknown_source": "Cette source de recherche n'existe pas",
+      "error.code.unknown_scope": "Cette partie du Tanakh n'existe pas",
 
       "footer.attributionHtml":
         "Texte biblique : <strong>Tanach avec Ta'amei Hamikra</strong> — provenant de " +

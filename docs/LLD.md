@@ -226,7 +226,7 @@ rather than a stricter per-request check.
 | --- | --- | --- |
 | `GET /api/health` | — | `status`, `verses`, `books`, `version`, `source`, `license` |
 | `GET /api/search` | `names` (required), `limit` (1..500) | `query`, `names[]`, and `pairs` when ≥2 names |
-| `GET /api/phrase` | `q` (required), `ordered` (default `true`), `limit` (1..500), `sources` (comma-separated ids from `searchSources`) | `query`, `exact`, `partial`, and `sources[]` of `source`, `total`, `exact`, `matches[]` when asked for |
+| `GET /api/phrase` | `q` (required), `ordered` (default `true`), `limit` (1..500), `sources` (comma-separated ids from `searchSources`), `scope` (a section or one book by Hebrew name) | `query`, `exact`, `partial`, and `sources[]` of `source`, `total`, `exact`, `matches[]` when asked for |
 | `GET /api/random` | `name` (required) | `{"name", "verse"}` — one random letter-match |
 | `GET /api/books` | — | `books[]` of `he`, `en`, `fr`, `section`, `chapters`, `chaptersHe[]`; and `commentaries[]` of `id`, `he`, `en`, `fr` (and `clamp: true` on the midrashim and the four long Torah commentaries, whose notes the page shortens, `lang: "en"` on Rav Hirsch, which the page sets left to right, and `kind: "midrash"` on the twelve midrashim, which the page keeps out of the verses and lists in one block under a Torah chapter), the enabled display-only ones |
 | `GET /api/chapter` | `book` (Hebrew name, required), `chapter` (1..999, required) | `book`, `section`, `chapter`, `chapterHe`, `ref`, `verses[]`, `previous`, `next` — see `app/reader.py` |
@@ -245,7 +245,7 @@ One shape everywhere, raised as `HTTPException` and rendered by
 ```
 
 The `code` values (`empty`, `invalid_name`, `too_many`, `not_found`, and for
-`/api/phrase` `empty_text`, `invalid_phrase`, `too_short`, `too_long`, `unknown_source`;
+`/api/phrase` `empty_text`, `invalid_phrase`, `too_short`, `too_long`, `unknown_source`, `unknown_scope`;
 `/api/chapter` `unknown_book`, `chapter_not_found`; `/api/parasha` `no_portion`) are a
 contract with `static/i18n.js`, which selects translated text from them. The
 phrase codes' Hebrew messages live in `PHRASE_ERRORS`.

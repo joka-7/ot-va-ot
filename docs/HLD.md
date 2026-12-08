@@ -128,7 +128,10 @@ verse ids and `by_word` (normalized word) → verse ids, so letter and
 exact-word lookups are dict hits. Pair search is the exception and does walk
 the verse list.
 
-Searching Rashi and the commentaries is `app/source_search.py`, asked for with
+`GET /api/phrase?scope=` limits a text search to a section or one book: `Corpus.book_indexes`
+turns the Hebrew name into book indexes (or `ScopeError`), and the verse scan and every
+source's scan skip verses of other books, so a scope costs no memory and makes a search
+faster. Searching Rashi and the commentaries is `app/source_search.py`, asked for with
 `GET /api/phrase?sources=`. A source is indexed on first use into one string of
 normalized words per comment (no text kept, so an indexed source costs roughly a third of
 holding it as `Verse` objects); a comment is classified by C-level substring and regex
