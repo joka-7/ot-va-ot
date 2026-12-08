@@ -38,7 +38,8 @@ uvicorn app.main:app --reload
 ```
 
 Open <http://127.0.0.1:8000>. That is the whole setup — the corpus is already in
-the repository, and the frontend has no build step.
+the repository, and the page itself has no build step. The one exception is the AI key
+picker (see **AI chat**): its built output is committed, so running the app needs no Node.
 
 ### On your phone, over the local network
 
@@ -198,6 +199,7 @@ The UI is a client of this API; nothing is private to it.
 GET /api/search?names=אברהם,שרה&limit=100
 GET /api/phrase?q=בראשית ברא&ordered=true&limit=100
 GET /api/random?name=דוד
+POST /api/chat/prompt        # JSON {history, page?, selection?, locale?} -> {system, messages}
 GET /api/books                            -- the books, their chapter counts and Hebrew chapter numerals
 GET /api/chapter?book=בראשית&chapter=1    -- one chapter's verses, with Rashi, for reading
 GET /api/commentary?book=בראשית&chapter=1&commentary=onkelos   -- another commentary's text on each verse
@@ -459,7 +461,7 @@ minute); a chapter opened that way is not replaced when the server answers.
   anywhere. A saved chapter opens from the list with no connection, with a note that it is a
   copy kept on the device; saving again un-saves it.
 - **Notes**: under the actions of every chapter a "הערה" chip opens its notes, as many as the visitor adds with "+ הוספת הערה" (up to 2,000 characters each). A chapter with notes shows a filled chip with their number and its notes open, as tinted cards; a first, empty field appears when the chip is opened on a chapter with none (it is not focused, so a phone's keyboard stays down). Notes are kept in this browser's `localStorage` (`pasuk-leshem:notes`), apart from the saved and recent chapters, so they outlive the recent list's limit and need no save. The saved list ends with a "הערות" group of the chapters that have notes, each with the start of the first and "· ועוד N"; its ✕ deletes them all (after asking, if there are several). Notes are not synced between devices.
-- **Recent**: each chapter read is also remembered, the last 10 by default (5, 10, 20 or 50, chosen in the settings), listed under "נקראו
+- **Recent**: each chapter read is also remembered, the last 10 by default (any number from 1 to 500, typed or tapped from 5, 10, 20, 50 in the settings), listed under "נקראו
   לאחרונה", unless it was saved.
 - **Long lists**: each list (saved, recent, notes) shows its newest 10; the rest wait behind a "הצג עוד N" button that opens them, and "הצג פחות" folds them again.
 - **Download** writes the chapter as it is shown, every note open, into one self-contained
@@ -477,6 +479,14 @@ The **Search** tab has the same three icons above the results, beside the query
 shows again with no connection, and the mode switches to the one it was made in; recent
 searches are kept as well (the same number of searches and of chapters are counted apart),
 and the file is `search_<date><time>.html`. The two tabs have separate lists.
+
+## AI chat
+
+A chat button in the header (beside the apps menu) opens a conversation with a language model, from any tab: about the chapter open in the reader, about a passage you selected, or about what to search for. An answer can end with search suggestions, each a button that runs that text search.
+
+- **Your own key.** The model is called from your browser with a key you add in the settings (or in the chat itself, the first time it is needed); it is kept in this browser's `localStorage` and goes only to the AI vendor you chose. The server builds the prompt (`POST /api/chat/prompt`, `app/ai.py`) and never sees the key or the answer.
+- **The one build step.** The key picker is a React component, so `frontend/` is built with Node (`cd frontend && npm ci && npm run build`) into `static/vendor/model-picker/`, which is committed; CI fails if the committed output differs from a fresh build. Nothing else in `static/` is built.
+- **Settings.** The explanations in the settings wait behind one button ("הצגת הסברים על כל ההגדרות"). A cloud in the header shows whether saved items are synced; pressing it signs in to Google when not connected.
 
 ## Tests
 
@@ -574,6 +584,7 @@ ot-va-ot/
 ├── app/
 ├── data/
 ├── docs/
+├── frontend/    # Frontend/
 ├── scripts/
 ├── static/
 ├── tests/
