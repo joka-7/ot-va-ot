@@ -18,6 +18,14 @@ from .hebrew import he_number, normalize, words
 DATA_PATH = Path(__file__).resolve().parent.parent / "data" / "tanakh.json.gz"
 
 
+class ScopeError(LookupError):
+    """A scope that names no section or book; ``code`` is the stable API error code."""
+
+    def __init__(self, code: str):
+        super().__init__(code)
+        self.code = code
+
+
 class Verse:
     """A single verse, with its normalized forms precomputed.
 
@@ -154,6 +162,31 @@ class Corpus:
 
     def __len__(self) -> int:
         return len(self.verses)
+
+    def book_indexes(self, scope: str) -> frozenset[int] | None:
+        """The books a search is limited to.
+
+        Args:
+            scope: A section (``תורה``, ``נביאים``, ``כתובים``) or one book, by Hebrew name;
+                empty for the whole Tanakh.
+
+        Returns:
+            The indexes into ``books`` of the books in scope, or ``None`` for all of them.
+
+        Raises:
+            ScopeError: With code ``unknown_scope`` if it names neither a section nor a book.
+        """
+        scope = scope.strip()
+        if not scope:
+            return None
+        chosen = frozenset(
+            index
+            for index, book in enumerate(self.books)
+            if scope in (book["section"], book["he"])
+        )
+        if not chosen:
+            raise ScopeError("unknown_scope")
+        return chosen
 
     def letter_matches(self, first: str, last: str) -> list[int]:
         """Verse indexes whose first and last letters match the given pair."""

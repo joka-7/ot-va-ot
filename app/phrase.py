@@ -221,8 +221,20 @@ def match_highlights(
     return highlights
 
 
-def search_phrase(corpus: Corpus, query: PhraseQuery, limit: int = DEFAULT_LIMIT) -> Payload:
-    """Find the verses containing the query, in an exact tier and a partial tier."""
+def search_phrase(
+    corpus: Corpus,
+    query: PhraseQuery,
+    limit: int = DEFAULT_LIMIT,
+    books: frozenset[int] | None = None,
+) -> Payload:
+    """Find the verses containing the query, in an exact tier and a partial tier.
+
+    Args:
+        corpus: The Tanakh.
+        query: The validated query.
+        limit: The most verses to return per tier; the totals are always reported.
+        books: Indexes into ``corpus.books`` to search (``Corpus.book_indexes``); all if ``None``.
+    """
     limit = max(1, min(limit, MAX_LIMIT))
     pointed_index = _pointed_index(corpus) if query.uses_niqqud else None
 
@@ -230,7 +242,12 @@ def search_phrase(corpus: Corpus, query: PhraseQuery, limit: int = DEFAULT_LIMIT
     # kind of match to be possible: cheap, and it discards almost every verse
     # before the precise comparison below.
     plain_forms = [word.plain for word in query.words]
-    candidates = [v for v in corpus.verses if all(form in v.letters for form in plain_forms)]
+    candidates = [
+        v
+        for v in corpus.verses
+        if (books is None or v.book_index in books)
+        and all(form in v.letters for form in plain_forms)
+    ]
 
     exact_found: list[tuple[Verse, list[int]]] = []
     partial_found: list[tuple[Verse, list[int]]] = []
