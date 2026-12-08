@@ -21,7 +21,13 @@ from typing import Protocol
 from .commentary import KNOWN_COMMENTARIES, CommentaryStore, CommentaryStores
 from .corpus import Corpus, Verse
 from .hebrew import word_spans, words
-from .phrase import PhraseQuery, QueryWord, match_highlights, matched_word_indexes
+from .phrase import (
+    PhraseQuery,
+    QueryWord,
+    inside_word_source,
+    match_highlights,
+    matched_word_indexes,
+)
 from .search import Highlight, Payload
 
 SEARCH_SOURCES_ENV = "ENABLED_SEARCH_SOURCES"
@@ -30,6 +36,7 @@ RASHI_ID = "rashi"
 # An excerpt shows this many words either side of the match, and never more than
 # MAX_EXCERPT_WORDS after the first match, so a comment on a common word stays readable.
 CONTEXT_WORDS = 12
+MAX_CONTEXT_WORDS = 50
 MAX_EXCERPT_WORDS = 60
 
 # Matches returned per source. A comment is read back from its archive and split into
@@ -164,8 +171,12 @@ def _excerpt(
     query: PhraseQuery,
     matched: list[int],
     partial: bool,
+    before_words: int,
+    after_words: int,
 ) -> tuple[str, list[Highlight], bool, bool]:
     """The part of a comment around its first match, with highlights inside it.
+
+    ``before_words`` and ``after_words`` are how many words of the comment to keep on each side.
 
     Returns:
         The excerpt, its highlights (offsets into the excerpt), and whether text was
@@ -173,8 +184,8 @@ def _excerpt(
     """
     spans = word_spans(text)
     highlights = match_highlights(text, plain_words, query, matched, plain_words, partial, spans)
-    low = max(0, matched[0] - CONTEXT_WORDS)
-    high = min(len(spans) - 1, matched[-1] + CONTEXT_WORDS, matched[0] + MAX_EXCERPT_WORDS)
+    low = max(0, matched[0] - before_words)
+    high = min(len(spans) - 1, matched[-1] + after_words, matched[0] + MAX_EXCERPT_WORDS)
     start, end = spans[low].start, spans[high].end
     inside = [
         {
@@ -195,10 +206,12 @@ def _match(
     query: PhraseQuery,
     matched: list[int],
     partial: bool,
+    before_words: int,
+    after_words: int,
 ) -> Payload:
     text = _TAG.sub(" ", comment)
     excerpt, highlights, cut_before, cut_after = _excerpt(
-        text, plain_words, query, matched, partial
+        text, plain_words, query, matched, partial, before_words, after_words
     )
     return {
         "book": {"he": verse.book, "en": verse.book_en, "fr": verse.book_fr},
@@ -215,7 +228,26 @@ def _match(
     }
 
 
-def _tier_of(forms: str, query: PhraseQuery, phrase: str, inside: re.Pattern[str]) -> int | None:
+def _inside_patterns(needed: Sequence[str]) -> list[re.Pattern[str]]:
+    """One pattern per query word: the word with prefix letters and an inflection ending."""
+    return [re.compile(f"(?<![^ ]){inside_word_source(word)}(?![^ ])") for word in needed]
+
+
+def _in_a_row(forms: str, patterns: Sequence[re.Pattern[str]]) -> bool:
+    """Whether the words fit ``patterns`` one after another, each in its own word of ``forms``."""
+    tokens = forms.split(" ")
+    return any(
+        all(
+            pattern.fullmatch(token)
+            for pattern, token in zip(patterns, tokens[start:], strict=False)
+        )
+        for start in range(len(tokens) - len(patterns) + 1)
+    )
+
+
+def _tier_of(
+    forms: str, query: PhraseQuery, phrase: str, inside: Sequence[re.Pattern[str]]
+) -> int | None:
     """Which tier a comment belongs to: ``0`` whole words, ``1`` inside words, else ``None``.
 
     The same answer :func:`matched_word_indexes` gives, from string checks that run in C:
@@ -225,10 +257,10 @@ def _tier_of(forms: str, query: PhraseQuery, phrase: str, inside: re.Pattern[str
     if query.ordered:
         if f" {phrase} " in padded:
             return 0
-        return 1 if inside.search(forms) else None
+        return 1 if _in_a_row(forms, inside) else None
     if all(f" {word.plain} " in padded for word in query.words):
         return 0
-    return 1
+    return 1 if all(pattern.search(forms) for pattern in inside) else None
 
 
 def search_source(
@@ -237,6 +269,8 @@ def search_source(
     query: PhraseQuery,
     limit: int,
     books: frozenset[int] | None = None,
+    before_words: int = CONTEXT_WORDS,
+    after_words: int = CONTEXT_WORDS,
 ) -> Payload:
     """Find the comments containing the query, whole-word matches before partial ones.
 
@@ -247,12 +281,16 @@ def search_source(
         limit: The most matches to return (at most ``MAX_SOURCE_MATCHES``); the total
             is always reported.
         books: Indexes into ``corpus.books`` to search (``Corpus.book_indexes``); all if ``None``.
+        before_words: Words of the comment to show before the match (at most ``MAX_CONTEXT_WORDS``).
+        after_words: Words of the comment to show after the match (at most ``MAX_CONTEXT_WORDS``).
     """
     limit = min(limit, MAX_SOURCE_MATCHES)
+    before_words = min(before_words, MAX_CONTEXT_WORDS)
+    after_words = min(after_words, MAX_CONTEXT_WORDS)
     plain_query = _unpointed(query)
     needed = [word.plain for word in plain_query.words]
     phrase = " ".join(needed)
-    inside = re.compile(" ".join(f"[^ ]*{re.escape(word)}[^ ]*" for word in needed))
+    inside = _inside_patterns(needed)
     tiers: tuple[list[int], list[int]] = ([], [])
     for verse_index, forms in zip(index.verse_indexes, index.forms, strict=True):
         if all(word in forms for word in needed):
@@ -270,7 +308,16 @@ def search_source(
         plain_words = words(_TAG.sub(" ", comment))
         matched = matched_word_indexes(plain_query, plain_words, plain_words, partial=partial)
         matches.append(
-            _match(corpus.verses[verse_index], comment, plain_words, plain_query, matched, partial)
+            _match(
+                corpus.verses[verse_index],
+                comment,
+                plain_words,
+                plain_query,
+                matched,
+                partial,
+                before_words,
+                after_words,
+            )
         )
     return {
         "source": index.source.info.as_dict(),

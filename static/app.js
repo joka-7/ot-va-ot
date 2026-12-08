@@ -93,11 +93,12 @@
   var modeSwitch = document.getElementById("mode-switch");
   var anyOrderLabel = document.getElementById("any-order-label");
   var anyOrderBox = document.getElementById("any-order");
-  var scopeBox = document.getElementById("scope-box");
+  var scopeField = document.getElementById("scope-field");
   var scopeSelect = document.getElementById("scope");
-  var lookInRow = document.getElementById("look-in-row");
+  var lookInField = document.getElementById("look-in-field");
   var lookInSelect = document.getElementById("look-in");
   var sourcesBox = document.getElementById("sources");
+  var contextControls = document.getElementById("context-controls");
   var sourcesSummary = document.getElementById("sources-summary");
   var sourcesList = document.getElementById("sources-list");
   var examplesName = document.getElementById("examples");
@@ -145,6 +146,8 @@
   var searchScope = "";
   var lookIn = "verses";
   var chosenSources = null;
+  var contextBefore = 12;
+  var contextAfter = 12;
   loadSearchChoices();
 
   function loadSearchChoices() {
@@ -152,6 +155,8 @@
       var saved = JSON.parse(localStorage.getItem(SEARCH_SCOPE_KEY) || "{}");
       if (typeof saved.scope === "string") searchScope = saved.scope;
       if (saved.lookIn === "both") lookIn = "both";
+      if (Number.isInteger(saved.before)) contextBefore = Math.max(0, Math.min(50, saved.before));
+      if (Number.isInteger(saved.after)) contextAfter = Math.max(0, Math.min(50, saved.after));
       var ids = JSON.parse(localStorage.getItem(SEARCH_SOURCES_KEY) || "null");
       if (Array.isArray(ids)) chosenSources = ids.filter(function (id) { return typeof id === "string"; });
     } catch (err) {
@@ -161,7 +166,7 @@
 
   function saveSearchChoices() {
     try {
-      localStorage.setItem(SEARCH_SCOPE_KEY, JSON.stringify({ scope: searchScope, lookIn: lookIn }));
+      localStorage.setItem(SEARCH_SCOPE_KEY, JSON.stringify({ scope: searchScope, lookIn: lookIn, before: contextBefore, after: contextAfter }));
       localStorage.setItem(SEARCH_SOURCES_KEY, JSON.stringify(chosenSources));
     } catch (err) {
       /* not persisted this session; the choices still work */
@@ -727,7 +732,12 @@
     section.appendChild(head);
     section.appendChild(el("p", "group-desc", t(locale, "sources.desc")));
 
+    var partialShown = false;
     entry.matches.forEach(function (match) {
+      if (match.partial && !partialShown) {
+        partialShown = true;
+        section.appendChild(el("h4", "group-subhead", t(locale, "phrase.partial.title")));
+      }
       section.appendChild(sourceMatchCard(match));
     });
     return section;
@@ -1380,6 +1390,7 @@
     var path = "/api/phrase?q=" + encodeURIComponent(query) + "&ordered=" + (anyOrder ? "false" : "true");
     var wanted = sourcesToSearch();
     if (wanted.length) path += "&sources=" + wanted.map(function (source) { return source.id; }).join(",");
+    if (wanted.length) path += "&before=" + contextBefore + "&after=" + contextAfter;
     if (searchScope) path += "&scope=" + encodeURIComponent(searchScope);
     return path;
   }
@@ -1703,12 +1714,13 @@
   // once /api/books has said which books there are and which sources the server offers.
   function syncSearchOptions() {
     var ready = mode === "text" && Array.isArray(readerBooks);
-    scopeBox.hidden = !ready;
+    scopeField.hidden = !ready;
+    lookInField.hidden = !ready || !searchSources.length;
+    sourcesBox.hidden = !ready || !searchSources.length || lookIn !== "both";
+    contextControls.hidden = sourcesBox.hidden;
     if (!ready) return;
     populateScope();
-    lookInRow.hidden = !searchSources.length;
     lookInSelect.value = lookIn;
-    sourcesBox.hidden = !searchSources.length || lookIn !== "both";
     populateSources();
   }
 
@@ -1722,6 +1734,23 @@
     searchScope = scopeSelect.value;
     searchChoicesChanged();
   });
+
+  // The words of a commentary shown either side of a match; the stepper shows the saved value.
+  function wireStepper(containerId, get, set) {
+    var container = document.getElementById(containerId);
+    var output = container.querySelector(".stepper-value");
+    output.textContent = String(get());
+    container.querySelectorAll(".stepper-btn").forEach(function (button) {
+      button.addEventListener("click", function () {
+        set(Math.max(0, Math.min(50, get() + parseInt(button.dataset.step, 10))));
+        output.textContent = String(get());
+        searchChoicesChanged();
+      });
+    });
+  }
+
+  wireStepper("stepper-before", function () { return contextBefore; }, function (v) { contextBefore = v; });
+  wireStepper("stepper-after", function () { return contextAfter; }, function (v) { contextAfter = v; });
 
   lookInSelect.addEventListener("change", function () {
     lookIn = lookInSelect.value;

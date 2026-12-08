@@ -75,6 +75,39 @@
         </button>
       </div>
       <p class="hint" id="hint" data-i18n="search.hint" data-i18n-text="search.hint.text">שם אחד או שני/שלושה שמות, מופרדים בפסיק.</p>
+      <div class="controls" id="context-controls" hidden>
+        <div class="stepper" id="stepper-before">
+          <span class="stepper-label" data-i18n="stepper.before">מילים לפני</span>
+          <div class="stepper-row">
+            <button type="button" class="stepper-btn" data-step="-1" data-i18n-aria-label="stepper.less" aria-label="פחות">−</button>
+            <output class="stepper-value">12</output>
+            <button type="button" class="stepper-btn" data-step="1" data-i18n-aria-label="stepper.more" aria-label="יותר">+</button>
+          </div>
+        </div>
+        <div class="stepper" id="stepper-after">
+          <span class="stepper-label" data-i18n="stepper.after">מילים אחרי</span>
+          <div class="stepper-row">
+            <button type="button" class="stepper-btn" data-step="-1" data-i18n-aria-label="stepper.less" aria-label="פחות">−</button>
+            <output class="stepper-value">12</output>
+            <button type="button" class="stepper-btn" data-step="1" data-i18n-aria-label="stepper.more" aria-label="יותר">+</button>
+          </div>
+        </div>
+      </div>
+      <div class="field field-filter" id="scope-field" hidden>
+        <label class="label label-inline" for="scope" data-i18n="scope.label">תחום החיפוש</label>
+        <select class="select" id="scope"></select>
+      </div>
+      <div class="field field-filter" id="look-in-field" hidden>
+        <label class="label label-inline" for="look-in" data-i18n="lookIn.label">מקורות</label>
+        <select class="select" id="look-in">
+          <option value="verses" data-i18n="lookIn.verses">פסוקים</option>
+          <option value="both" data-i18n="lookIn.both">פסוקים ופירושים</option>
+        </select>
+      </div>
+      <details class="sources" id="sources" hidden>
+        <summary id="sources-summary"></summary>
+        <div class="sources-list" id="sources-list"></div>
+      </details>
       <div class="niqqud" id="niqqud" hidden>
         <button type="button" class="niqqud-toggle" id="niqqud-toggle" aria-expanded="false" aria-controls="niqqud-pad" data-i18n="search.niqqud.toggle">מקלדת ניקוד</button>
         <div class="niqqud-pad" id="niqqud-pad" role="group" dir="rtl" data-i18n-aria-label="search.niqqud.toggle" aria-label="מקלדת ניקוד" hidden></div>
@@ -83,23 +116,6 @@
         <input type="checkbox" id="any-order">
         <span data-i18n="search.anyOrder">כל המילים בפסוק, בכל סדר, גם אם לא צמודות</span>
       </label>
-      <div class="scope" id="scope-box" hidden>
-        <label class="scope-row">
-          <span class="scope-label" data-i18n="scope.label">תחום החיפוש</span>
-          <select class="select" id="scope"></select>
-        </label>
-        <label class="scope-row" id="look-in-row" hidden>
-          <span class="scope-label" data-i18n="lookIn.label">מקורות</span>
-          <select class="select" id="look-in">
-            <option value="verses" data-i18n="lookIn.verses">פסוקים</option>
-            <option value="both" data-i18n="lookIn.both">פסוקים ופירושים</option>
-          </select>
-        </label>
-        <details class="sources" id="sources" hidden>
-          <summary id="sources-summary"></summary>
-          <div class="sources-list" id="sources-list"></div>
-        </details>
-      </div>
       <details class="how-it-works">
         <summary data-i18n="search.howTitle">איך זה עובד?</summary>
         <p data-i18n="search.how.name" data-i18n-text="search.how.text">מקלידים שם, למשל אברהם, ומקבלים פסוקים שהשם מופיע בהם, וגם פסוקים שמתחילים באות הראשונה של השם (א) ומסתיימים באות האחרונה שלו (ם).</p>

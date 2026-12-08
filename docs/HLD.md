@@ -132,7 +132,8 @@ the verse list.
 turns the Hebrew name into book indexes (or `ScopeError`), and the verse scan and every
 source's scan skip verses of other books, so a scope costs no memory and makes a search
 faster. Searching Rashi and the commentaries is `app/source_search.py`, asked for with
-`GET /api/phrase?sources=`. A source is indexed on first use into one string of
+`GET /api/phrase?sources=`, with `before` and `after` setting how many words of each
+comment surround a match (0 to `MAX_CONTEXT_WORDS`). A source is indexed on first use into one string of
 normalized words per comment (no text kept, so an indexed source costs roughly a third of
 holding it as `Verse` objects); a comment is classified by C-level substring and regex
 checks, and word positions are computed only for the 25 matches per source shown. The

@@ -42,12 +42,19 @@ from .search import (
     search,
     serialize,
 )
-from .source_search import SourceError, SourceIndexes, search_source
+from .source_search import (
+    CONTEXT_WORDS,
+    MAX_CONTEXT_WORDS,
+    SourceError,
+    SourceIndexes,
+    search_source,
+)
 
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 
 # Names may be separated by a comma (Latin or Arabic) or a semicolon.
 SEPARATORS = ",،;"
+
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -205,6 +212,18 @@ def phrase_endpoint(
     scope: str = Query(
         "", description="Only these books: a section (תורה, נביאים, כתובים) or one Hebrew book name"
     ),
+    before: int = Query(
+        CONTEXT_WORDS,
+        ge=0,
+        le=MAX_CONTEXT_WORDS,
+        description="Commentary words shown before a match",
+    ),
+    after: int = Query(
+        CONTEXT_WORDS,
+        ge=0,
+        le=MAX_CONTEXT_WORDS,
+        description="Commentary words shown after a match",
+    ),
 ) -> Payload:
     """Search the Tanakh for a word or phrase, with or without niqqud, and optionally Rashi
     and the commentaries."""
@@ -221,7 +240,9 @@ def phrase_endpoint(
     corpus = load_corpus()
     answer = search_phrase(corpus, query, limit=limit, books=books)
     if indexes:
-        answer["sources"] = [search_source(corpus, index, query, limit, books) for index in indexes]
+        answer["sources"] = [
+            search_source(corpus, index, query, limit, books, before, after) for index in indexes
+        ]
     return answer
 
 
