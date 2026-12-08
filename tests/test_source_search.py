@@ -106,6 +106,20 @@ class TestSearchSource:
         assert match["cutAfter"] is True
         assert len(match["text"].split()) < 60
 
+    @pytest.mark.parametrize(
+        ("before", "after", "shown"),
+        [(1, 1, "ג רבי ד"), (2, 0, "ב ג רבי"), (0, 2, "רבי ד ה")],
+    )
+    def test_context_words_set_how_much_surrounds_the_match(self, corpus, before, after, shown):
+        texts = {0: "א ב ג רבי ד ה ו"}
+        index = SourceIndex(FakeSource(texts))
+
+        result = search_source(
+            corpus, index, PhraseQuery.parse("רבי"), 10, before_words=before, after_words=after
+        )
+
+        assert result["matches"][0]["text"] == shown
+
     def test_a_scope_keeps_only_comments_on_verses_of_those_books(self, corpus):
         joshua_1_1 = corpus.chapter_spans[(5, 1)][0]
         texts = {GENESIS_1_1: "אמר רבי", joshua_1_1: "אמר רבי"}
@@ -204,6 +218,14 @@ class TestPhraseEndpointSources:
 
         books = {match["book"]["he"] for match in body["sources"][0]["matches"]}
         assert books == {"שמות"}
+
+    @pytest.mark.parametrize(
+        ("before", "after", "status"), [(0, 50, 200), (-1, 5, 422), (5, 51, 422)]
+    )
+    def test_context_words_are_bounded(self, client, before, after, status):
+        params = {"q": "רבותינו", "before": before, "after": after}
+
+        assert client.get("/api/phrase", params=params).status_code == status
 
     def test_without_sources_the_answer_is_unchanged(self, client):
         body = client.get("/api/phrase", params={"q": "בראשית"}).json()

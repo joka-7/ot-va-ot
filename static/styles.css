@@ -233,6 +233,33 @@ body {
 
 /* --- Which commentaries a text search also looks in --- */
 .sources[hidden] { display: none; }
+.controls { display: flex; gap: .6rem; margin-top: .9rem; }
+.controls[hidden] { display: none; }
+.stepper { flex: 1; }
+.stepper-label { display: block; font-size: .78rem; color: var(--text-soft); margin-bottom: .3rem; }
+.stepper-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--bg);
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: .3rem;
+}
+.stepper-btn {
+  width: 36px;
+  height: 36px;
+  font: 700 1.1rem var(--font);
+  color: var(--accent-text);
+  background: var(--accent-soft);
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+  line-height: 1;
+}
+.stepper-btn:active { transform: scale(.93); }
+.stepper-value { font: 700 1.05rem var(--font); font-variant-numeric: tabular-nums; min-width: 1.6rem; text-align: center; }
+
 .sources { margin-top: .9rem; }
 .sources summary { cursor: pointer; font-size: .85rem; font-weight: 500; color: var(--text-soft); }
 .sources-list { display: flex; flex-wrap: wrap; gap: .4rem .5rem; margin-top: .5rem; }

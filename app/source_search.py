@@ -30,6 +30,7 @@ RASHI_ID = "rashi"
 # An excerpt shows this many words either side of the match, and never more than
 # MAX_EXCERPT_WORDS after the first match, so a comment on a common word stays readable.
 CONTEXT_WORDS = 12
+MAX_CONTEXT_WORDS = 50
 MAX_EXCERPT_WORDS = 60
 
 # Matches returned per source. A comment is read back from its archive and split into
@@ -164,8 +165,12 @@ def _excerpt(
     query: PhraseQuery,
     matched: list[int],
     partial: bool,
+    before_words: int,
+    after_words: int,
 ) -> tuple[str, list[Highlight], bool, bool]:
     """The part of a comment around its first match, with highlights inside it.
+
+    ``before_words`` and ``after_words`` are how many words of the comment to keep on each side.
 
     Returns:
         The excerpt, its highlights (offsets into the excerpt), and whether text was
@@ -173,8 +178,8 @@ def _excerpt(
     """
     spans = word_spans(text)
     highlights = match_highlights(text, plain_words, query, matched, plain_words, partial, spans)
-    low = max(0, matched[0] - CONTEXT_WORDS)
-    high = min(len(spans) - 1, matched[-1] + CONTEXT_WORDS, matched[0] + MAX_EXCERPT_WORDS)
+    low = max(0, matched[0] - before_words)
+    high = min(len(spans) - 1, matched[-1] + after_words, matched[0] + MAX_EXCERPT_WORDS)
     start, end = spans[low].start, spans[high].end
     inside = [
         {
@@ -195,10 +200,12 @@ def _match(
     query: PhraseQuery,
     matched: list[int],
     partial: bool,
+    before_words: int,
+    after_words: int,
 ) -> Payload:
     text = _TAG.sub(" ", comment)
     excerpt, highlights, cut_before, cut_after = _excerpt(
-        text, plain_words, query, matched, partial
+        text, plain_words, query, matched, partial, before_words, after_words
     )
     return {
         "book": {"he": verse.book, "en": verse.book_en, "fr": verse.book_fr},
@@ -237,6 +244,8 @@ def search_source(
     query: PhraseQuery,
     limit: int,
     books: frozenset[int] | None = None,
+    before_words: int = CONTEXT_WORDS,
+    after_words: int = CONTEXT_WORDS,
 ) -> Payload:
     """Find the comments containing the query, whole-word matches before partial ones.
 
@@ -247,8 +256,12 @@ def search_source(
         limit: The most matches to return (at most ``MAX_SOURCE_MATCHES``); the total
             is always reported.
         books: Indexes into ``corpus.books`` to search (``Corpus.book_indexes``); all if ``None``.
+        before_words: Words of the comment to show before the match (at most ``MAX_CONTEXT_WORDS``).
+        after_words: Words of the comment to show after the match (at most ``MAX_CONTEXT_WORDS``).
     """
     limit = min(limit, MAX_SOURCE_MATCHES)
+    before_words = min(before_words, MAX_CONTEXT_WORDS)
+    after_words = min(after_words, MAX_CONTEXT_WORDS)
     plain_query = _unpointed(query)
     needed = [word.plain for word in plain_query.words]
     phrase = " ".join(needed)
@@ -270,7 +283,16 @@ def search_source(
         plain_words = words(_TAG.sub(" ", comment))
         matched = matched_word_indexes(plain_query, plain_words, plain_words, partial=partial)
         matches.append(
-            _match(corpus.verses[verse_index], comment, plain_words, plain_query, matched, partial)
+            _match(
+                corpus.verses[verse_index],
+                comment,
+                plain_words,
+                plain_query,
+                matched,
+                partial,
+                before_words,
+                after_words,
+            )
         )
     return {
         "source": index.source.info.as_dict(),

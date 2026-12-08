@@ -200,6 +200,7 @@ GET /api/search?names=אברהם,שרה&limit=100
 GET /api/phrase?q=בראשית ברא&ordered=true&limit=100
 GET /api/phrase?q=רבותינו&sources=rashi,ibn-ezra   -- also search Rashi and commentaries (see below)
 GET /api/phrase?q=על פני&scope=תורה           -- only a section (תורה, נביאים, כתובים) or one book by Hebrew name
+GET /api/phrase?q=רבותינו&sources=rashi&before=5&after=5   -- words of each commentary shown before/after a match (0-50, default 12)
 GET /api/random?name=דוד
 POST /api/chat/prompt        # JSON {history, page?, selection?, locale?} -> {system, messages}
 GET /api/books                            -- the books, their chapter counts and Hebrew chapter numerals
