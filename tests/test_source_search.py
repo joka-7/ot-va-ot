@@ -106,6 +106,19 @@ class TestSearchSource:
         assert match["cutAfter"] is True
         assert len(match["text"].split()) < 60
 
+    def test_a_scope_keeps_only_comments_on_verses_of_those_books(self, corpus):
+        joshua_1_1 = corpus.chapter_spans[(5, 1)][0]
+        texts = {GENESIS_1_1: "אמר רבי", joshua_1_1: "אמר רבי"}
+        index = SourceIndex(FakeSource(texts))
+        query = PhraseQuery.parse("רבי")
+
+        everywhere = search_source(corpus, index, query, 100)
+        torah = search_source(corpus, index, query, 100, books=corpus.book_indexes("תורה"))
+
+        assert everywhere["total"] == 2
+        assert [m["book"]["he"] for m in torah["matches"]] == ["בראשית"]
+        assert torah["total"] == 1
+
     def test_limit_caps_the_matches_but_not_the_total(self, corpus):
         texts = {n: "רבי" for n in range(5)}
 
@@ -180,6 +193,17 @@ class TestPhraseEndpointSources:
         assert [group["source"]["id"] for group in body["sources"]] == ["rashi"]
         assert body["sources"][0]["total"] > 0
         assert "exact" in body  # the Tanakh answer is still there
+
+    def test_scope_applies_to_the_commentaries_too(self, client, corpus, stores, monkeypatch):
+        indexes = SourceIndexes.from_environ({"ENABLED_SEARCH_SOURCES": "rashi"}, corpus, stores)
+        monkeypatch.setattr(main, "source_indexes", indexes)
+
+        body = client.get(
+            "/api/phrase", params={"q": "רבותינו", "sources": "rashi", "scope": "שמות"}
+        ).json()
+
+        books = {match["book"]["he"] for match in body["sources"][0]["matches"]}
+        assert books == {"שמות"}
 
     def test_without_sources_the_answer_is_unchanged(self, client):
         body = client.get("/api/phrase", params={"q": "בראשית"}).json()

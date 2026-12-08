@@ -10,7 +10,7 @@ from itertools import pairwise
 import pytest
 from fastapi.testclient import TestClient
 
-from app.corpus import load_corpus
+from app.corpus import ScopeError, load_corpus
 from app.hebrew import MARKS, normalize
 from app.main import app
 from app.search import Name, search
@@ -42,6 +42,32 @@ class TestCorpus:
         assert spans[0][0] == 0 and spans[-1][1] == len(corpus)
         assert all(end > start for start, end in spans)
         assert all(a[1] == b[0] for a, b in pairwise(spans))
+
+    @pytest.mark.parametrize(
+        ("scope", "size", "first_book"),
+        [
+            ("תורה", 5, "בראשית"),
+            ("נביאים", 21, "יהושע"),
+            ("כתובים", 13, "תהילים"),
+            ("שמות", 1, "שמות"),
+        ],
+    )
+    def test_a_scope_names_a_section_or_one_book(self, corpus, scope, size, first_book):
+        indexes = corpus.book_indexes(scope)
+
+        assert len(indexes) == size
+        assert corpus.books[min(indexes)]["he"] == first_book
+
+    @pytest.mark.parametrize("everything", ["", "   "])
+    def test_no_scope_means_the_whole_tanakh(self, corpus, everything):
+        assert corpus.book_indexes(everything) is None
+
+    @pytest.mark.parametrize("unknown", ["nope", "תנך", "Genesis"])
+    def test_an_unknown_scope_is_refused_with_a_stable_code(self, corpus, unknown):
+        with pytest.raises(ScopeError) as refused:
+            corpus.book_indexes(unknown)
+
+        assert refused.value.code == "unknown_scope"
 
     def test_every_verse_has_letters(self, corpus):
         assert all(verse.letters for verse in corpus.verses)

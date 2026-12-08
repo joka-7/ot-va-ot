@@ -231,7 +231,13 @@ def _tier_of(forms: str, query: PhraseQuery, phrase: str, inside: re.Pattern[str
     return 1
 
 
-def search_source(corpus: Corpus, index: SourceIndex, query: PhraseQuery, limit: int) -> Payload:
+def search_source(
+    corpus: Corpus,
+    index: SourceIndex,
+    query: PhraseQuery,
+    limit: int,
+    books: frozenset[int] | None = None,
+) -> Payload:
     """Find the comments containing the query, whole-word matches before partial ones.
 
     Args:
@@ -240,6 +246,7 @@ def search_source(corpus: Corpus, index: SourceIndex, query: PhraseQuery, limit:
         query: The validated query; its niqqud is ignored.
         limit: The most matches to return (at most ``MAX_SOURCE_MATCHES``); the total
             is always reported.
+        books: Indexes into ``corpus.books`` to search (``Corpus.book_indexes``); all if ``None``.
     """
     limit = min(limit, MAX_SOURCE_MATCHES)
     plain_query = _unpointed(query)
@@ -249,6 +256,8 @@ def search_source(corpus: Corpus, index: SourceIndex, query: PhraseQuery, limit:
     tiers: tuple[list[int], list[int]] = ([], [])
     for verse_index, forms in zip(index.verse_indexes, index.forms, strict=True):
         if all(word in forms for word in needed):
+            if books is not None and corpus.verses[verse_index].book_index not in books:
+                continue
             tier = _tier_of(forms, plain_query, phrase, inside)
             if tier is not None:
                 tiers[tier].append(verse_index)
