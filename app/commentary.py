@@ -1,9 +1,9 @@
-"""Commentaries shown beside a chapter but never searched: Onkelos, Ibn Ezra, Metzudat David.
+"""Commentaries shown beside a chapter, such as Onkelos and Ibn Ezra.
 
-Rashi sits inside ``data/tanakh.json.gz`` with the verses. These are far more text and
-need no index, so each is one zip (``scripts/build_commentaries.py``) with a member per
-book, read when a chapter of that book is first asked for. Only the last few books stay
-in memory.
+Rashi sits inside ``data/tanakh.json.gz`` with the verses. These are far more text, so
+each is one zip (``scripts/build_commentaries.py``) with a member per book, read when a
+chapter of that book is first asked for. Only the last few books stay in memory. Searching
+them is ``source_search.py``, which keeps its own compact index.
 """
 
 from __future__ import annotations
@@ -170,6 +170,11 @@ class CommentaryStore:
             header = json.loads(archive.read("header.json"))
         self._books = {book["en"] for book in header["books"]}
 
+    @property
+    def books(self) -> frozenset[str]:
+        """The English names of the books this commentary covers."""
+        return frozenset(self._books)
+
     def book(self, book_en: str) -> StoredBook | None:
         """The commentary on a book, or ``None`` if it has none.
 
@@ -234,6 +239,17 @@ class CommentaryStores:
                 f"ENABLED_COMMENTARIES names unknown commentaries {unknown}; known: {sorted(known)}"
             )
         return cls([known[commentary_id] for commentary_id in ids])
+
+    def store(self, commentary_id: str) -> CommentaryStore:
+        """One enabled commentary's archive.
+
+        Raises:
+            CommentaryError: With code ``unknown_commentary`` if it is not enabled.
+        """
+        store = self._stores.get(commentary_id)
+        if store is None:
+            raise CommentaryError("unknown_commentary")
+        return store
 
     def infos(self) -> list[Commentary]:
         """The enabled commentaries, in configured order."""

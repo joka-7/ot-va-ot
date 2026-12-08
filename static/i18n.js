@@ -149,6 +149,11 @@ var I18N = (function () {
       "phrase.partial.title": "הטקסט כחלק ממילים",
       "phrase.ordered": "ברצף",
       "phrase.anywhere": "בכל סדר",
+      "search.sources.legend": "לחפש גם בפירושים:",
+      "sources.desc": "המילים בפירוש עצמו, לא בפסוק.",
+      "sources.passages": { one: "קטע אחד", two: "שני קטעים", other: "{n} קטעים" },
+      "sources.cutBefore": "המשך הקטע לפני",
+      "sources.cutAfter": "המשך הקטע אחרי",
       "phrase.empty.title": "לא נמצאו פסוקים עבור {text}",
       "phrase.empty.desc": "נסו פחות מילים, או חיפוש בלי ניקוד.",
 
@@ -272,6 +277,7 @@ var I18N = (function () {
       "error.code.invalid_phrase": "יש להזין טקסט באותיות עבריות",
       "error.code.too_short": "יש להזין לפחות שתי אותיות",
       "error.code.too_long": "הטקסט ארוך מדי",
+      "error.code.unknown_source": "מקור החיפוש המבוקש אינו קיים",
 
       "footer.attributionHtml":
         "נוסח המקרא: <strong>תנ״ך עם טעמי המקרא</strong> — מתוך " +
@@ -418,6 +424,11 @@ var I18N = (function () {
       "phrase.partial.title": "The Text as Part of Words",
       "phrase.ordered": "In order",
       "phrase.anywhere": "Any order",
+      "search.sources.legend": "Also search in commentaries:",
+      "sources.desc": "The words in the commentary itself, not in the verse.",
+      "sources.passages": { one: "1 passage", other: "{n} passages" },
+      "sources.cutBefore": "The passage continues before this",
+      "sources.cutAfter": "The passage continues after this",
       "phrase.empty.title": "No verses found for {text}",
       "phrase.empty.desc": "Try fewer words, or a search without niqqud.",
 
@@ -541,6 +552,7 @@ var I18N = (function () {
       "error.code.invalid_phrase": "Enter text using Hebrew letters",
       "error.code.too_short": "Enter at least two letters",
       "error.code.too_long": "The text is too long",
+      "error.code.unknown_source": "That search source does not exist",
 
       "footer.attributionHtml":
         "Biblical text: <strong>Tanach with Ta'amei Hamikra</strong> — from " +
@@ -687,6 +699,11 @@ var I18N = (function () {
       "phrase.partial.title": "Le texte au sein de mots",
       "phrase.ordered": "Dans l'ordre",
       "phrase.anywhere": "Sans ordre",
+      "search.sources.legend": "Chercher aussi dans les commentaires :",
+      "sources.desc": "Les mots dans le commentaire lui-même, pas dans le verset.",
+      "sources.passages": { one: "1 passage", other: "{n} passages" },
+      "sources.cutBefore": "Le passage continue avant",
+      "sources.cutAfter": "Le passage continue après",
       "phrase.empty.title": "Aucun verset trouvé pour {text}",
       "phrase.empty.desc": "Essayez moins de mots, ou une recherche sans voyelles.",
 
@@ -810,6 +827,7 @@ var I18N = (function () {
       "error.code.invalid_phrase": "Saisissez un texte en lettres hébraïques",
       "error.code.too_short": "Saisissez au moins deux lettres",
       "error.code.too_long": "Le texte est trop long",
+      "error.code.unknown_source": "Cette source de recherche n'existe pas",
 
       "footer.attributionHtml":
         "Texte biblique : <strong>Tanach avec Ta'amei Hamikra</strong> — provenant de " +
