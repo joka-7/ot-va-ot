@@ -226,7 +226,7 @@ rather than a stricter per-request check.
 | --- | --- | --- |
 | `GET /api/health` | — | `status`, `verses`, `books`, `version`, `source`, `license` |
 | `GET /api/search` | `names` (required), `limit` (1..500) | `query`, `names[]`, and `pairs` when ≥2 names |
-| `GET /api/phrase` | `q` (required), `ordered` (default `true`), `limit` (1..500) | `query`, `exact`, `partial` |
+| `GET /api/phrase` | `q` (required), `ordered` (default `true`), `limit` (1..500), `sources` (comma-separated ids from `searchSources`) | `query`, `exact`, `partial`, and `sources[]` of `source`, `total`, `exact`, `matches[]` when asked for |
 | `GET /api/random` | `name` (required) | `{"name", "verse"}` — one random letter-match |
 | `GET /api/books` | — | `books[]` of `he`, `en`, `fr`, `section`, `chapters`, `chaptersHe[]`; and `commentaries[]` of `id`, `he`, `en`, `fr` (and `clamp: true` on the midrashim and the four long Torah commentaries, whose notes the page shortens, `lang: "en"` on Rav Hirsch, which the page sets left to right, and `kind: "midrash"` on the twelve midrashim, which the page keeps out of the verses and lists in one block under a Torah chapter), the enabled display-only ones |
 | `GET /api/chapter` | `book` (Hebrew name, required), `chapter` (1..999, required) | `book`, `section`, `chapter`, `chapterHe`, `ref`, `verses[]`, `previous`, `next` — see `app/reader.py` |
@@ -245,7 +245,7 @@ One shape everywhere, raised as `HTTPException` and rendered by
 ```
 
 The `code` values (`empty`, `invalid_name`, `too_many`, `not_found`, and for
-`/api/phrase` `empty_text`, `invalid_phrase`, `too_short`, `too_long`;
+`/api/phrase` `empty_text`, `invalid_phrase`, `too_short`, `too_long`, `unknown_source`;
 `/api/chapter` `unknown_book`, `chapter_not_found`; `/api/parasha` `no_portion`) are a
 contract with `static/i18n.js`, which selects translated text from them. The
 phrase codes' Hebrew messages live in `PHRASE_ERRORS`.
@@ -300,6 +300,7 @@ Arrange–Act–Assert throughout, no mocking of the corpus.
 | `tests/test_search.py` | Index correctness, all three match kinds, pair search across chapter boundaries, the cleaned-text regressions, and the HTTP surface via `TestClient` — status codes, the error contract, `limit` clamping |
 | `tests/test_reader.py` | A chapter's verses and neighbours at the start, middle and end of the Tanakh and across a book boundary, every error with its code, the JSON shape, Rashi present and absent, and the book listing with its Hebrew numerals, on the real data |
 | `tests/test_phrase.py` | Query validation, `matched_word_indexes` rules (ordered, anywhere, partial, niqqud) as a table, both result tiers against the real corpus, highlights, the index-alignment invariant, and the `/api/phrase` endpoint |
+| `tests/test_source_search.py` | `search_source` on fake sources as a table (whole word, partial, ordered, niqqud, excerpt cutting, limit), `SourceIndexes` configuration and its refusals, the Rashi and archive sources on real data, and `sources` on `/api/phrase` and `searchSources` on `/api/books` |
 | `tests/test_ai.py` | The chat prompt: the open chapter and the selection in the system prompt, the caps, the newest turns kept, the language and the search marker, and `/api/chat/prompt` with its rejected bodies |
 | `tests/test_commentary.py` | The store reading real archives and its cache, `ENABLED_COMMENTARIES`, the verses a commentary has text on, and `/api/commentary` and the `commentaries` in `/api/books` with their error codes |
 | `tests/test_build_midrashim.py` | Which verses a reference covers, shortening, finding a passage in sectioned, plain and placeholder-holding texts, headings, which links are a text's own, joining texts and refusing mixed licenses, own-book passages first, and the archive layout, on synthetic data |

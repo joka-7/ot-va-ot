@@ -18,14 +18,15 @@ ot-va-ot/
 │   └── dependabot.yml
 ├── app/
 │   ├── ai.py                       # AI chat: the prompt for a free conversation about what the visitor is…
-│   ├── commentary.py               # Commentaries shown beside a chapter but never searched: Onkelos, Ibn Ezra,…
+│   ├── commentary.py               # Commentaries shown beside a chapter, such as Onkelos and Ibn Ezra.
 │   ├── corpus.py                   # Loading and indexing the Tanakh corpus.
 │   ├── hebrew.py                   # Hebrew text normalization primitives.
 │   ├── main.py                     # FastAPI application.
 │   ├── parasha.py                  # The weekly portion split into seven days, for reading it twice with Targum.
 │   ├── phrase.py                   # Free-text search: a word or phrase anywhere in the Tanakh.
 │   ├── reader.py                   # Reading one chapter of the Tanakh: its verses, and the chapters on either…
-│   └── search.py                   # Verse matching.
+│   ├── search.py                   # Verse matching.
+│   └── source_search.py            # Word and phrase search inside Rashi and the commentaries.
 ├── data/
 │   ├── aggadat-bereshit.zip
 │   ├── daat-zekenim.zip
@@ -125,7 +126,8 @@ ot-va-ot/
 │   ├── test_parasha.py             # Tests for app/parasha.py and /api/parasha: the weekly portion cut into seven…
 │   ├── test_phrase.py              # Tests for free-text word and phrase search.
 │   ├── test_reader.py              # Tests for app/reader.py: reading one chapter of the Tanakh, on the real data.
-│   └── test_search.py              # Tests for the corpus, the matching logic, and the HTTP API.
+│   ├── test_search.py              # Tests for the corpus, the matching logic, and the HTTP API.
+│   └── test_source_search.py       # Tests for app/source_search.py and /api/phrase?sources=, on the real data.
 ├── .ai
 ├── .gitignore
 ├── .gitmodules

@@ -30,7 +30,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from .corpus import Corpus, Verse
-from .hebrew import mark_end, normalize_finals, word_spans, words
+from .hebrew import Word, mark_end, normalize_finals, word_spans, words
 from .search import DEFAULT_LIMIT, MAX_LIMIT, Highlight, Payload, serialize
 
 # A single letter would match nearly every verse, which is noise, not a search.
@@ -178,22 +178,34 @@ def matched_word_indexes(
     return sorted({at for positions in per_word for at in positions})
 
 
-def _highlights(
-    verse: Verse,
+def match_highlights(
+    text: str,
+    plain: Sequence[str],
     query: PhraseQuery,
     matched: list[int],
     pointed: Sequence[str],
     partial: bool,
+    spans: Sequence[Word] | None = None,
 ) -> list[Highlight]:
-    """Highlight the matched words -- or, for a partial match, just the part matched."""
-    spans = word_spans(verse.text)
+    """Highlight the matched words -- or, for a partial match, just the part matched.
+
+    Args:
+        text: The text the words came from, which the highlights are offsets into.
+        plain: Its words, letters only (as :func:`app.hebrew.words` gives them).
+        query: The validated query.
+        matched: Positions of the matched words, from :func:`matched_word_indexes`.
+        pointed: The same words with niqqud (index-aligned with ``plain``).
+        partial: Whether the match was inside longer words.
+        spans: ``word_spans(text)`` if the caller already has it, to avoid splitting twice.
+    """
+    spans = word_spans(text) if spans is None else spans
     highlights: list[Highlight] = []
     for at in matched:
         word = spans[at]
         needle = ""
         if partial:
             spec = next(
-                s for s in query.words if _word_matches(s, verse.word_list[at], pointed[at], True)
+                s for s in query.words if _word_matches(s, plain[at], pointed[at], True)
             )
             # With niqqud the consonantal position can differ from the pointed
             # one, so the whole word is highlighted rather than a guessed part.
@@ -202,7 +214,7 @@ def _highlights(
         if span:
             start, raw_end = span
             highlights.append(
-                {"start": start, "end": mark_end(verse.text, raw_end - 1), "kind": "match"}
+                {"start": start, "end": mark_end(text, raw_end - 1), "kind": "match"}
             )
         else:
             highlights.append({"start": word.start, "end": word.end, "kind": "match"})
@@ -240,8 +252,9 @@ def search_phrase(corpus: Corpus, query: PhraseQuery, limit: int = DEFAULT_LIMIT
             "verses": [
                 serialize(
                     verse,
-                    _highlights(
-                        verse,
+                    match_highlights(
+                        verse.text,
+                        verse.word_list,
                         query,
                         matched,
                         pointed_index[verse.index] if pointed_index else verse.word_list,
