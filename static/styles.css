@@ -231,6 +231,29 @@ body {
 .niqqud-key:active { transform: scale(.96); }
 .any-order input { width: 1.1rem; height: 1.1rem; accent-color: var(--accent); }
 
+/* --- Search also in commentaries --- */
+.sources { margin: .8rem 0 0; padding: 0; border: 0; min-inline-size: 0; }
+.sources[hidden] { display: none; }
+.sources legend { padding: 0; font-size: .95rem; color: var(--text-soft); }
+.sources-list { display: flex; flex-wrap: wrap; gap: .4rem .5rem; margin-top: .4rem; }
+.source-option {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  padding: .3rem .7rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: .9rem;
+  color: var(--text-soft);
+  cursor: pointer;
+}
+.source-option:has(input:checked) { border-color: var(--accent); color: var(--text); }
+.source-option input { accent-color: var(--accent); }
+
+/* A match in a commentary: its excerpt is cut with an ellipsis that is not part of the text. */
+.verse.cut-before::before { content: "… "; color: var(--text-soft); }
+.verse.cut-after::after { content: " …"; color: var(--text-soft); }
+
 /* --- Language switch --- */
 
 .lang-switch {
