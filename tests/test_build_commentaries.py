@@ -1,6 +1,7 @@
 """Tests for scripts/build_commentaries.py, on synthetic data (no network)."""
 
 import json
+import urllib.error
 import zipfile
 
 import pytest
@@ -144,6 +145,31 @@ class TestChooseVersion:
         self.export(monkeypatch, versions)
         found = build.choose_version("https://x/", build.SPECS["ibn-ezra"])
         assert found == (versions[chosen] if chosen else None)
+
+    def test_a_commentary_with_no_version_in_the_language_is_none(self, monkeypatch):
+        def missing(url):
+            raise urllib.error.HTTPError(url, 404, "Not Found", {}, None)
+
+        monkeypatch.setattr(build, "fetch_json", missing)
+        assert build.choose_version("https://x/", build.SPECS["ibn-ezra"]) is None
+
+
+class TestDropThinEnglish:
+    @pytest.mark.parametrize(
+        ("english_verses", "hebrew_verses", "kept"),
+        [
+            (10, 10, True),
+            (5, 10, True),  # exactly the share
+            (4, 10, False),  # a few translated verses among many untranslated
+            (3, 0, True),  # no Hebrew to compare with: nothing to fall short of
+        ],
+    )
+    def test_keeps_a_book_only_if_it_covers_enough_of_the_hebrew(
+        self, english_verses, hebrew_verses, kept
+    ):
+        book = {"chapters": [["x"] * english_verses]}
+        found = build.drop_thin_english({"Genesis": book}, {"Genesis": hebrew_verses})
+        assert ("Genesis" in found) is kept
 
 
 class TestWriteArchive:

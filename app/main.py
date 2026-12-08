@@ -279,11 +279,16 @@ def commentary_endpoint(
     book: str = Query(..., description="The book, by Hebrew name; see /api/books"),
     chapter: int = Query(..., ge=1, le=999, description="The chapter number"),
     commentary: str = Query(..., description="A commentary's id; see /api/books"),
+    lang: Literal["he", "en"] = Query(
+        "he", description="en for the English translation, where the commentary has one"
+    ),
 ) -> Payload:
     """One commentary's text on each verse of a chapter."""
     try:
         page = chapter_page(load_corpus(), book, chapter)
-        found = commentary_stores.on_chapter(commentary, page.book["en"], chapter, len(page.verses))
+        found = commentary_stores.on_chapter(
+            commentary, page.book["en"], chapter, len(page.verses), lang
+        )
     except (ReaderError, CommentaryError) as exc:
         raise HTTPException(
             status_code=404, detail=error(exc.code, READER_ERRORS[exc.code])

@@ -86,6 +86,21 @@ class TestCommentaryStores:
         assert (found.verses[0][0] if found.verses else None) == first_verse
         assert len(found.verses) <= verses
 
+    @pytest.mark.parametrize(
+        ("commentary", "book", "lang", "served"),
+        [
+            ("onkelos", "Genesis", "en", "en"),  # an English translation was built
+            ("onkelos", "Genesis", "he", "he"),
+            ("onkelos", "Isaiah", "en", "he"),  # a book the translation does not cover: Hebrew
+            ("hirsch", "Genesis", "en", "he"),  # already English: no second archive
+        ],
+    )
+    def test_serves_the_english_translation_only_where_there_is_one(
+        self, commentary, book, lang, served
+    ):
+        stores = CommentaryStores.from_environ({"ENABLED_COMMENTARIES": commentary})
+        assert stores.on_chapter(commentary, book, 1, 31, lang).lang == served
+
     def test_rejects_a_commentary_that_is_not_enabled(self):
         stores = CommentaryStores.from_environ({"ENABLED_COMMENTARIES": "onkelos"})
         with pytest.raises(CommentaryError) as raised:
@@ -99,6 +114,22 @@ class TestCommentaryEndpoint:
 
         assert listed["hirsch"]["lang"] == "en"
         assert "lang" not in listed["haamek-davar"]
+
+    def test_books_marks_a_commentary_that_has_an_english_translation(self, client):
+        listed = {c["id"]: c for c in client.get("/api/books").json()["commentaries"]}
+
+        assert listed["onkelos"]["english"] is True
+        assert "english" not in listed["hirsch"]
+
+    def test_gives_the_english_translation_when_asked_and_says_so(self, client):
+        params = {"book": GENESIS, "chapter": 1, "commentary": "onkelos"}
+        hebrew = client.get("/api/commentary", params=params).json()
+        english = client.get("/api/commentary", params={**params, "lang": "en"}).json()
+
+        assert english["lang"] == "en"
+        assert "lang" not in hebrew
+        assert english["verses"][0]["text"] != hebrew["verses"][0]["text"]
+        assert client.get("/api/commentary", params={**params, "lang": "xx"}).status_code == 422
 
     def test_books_marks_the_midrashim_so_the_page_shows_them_apart(self, client):
         listed = {c["id"]: c for c in client.get("/api/books").json()["commentaries"]}
