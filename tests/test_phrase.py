@@ -201,6 +201,15 @@ class TestSearchPhrase:
         without = search_phrase(corpus, PhraseQuery.parse("בְּרֵאשִׁית"), limit=500)
         assert refs(with_accent["exact"]) == refs(without["exact"])
 
+    def test_a_scope_keeps_only_verses_of_those_books(self, corpus):
+        query = PhraseQuery.parse("על פני")
+        everywhere = search_phrase(corpus, query, limit=500)
+
+        torah = search_phrase(corpus, query, limit=500, books=corpus.book_indexes("תורה"))
+
+        assert 0 < torah["exact"]["total"] < everywhere["exact"]["total"]
+        assert {verse["section"] for verse in torah["exact"]["verses"]} == {"תורה"}
+
     def test_no_match_returns_empty_groups(self, corpus):
         result = search_phrase(corpus, PhraseQuery.parse("זזזזזזזז"))
         assert result["exact"] == {"total": 0, "verses": []}
@@ -255,6 +264,20 @@ class TestApi:
         response = client.get("/api/phrase", params={"q": "בראשית ברא"})
         assert response.status_code == 200
         assert response.json()["exact"]["verses"][0]["ref"] == "בראשית א׳:א׳"
+
+    def test_scope_narrows_the_search_to_a_section_or_a_book(self, client):
+        everywhere = client.get("/api/phrase", params={"q": "על פני"}).json()
+        torah = client.get("/api/phrase", params={"q": "על פני", "scope": "תורה"}).json()
+        exodus = client.get("/api/phrase", params={"q": "על פני", "scope": "שמות"}).json()
+
+        assert exodus["exact"]["total"] < torah["exact"]["total"] < everywhere["exact"]["total"]
+        assert {v["book"]["he"] for v in exodus["exact"]["verses"]} == {"שמות"}
+
+    def test_an_unknown_scope_is_a_400_with_a_stable_code(self, client):
+        response = client.get("/api/phrase", params={"q": "על פני", "scope": "nope"})
+
+        assert response.status_code == 400
+        assert response.json()["code"] == "unknown_scope"
 
     def test_ordered_flag_is_honoured(self, client):
         ordered = client.get("/api/phrase", params={"q": "אלהים ארץ שמים"}).json()

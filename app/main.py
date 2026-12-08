@@ -28,7 +28,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from . import ai
 from .commentary import CommentaryError, CommentaryStores
-from .corpus import load_corpus
+from .corpus import ScopeError, load_corpus
 from .parasha import ParashaError, week_plan
 from .phrase import InvalidPhrase, PhraseQuery, search_phrase
 from .reader import ReaderError, chapter_page, list_books
@@ -187,6 +187,7 @@ PHRASE_ERRORS = {
     "too_short": "יש להזין לפחות שתי אותיות",
     "too_long": "הטקסט ארוך מדי",
     "unknown_source": "מקור החיפוש המבוקש אינו קיים",
+    "unknown_scope": "התחום המבוקש אינו קיים",
 }
 
 commentary_stores = CommentaryStores.from_environ(os.environ)
@@ -201,22 +202,26 @@ def phrase_endpoint(
     sources: str | None = Query(
         None, description="Also search these commentaries, comma-separated; see /api/books"
     ),
+    scope: str = Query(
+        "", description="Only these books: a section (תורה, נביאים, כתובים) or one Hebrew book name"
+    ),
 ) -> Payload:
     """Search the Tanakh for a word or phrase, with or without niqqud, and optionally Rashi
     and the commentaries."""
     try:
         query = PhraseQuery.parse(q, ordered=ordered)
+        books = load_corpus().book_indexes(scope)
         parts = (part.strip() for part in (sources or "").split(","))
         wanted = list(dict.fromkeys(part for part in parts if part))
         indexes = [source_indexes.get(source_id) for source_id in wanted]
-    except (InvalidPhrase, SourceError) as exc:
+    except (InvalidPhrase, SourceError, ScopeError) as exc:
         raise HTTPException(
             status_code=400, detail=error(exc.code, PHRASE_ERRORS[exc.code])
         ) from None
     corpus = load_corpus()
-    answer = search_phrase(corpus, query, limit=limit)
+    answer = search_phrase(corpus, query, limit=limit, books=books)
     if indexes:
-        answer["sources"] = [search_source(corpus, index, query, limit) for index in indexes]
+        answer["sources"] = [search_source(corpus, index, query, limit, books) for index in indexes]
     return answer
 
 

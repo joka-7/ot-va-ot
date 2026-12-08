@@ -231,11 +231,16 @@ body {
 .niqqud-key:active { transform: scale(.96); }
 .any-order input { width: 1.1rem; height: 1.1rem; accent-color: var(--accent); }
 
-/* --- Search also in commentaries --- */
-.sources { margin: .8rem 0 0; padding: 0; border: 0; min-inline-size: 0; }
+/* --- Where a text search looks: scope, verses or commentaries --- */
+.scope { margin-top: .8rem; display: grid; gap: .5rem; }
+.scope[hidden] { display: none; }
+.scope-row { display: flex; align-items: center; gap: .6rem; min-width: 0; }
+.scope-row[hidden] { display: none; }
+.scope-label { flex: 0 0 auto; min-width: 5.5rem; font-size: .95rem; color: var(--text-soft); }
+.scope-row .select { flex: 1 1 0; min-width: 0; }
 .sources[hidden] { display: none; }
-.sources legend { padding: 0; font-size: .95rem; color: var(--text-soft); }
-.sources-list { display: flex; flex-wrap: wrap; gap: .4rem .5rem; margin-top: .4rem; }
+.sources summary { cursor: pointer; font-size: .95rem; color: var(--text-soft); }
+.sources-list { display: flex; flex-wrap: wrap; gap: .4rem .5rem; margin-top: .5rem; }
 .source-option {
   display: inline-flex;
   align-items: center;
