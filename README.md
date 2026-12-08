@@ -197,6 +197,7 @@ The UI is a client of this API; nothing is private to it.
 ```http
 GET /api/search?names=אברהם,שרה&limit=100
 GET /api/phrase?q=בראשית ברא&ordered=true&limit=100
+GET /api/phrase?q=רבותינו&sources=rashi,ibn-ezra   -- also search Rashi and commentaries (see below)
 GET /api/random?name=דוד
 GET /api/books                            -- the books, their chapter counts and Hebrew chapter numerals
 GET /api/chapter?book=בראשית&chapter=1    -- one chapter's verses, with Rashi, for reading
@@ -209,7 +210,7 @@ back as `{"error": "…", "code": "…"}` — `error` is a Hebrew message ready 
 display as-is; `code` (`empty` | `too_many` | `invalid_name` | `not_found`) is
 a stable string the frontend uses to show the same error in whichever of
 Hebrew/English/French the UI is currently in. `/api/phrase` adds its own codes:
-`empty_text` | `invalid_phrase` | `too_short` | `too_long`. `/api/chapter` adds
+`empty_text` | `invalid_phrase` | `too_short` | `too_long` | `unknown_source`. `/api/chapter` adds
 `unknown_book` | `chapter_not_found`.
 
 A text search answers with `exact` and `partial` groups of the same
@@ -368,6 +369,22 @@ the last four of each, and the page fetches the ticked ones from `GET /api/comme
 `ENABLED_COMMENTARIES` chooses which are served: unset means all of them, a list
 (`onkelos,ibn-ezra`) serves only those, and an empty value serves none. With every
 book of every one read, the process peaked at about 162 MB (131 MB at start).
+
+**Searching them.** `GET /api/phrase?q=…&sources=rashi,ibn-ezra` adds a `sources` list to the
+answer, one entry per source: `source`, `total`, `exact` (how many match whole words; those come
+first) and up to 25 `matches`, each with its verse (`ref`, `book`, `chapter`, `verse`), an
+the excerpt of the comment in `text` with `highlights` inside it, and `cutBefore`/`cutAfter`. Without
+`sources` the answer is unchanged. Niqqud in the query is ignored for these: they are compared on
+letters alone. `ENABLED_SEARCH_SOURCES` lists what may be asked for (`rashi` and the Hebrew
+commentaries on the verses: Onkelos, Targum Jonathan, Rashbam, Ibn Ezra, Ralbag, Sforno, Da'at
+Zekenim, Metzudat David, Or HaChaim, Kli Yakar, Malbim, Ha'amek Davar, Siftei Chakhamim, Torah
+Temimah); unset means none, and `/api/books` lists them as `searchSources`. Midrashim are not
+searchable and Rav Hirsch is in English. `app/source_search.py` indexes a source the first time it
+is searched, as one string of normalized words per comment, and reads the text back from the
+archive only for the matches shown. With all fourteen plus Rashi searched, measured on a
+development machine, the process held 225 MB (peak 236 MB; 127 MB before any was indexed), a
+two-word query over all of them took about 0.7 s, and indexing all of them took about 6 s the
+first time they were searched.
 
 Coverage is what Sefaria has under an allowed license (Public Domain or CC0; Onkelos'
 only version is CC-BY-NC and is credited on the page), taken as it is, so it varies:
