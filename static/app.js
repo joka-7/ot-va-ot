@@ -103,7 +103,6 @@
   var sourcesList = document.getElementById("sources-list");
   var examplesName = document.getElementById("examples");
   var examplesText = document.getElementById("examples-text");
-  var niqqudBox = document.getElementById("niqqud");
   var niqqudToggle = document.getElementById("niqqud-toggle");
   var niqqudPad = document.getElementById("niqqud-pad");
 
@@ -958,10 +957,8 @@
     examplesName.hidden = mode !== "name";
     examplesText.hidden = mode !== "text";
     anyOrderLabel.hidden = mode !== "text";
-    niqqudBox.hidden = mode !== "text";
     syncSearchOptions();
     if (mode === "text" && !Array.isArray(readerBooks)) loadSearchOptions();
-    if (mode !== "text") setNiqqudPadOpen(false);
 
     if (readerBooks) populateReaderBooks();
     syncReaderCommentaries();
