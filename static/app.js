@@ -89,6 +89,21 @@
       if (event.key === "Escape" && !menu.hidden) { close(); button.focus(); }
     });
   })();
+
+  // The other apps, again at the foot of the page: the header menu is out of sight once the page is
+  // scrolled. Copied from the settings list so the apps and their translated names stay in one place;
+  // a phone with one of them installed opens it from the link instead of the browser tab.
+  (function wireFooterApps() {
+    var list = document.querySelector("#footer-apps ul");
+    if (!list) return;
+    document.querySelectorAll("#settings-apps li").forEach(function (item) {
+      if (item.querySelector('a[href*="kach-mispar"]')) return; // not a study app
+      var entry = item.cloneNode(true);
+      var description = entry.querySelector(".settings-app-desc");
+      if (description) description.remove();
+      list.appendChild(entry);
+    });
+  })();
   var settingsDialog = document.getElementById("settings-dialog");
   var modeSwitch = document.getElementById("mode-switch");
   var anyOrderLabel = document.getElementById("any-order-label");
@@ -324,6 +339,24 @@
      traditional form, e.g. "פרק ה׳"), plain digits otherwise ("Chapter 5"). */
   function localizedNumber(verse, field) {
     return locale === "he" ? verse[field + "He"] : String(verse[field]);
+  }
+
+  // A saved chapter or a note is listed by its name in the UI language. What is stored is the Hebrew
+  // reference; the chapter data (or, for a note, its position and the book list) names it in the others.
+  function savedTitle(entry) {
+    if (locale === "he") return entry.title;
+    var book = entry.data && entry.data.book;
+    var chapter = entry.data && entry.data.chapter;
+    if (!book && entry.position && readerBooks) {
+      book = readerBooks.find(function (candidate) { return candidate.he === entry.position.book; });
+      chapter = entry.position.chapter;
+    }
+    return book ? bookName({ book: book }) + " " + chapter : entry.title;
+  }
+
+  function savedTitleButton(entry) {
+    var text = savedTitle(entry);
+    return locale === "he" ? hebrewSpan("button", "reader-saved-open", text) : el("button", "reader-saved-open", text);
   }
 
   function bookName(verse) {
@@ -988,6 +1021,7 @@
     // Redraw the current results in the new language without a network
     // round-trip -- the data itself doesn't change, only its labels.
     if (lastSearchData) render(lastSearchData);
+    renderSavedList();
     window.dispatchEvent(new CustomEvent(LOCALE_CHANGED_EVENT, { detail: locale }));
   }
 
@@ -2526,7 +2560,7 @@
       var note = notes[key];
       var first = note.items[0].text;
       var row = el("div", "reader-saved-row");
-      var open = hebrewSpan("button", "reader-saved-open", note.title);
+      var open = savedTitleButton(note);
       open.type = "button";
       var excerpt = first.length > 60 ? first.slice(0, 60) + "…" : first;
       if (note.items.length > 1) excerpt += " · " + t(locale, "reader.noteMore", { n: note.items.length - 1 });
@@ -2803,7 +2837,7 @@
       panel.appendChild(el("p", "reader-saved-heading", t(locale, group[0])));
       var rows = chosen.map(function (item) {
         var row = el("div", "reader-saved-row");
-        var opener = hebrewSpan("button", "reader-saved-open", item.title);
+        var opener = savedTitleButton(item);
         opener.type = "button";
         opener.addEventListener("click", function () { open(item); });
         var remove = el("button", "reader-saved-remove", "✕");
