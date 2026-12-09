@@ -292,6 +292,7 @@ var I18N = (function () {
       "error.code.unknown_source": "מקור החיפוש המבוקש אינו קיים",
       "error.code.unknown_scope": "התחום המבוקש אינו קיים",
 
+      "footer.creditsTitle": "זכויות",
       "footer.attributionHtml":
         "נוסח המקרא: <strong>תנ״ך עם טעמי המקרא</strong> — מתוך " +
         "<a href=\"https://github.com/Sefaria/Sefaria-Export\" rel=\"noopener noreferrer\" target=\"_blank\">Sefaria</a>" +
@@ -580,6 +581,7 @@ var I18N = (function () {
       "error.code.unknown_source": "That search source does not exist",
       "error.code.unknown_scope": "That part of the Tanakh does not exist",
 
+      "footer.creditsTitle": "Credits",
       "footer.attributionHtml":
         "Biblical text: <strong>Tanach with Ta'amei Hamikra</strong> — from " +
         "<a href=\"https://github.com/Sefaria/Sefaria-Export\" rel=\"noopener noreferrer\" target=\"_blank\">Sefaria</a>" +
@@ -868,6 +870,7 @@ var I18N = (function () {
       "error.code.unknown_source": "Cette source de recherche n'existe pas",
       "error.code.unknown_scope": "Cette partie du Tanakh n'existe pas",
 
+      "footer.creditsTitle": "Crédits",
       "footer.attributionHtml":
         "Texte biblique : <strong>Tanach avec Ta'amei Hamikra</strong> — provenant de " +
         "<a href=\"https://github.com/Sefaria/Sefaria-Export\" rel=\"noopener noreferrer\" target=\"_blank\">Sefaria</a>" +
