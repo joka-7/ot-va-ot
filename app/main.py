@@ -49,6 +49,7 @@ from .source_search import (
     SourceIndexes,
     search_source,
 )
+from .tanakh_translation import TanakhTranslation
 
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 
@@ -277,6 +278,25 @@ def chapter_endpoint(
             status_code=404, detail=error(exc.code, READER_ERRORS[exc.code])
         ) from None
     return page.as_dict()
+
+
+tanakh_translation = TanakhTranslation()
+
+
+@app.get("/api/chapter/translation")
+def chapter_translation_endpoint(
+    book: str = Query(..., description="The book, by Hebrew name; see /api/books"),
+    chapter: int = Query(..., ge=1, le=999, description="The chapter number"),
+) -> Payload:
+    """The English translation of one chapter's verses, empty where there is none."""
+    try:
+        page = chapter_page(load_corpus(), book, chapter)
+    except ReaderError as exc:
+        raise HTTPException(
+            status_code=404, detail=error(exc.code, READER_ERRORS[exc.code])
+        ) from None
+    found = tanakh_translation.chapter(page.book["en"], chapter, len(page.verses))
+    return found.as_dict() if found else {"license": None, "verses": []}
 
 
 PARASHA_ERRORS = {"no_portion": "לא נמצאה פרשה לשבוע זה"}

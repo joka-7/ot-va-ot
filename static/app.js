@@ -359,6 +359,86 @@
     return locale === "he" ? hebrewSpan("button", "reader-saved-open", text) : el("button", "reader-saved-open", text);
   }
 
+  // Which language the text is read in, where there is a translation: the one the page is in, until
+  // the visitor picks the other, which holds until the page language changes.
+  var TEXT_LANG_KEY = "pasuk-leshem:text-lang";
+
+  function textLang() {
+    try {
+      var stored = localStorage.getItem(TEXT_LANG_KEY);
+      if (stored === "he" || stored === "en") return stored;
+    } catch (err) { /* storage blocked: the default stands */ }
+    return locale === "he" ? "he" : "en";
+  }
+
+  function setTextLang(lang) {
+    try {
+      localStorage.setItem(TEXT_LANG_KEY, lang);
+    } catch (err) { /* not remembered */ }
+  }
+
+  function forgetTextLang() {
+    try {
+      localStorage.removeItem(TEXT_LANG_KEY);
+    } catch (err) { /* nothing to forget */ }
+  }
+
+  // Hebrew | English, shown over a page that has both.
+  function textLangSwitch(onChange) {
+    var group = el("div", "text-lang-switch");
+    group.setAttribute("role", "group");
+    group.setAttribute("aria-label", t(locale, "reader.textLanguage"));
+    [["he", "עברית"], ["en", "English"]].forEach(function (option) {
+      var button = el("button", "text-lang-btn", option[1]);
+      button.type = "button";
+      var active = textLang() === option[0];
+      button.classList.toggle("active", active);
+      button.setAttribute("aria-pressed", active ? "true" : "false");
+      button.addEventListener("click", function () {
+        if (textLang() === option[0]) return;
+        setTextLang(option[0]);
+        onChange();
+      });
+      group.appendChild(button);
+    });
+    return group;
+  }
+
+  // One chapter's English, fetched once: the reader and the result cards ask for the same chapters.
+  var chapterTranslationCache = {};
+
+  function chapterTranslation(bookHe, chapter) {
+    var key = bookHe + "|" + chapter;
+    if (!chapterTranslationCache[key]) {
+      var params = new URLSearchParams({ book: bookHe, chapter: String(chapter) });
+      chapterTranslationCache[key] = apiFetch("/api/chapter/translation?" + params.toString()).then(function (response) {
+        if (!response.ok) throw new Error("translation " + response.status);
+        return response.json();
+      }).catch(function (err) {
+        delete chapterTranslationCache[key];
+        throw err;
+      });
+    }
+    return chapterTranslationCache[key];
+  }
+
+  // The English of a verse a search found, under it; a verse without one leaves the card as it was.
+  function verseTranslation(verse) {
+    if (textLang() !== "en") return null;
+    var node = el("p", "card-translation");
+    node.lang = "en";
+    node.setAttribute("dir", "ltr");
+    node.hidden = true;
+    chapterTranslation(verse.book.he, verse.chapter).then(function (loaded) {
+      var english = loaded.verses[verse.verse - 1];
+      if (!english) return;
+      node.textContent = english;
+      node.appendChild(el("span", "card-translation-credit", t(locale, "result.translationBy", { license: loaded.license || "" })));
+      node.hidden = false;
+    }).catch(function () { /* the Hebrew stands alone */ });
+    return node;
+  }
+
   function bookName(verse) {
     return verse.book[locale] || verse.book.he;
   }
@@ -590,6 +670,8 @@
     card.appendChild(head);
 
     card.appendChild(renderVerse(verse.text, verse.highlights));
+    var translation = verseTranslation(verse);
+    if (translation) card.appendChild(translation);
 
     var foot = el("div", "card-foot");
     foot.appendChild(copyButton(verse));
@@ -1016,6 +1098,7 @@
     if (!I18N.isSupported(next) || next === locale) return;
     locale = next;
     saveLocale(locale);
+    forgetTextLang();
     applyStaticTranslations();
     installHint.hidden = true;
     // Redraw the current results in the new language without a network
@@ -3463,9 +3546,27 @@
     readerPageEl.appendChild(fold);
   }
 
+  // Where the chapter has an English translation, a switch between it and the Hebrew; the
+  // English replaces each verse while it is chosen. A chapter without one stays in Hebrew.
+  function showEnglishText(data) {
+    chapterTranslation(data.book.he, data.chapter).then(function (loaded) {
+      if (readerData !== data || !loaded.verses.some(Boolean)) return;
+      readerPageEl.insertBefore(textLangSwitch(function () { renderReaderChapter(data); }), readerPageEl.firstChild);
+      if (textLang() !== "en") return;
+      loaded.verses.forEach(function (english, index) {
+        var node = readerPageEl.querySelector('.reader-verse[data-verse="' + (index + 1) + '"] .verse');
+        if (!english || !node) return;
+        node.textContent = english;
+        node.lang = "en";
+        node.setAttribute("dir", "ltr");
+      });
+      readerPageEl.appendChild(el("p", "attribution", t(locale, "reader.translationCredit", { license: loaded.license || "" })));
+    }).catch(function () { /* the Hebrew stays, as it came with the page */ });
+  }
+
   function renderReaderChapter(data) {
     readerPageEl.textContent = "";
-    readerCitationEl.textContent = data.ref;
+    readerCitationEl.textContent = savedTitle({ title: data.ref, data: data });
     if (readerShowingSaved) readerPageEl.appendChild(el("p", "attribution", t(locale, "reader.savedCopy")));
     var withRashi = readerCommentaryChoice.indexOf("rashi") !== -1;
     var bodies = {};
@@ -3482,6 +3583,7 @@
       readerPageEl.appendChild(row);
     });
     showReaderCommentaries(data, bodies);
+    showEnglishText(data);
     appendStudyLinks("tanakh", data);
     // Redrawn for Rashi or a language switch: keep the mark, without scrolling again.
     if (readerRange) markReaderRange(data);

@@ -14,19 +14,20 @@ ot-va-ot/
 │   ├── workflows/
 │   │   ├── ci.yml
 │   │   └── security.yml
-│   ├── copilot-instructions.md     # AGENTS.md
+│   ├── copilot-instructions.md       # AGENTS.md
 │   └── dependabot.yml
 ├── app/
-│   ├── ai.py                       # AI chat: the prompt for a free conversation about what the visitor is…
-│   ├── commentary.py               # Commentaries shown beside a chapter, such as Onkelos and Ibn Ezra.
-│   ├── corpus.py                   # Loading and indexing the Tanakh corpus.
-│   ├── hebrew.py                   # Hebrew text normalization primitives.
-│   ├── main.py                     # FastAPI application.
-│   ├── parasha.py                  # The weekly portion split into seven days, for reading it twice with Targum.
-│   ├── phrase.py                   # Free-text search: a word or phrase anywhere in the Tanakh.
-│   ├── reader.py                   # Reading one chapter of the Tanakh: its verses, and the chapters on either…
-│   ├── search.py                   # Verse matching.
-│   └── source_search.py            # Word and phrase search inside Rashi and the commentaries.
+│   ├── ai.py                         # AI chat: the prompt for a free conversation about what the visitor is…
+│   ├── commentary.py                 # Commentaries shown beside a chapter, such as Onkelos and Ibn Ezra.
+│   ├── corpus.py                     # Loading and indexing the Tanakh corpus.
+│   ├── hebrew.py                     # Hebrew text normalization primitives.
+│   ├── main.py                       # FastAPI application.
+│   ├── parasha.py                    # The weekly portion split into seven days, for reading it twice with Targum.
+│   ├── phrase.py                     # Free-text search: a word or phrase anywhere in the Tanakh.
+│   ├── reader.py                     # Reading one chapter of the Tanakh: its verses, and the chapters on either…
+│   ├── search.py                     # Verse matching.
+│   ├── source_search.py              # Word and phrase search inside Rashi and the commentaries.
+│   └── tanakh_translation.py         # The English translation of the Tanakh, read a book at a time.
 ├── data/
 │   ├── aggadat-bereshit.zip
 │   ├── daat-zekenim.en.zip
@@ -60,6 +61,7 @@ ot-va-ot/
 │   ├── sifrei-devarim.zip
 │   ├── siftei-chakhamim.en.zip
 │   ├── siftei-chakhamim.zip
+│   ├── tanakh.en.zip
 │   ├── tanakh.json.gz
 │   ├── tanchuma-buber.zip
 │   ├── tanchuma.zip
@@ -68,28 +70,29 @@ ot-va-ot/
 │   ├── torah-temimah.zip
 │   └── yalkut-shimoni.zip
 ├── docs/
-│   ├── HLD.md                      # High-level design — אות ואות
-│   ├── LLD.md                      # Low-level design — אות ואות
-│   └── STRUCTURE.md                # Repository structure
-├── frontend/                       # Frontend/
+│   ├── HLD.md                        # High-level design — אות ואות
+│   ├── LLD.md                        # Low-level design — אות ואות
+│   └── STRUCTURE.md                  # Repository structure
+├── frontend/                         # Frontend/
 │   ├── src/
 │   │   ├── browserAi.ts
 │   │   └── main.tsx
 │   ├── .gitignore
 │   ├── .prettierrc
-│   ├── README.md                   # Frontend/
+│   ├── README.md                     # Frontend/
 │   ├── eslint.config.js
 │   ├── package-lock.json
 │   ├── package.json
 │   ├── tsconfig.json
 │   └── vite.config.ts
 ├── scripts/
-│   ├── build_chapters.py           # Write `static/chapters/<Book>.json`: each Torah book's chapters, as…
-│   ├── build_commentaries.py       # Build the commentaries the reader shows beside a chapter but never searches.
-│   ├── build_dataset.py            # Build the local Tanakh dataset used by the app.
-│   ├── build_midrashim.py          # Build the midrashim the reader shows under a verse of the Torah but never…
-│   ├── build_parashot.py           # Build `data/parashot.json`: where each of the 54 weekly portions starts and…
-│   └── build_weeks.py              # Write `static/weeks.json`: the weekly portion's plan for every week the page…
+│   ├── build_chapters.py             # Write `static/chapters/<Book>.json`: each Torah book's chapters, as…
+│   ├── build_commentaries.py         # Build the commentaries the reader shows beside a chapter but never searches.
+│   ├── build_dataset.py              # Build the local Tanakh dataset used by the app.
+│   ├── build_midrashim.py            # Build the midrashim the reader shows under a verse of the Torah but never…
+│   ├── build_parashot.py             # Build `data/parashot.json`: where each of the 54 weekly portions starts and…
+│   ├── build_tanakh_english.py       # Build the English translation of the Tanakh, `data/tanakh.en.zip`.
+│   └── build_weeks.py                # Write `static/weeks.json`: the weekly portion's plan for every week the page…
 ├── static/
 │   ├── chapters/
 │   │   ├── Deuteronomy.json
@@ -125,29 +128,31 @@ ot-va-ot/
 │   ├── sw.js
 │   └── weeks.json
 ├── tests/
-│   ├── test_ai.py                  # Tests for app/ai.py and POST /api/chat/prompt: the server only builds the…
-│   ├── test_build_chapters.py      # Tests for scripts/build_chapters.py: the Torah chapters shipped with the page.
-│   ├── test_build_commentaries.py  # Tests for scripts/build_commentaries.py, on synthetic data (no network).
-│   ├── test_build_dataset.py       # Tests for the Rashi-alignment logic in scripts/build_dataset.py.
-│   ├── test_build_midrashim.py     # Tests for scripts/build_midrashim.py, on synthetic data (no network).
-│   ├── test_build_weeks.py         # Tests for scripts/build_weeks.py: the weeks of the parasha plan shipped with…
-│   ├── test_commentary.py          # Tests for app/commentary.py and /api/commentary, on the real archives.
-│   ├── test_hebrew.py              # Tests for the Hebrew normalization primitives.
-│   ├── test_parasha.py             # Tests for app/parasha.py and /api/parasha: the weekly portion cut into seven…
-│   ├── test_phrase.py              # Tests for free-text word and phrase search.
-│   ├── test_reader.py              # Tests for app/reader.py: reading one chapter of the Tanakh, on the real data.
-│   ├── test_search.py              # Tests for the corpus, the matching logic, and the HTTP API.
-│   └── test_source_search.py       # Tests for app/source_search.py and /api/phrase?sources=, on the real data.
+│   ├── test_ai.py                    # Tests for app/ai.py and POST /api/chat/prompt: the server only builds the…
+│   ├── test_build_chapters.py        # Tests for scripts/build_chapters.py: the Torah chapters shipped with the page.
+│   ├── test_build_commentaries.py    # Tests for scripts/build_commentaries.py, on synthetic data (no network).
+│   ├── test_build_dataset.py         # Tests for the Rashi-alignment logic in scripts/build_dataset.py.
+│   ├── test_build_midrashim.py       # Tests for scripts/build_midrashim.py, on synthetic data (no network).
+│   ├── test_build_tanakh_english.py  # Tests for scripts/build_tanakh_english.py: cleaning and lining up the…
+│   ├── test_build_weeks.py           # Tests for scripts/build_weeks.py: the weeks of the parasha plan shipped with…
+│   ├── test_commentary.py            # Tests for app/commentary.py and /api/commentary, on the real archives.
+│   ├── test_hebrew.py                # Tests for the Hebrew normalization primitives.
+│   ├── test_parasha.py               # Tests for app/parasha.py and /api/parasha: the weekly portion cut into seven…
+│   ├── test_phrase.py                # Tests for free-text word and phrase search.
+│   ├── test_reader.py                # Tests for app/reader.py: reading one chapter of the Tanakh, on the real data.
+│   ├── test_search.py                # Tests for the corpus, the matching logic, and the HTTP API.
+│   ├── test_source_search.py         # Tests for app/source_search.py and /api/phrase?sources=, on the real data.
+│   └── test_tanakh_translation.py    # Tests for app/tanakh_translation.py and GET /api/chapter/translation.
 ├── .ai
 ├── .gitignore
 ├── .gitmodules
-├── AGENTS.md                       # AGENTS.md
-├── CLAUDE.md                       # AGENTS.md
+├── AGENTS.md                         # AGENTS.md
+├── CLAUDE.md                         # AGENTS.md
 ├── Dockerfile
-├── GEMINI.md                       # AGENTS.md
+├── GEMINI.md                         # AGENTS.md
 ├── LICENSE
-├── README.md                       # אות ואות — Tanakh verses for a name
-├── SECURITY.md                     # Security Policy
+├── README.md                         # אות ואות — Tanakh verses for a name
+├── SECURITY.md                       # Security Policy
 ├── ai-config.toml
 ├── pyproject.toml
 ├── pytest.ini
