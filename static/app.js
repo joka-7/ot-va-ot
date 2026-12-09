@@ -1980,11 +1980,16 @@
     return data.book.he + "|" + data.chapter;
   }
 
+  // One commentary on one chapter, in the language the page is read in.
+  function commentaryCacheKey(id, data) {
+    return id + "|" + data.book.he + "|" + data.chapter + (locale === "he" ? "" : "|en");
+  }
+
   // The commentaries loaded so far for this chapter, to keep beside it.
   function loadedCommentariesFor(data) {
     var found = {};
     readerCommentaryList().forEach(function (commentary) {
-      var cached = readerCommentaryCache[commentary.id + "|" + data.book.he + "|" + data.chapter];
+      var cached = readerCommentaryCache[commentaryCacheKey(commentary.id, data)];
       if (cached) found[commentary.id] = cached;
     });
     return found;
@@ -2589,7 +2594,7 @@
       readerCommentaries = (item.commentaryList || []).filter(function (commentary) { return commentary.id !== "rashi"; });
     }
     Object.keys(item.commentaries || {}).forEach(function (id) {
-      readerCommentaryCache[id + "|" + item.data.book.he + "|" + item.data.chapter] = item.commentaries[id];
+      readerCommentaryCache[commentaryCacheKey(id, item.data)] = item.commentaries[id];
     });
     readerRequest++;
     readerShowingSaved = true;
@@ -3074,11 +3079,14 @@
     });
   }
 
-  // One commentary's text on the chapter being read, from the cache or the network.
+  // One commentary's text on the chapter being read, from the cache or the network. Outside
+  // Hebrew the English translation is asked for; the server answers in Hebrew where it has none,
+  // and says which it served.
   function loadReaderCommentary(id, data) {
-    var key = id + "|" + data.book.he + "|" + data.chapter;
+    var key = commentaryCacheKey(id, data);
     if (readerCommentaryCache[key]) return Promise.resolve(readerCommentaryCache[key]);
     var params = new URLSearchParams({ book: data.book.he, chapter: String(data.chapter), commentary: id });
+    if (locale !== "he") params.set("lang", "en");
     return apiFetch("/api/commentary?" + params.toString()).then(function (response) {
       if (!response.ok) throw new Error("commentary " + response.status);
       return response.json();
@@ -3111,12 +3119,12 @@
   // A commentary's note under a verse, among that verse's other notes in the order the
   // commentaries are listed, whichever answered first. Its text is limited at build time
   // to <b>/<small>/<br> (scripts/build_dataset.py's clean_rashi_comment), as Rashi's is.
-  function insertCommentaryNote(body, commentary, text, order) {
+  function insertCommentaryNote(body, commentary, text, order, lang) {
     var details = el("details", "rashi");
     details.dataset.order = String(order);
     details.appendChild(el("summary", null, commentaryName(commentary)));
     var content = hebrewSpan("div", "rashi-text", null);
-    if (commentary.lang === "en") {
+    if (commentary.lang === "en" || lang === "en") {
       // An English commentary reads left to right, with its Hebrew quotations set inside it.
       content.lang = "en";
       content.setAttribute("dir", "ltr");
@@ -3226,9 +3234,38 @@
     return block;
   }
 
+  // Outside Hebrew, Rashi's English replaces his Hebrew under each verse that has it; a verse or
+  // chapter without a translation keeps the Hebrew.
+  function showEnglishRashi(data, bodies, render) {
+    if (locale === "he" || readerCommentaryChoice.indexOf("rashi") === -1) return;
+    var key = commentaryCacheKey("rashi", data);
+    var params = new URLSearchParams({ book: data.book.he, chapter: String(data.chapter), commentary: "rashi", lang: "en" });
+    var request = readerCommentaryCache[key]
+      ? Promise.resolve(readerCommentaryCache[key])
+      : apiFetch("/api/commentary?" + params.toString()).then(function (response) {
+        if (!response.ok) throw new Error("rashi " + response.status);
+        return response.json();
+      }).then(function (loaded) {
+        readerCommentaryCache[key] = loaded;
+        return loaded;
+      });
+    request.then(function (loaded) {
+      if (render !== readerRender || loaded.lang !== "en") return;
+      loaded.verses.forEach(function (verse) {
+        var body = bodies[verse.verse] && bodies[verse.verse].querySelector("details.rashi > .rashi-text");
+        if (!body) return;
+        body.textContent = "";
+        body.lang = "en";
+        body.setAttribute("dir", "ltr");
+        appendNoteHtml(body, verse.text);
+      });
+    }).catch(function () { /* his Hebrew stays, as it comes with the chapter */ });
+  }
+
   // The ticked commentaries other than Rashi, fetched one by one for the page just drawn.
   function showReaderCommentaries(data, bodies) {
     var render = ++readerRender;
+    showEnglishRashi(data, bodies, render);
     var midrashim = midrashBlock(data, render);
     if (midrashim) readerPageEl.appendChild(midrashim);
     // The credits and "not available" lines sit together under one title that opens on tap.
@@ -3246,7 +3283,7 @@
       loadReaderCommentary(commentary.id, data).then(function (loaded) {
         if (render !== readerRender) return;
         loaded.verses.forEach(function (verse) {
-          if (bodies[verse.verse]) insertCommentaryNote(bodies[verse.verse], commentary, verse.text, order);
+          if (bodies[verse.verse]) insertCommentaryNote(bodies[verse.verse], commentary, verse.text, order, loaded.lang);
         });
         if (readerData === data) rememberRecent(data);
         status.textContent = !loaded.verses.length

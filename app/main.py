@@ -27,7 +27,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
 from . import ai
-from .commentary import CommentaryError, CommentaryStores
+from .commentary import RASHI_ID, CommentaryError, CommentaryStores, RashiTranslation
 from .corpus import ScopeError, load_corpus
 from .parasha import ParashaError, week_plan
 from .phrase import InvalidPhrase, PhraseQuery, search_phrase
@@ -198,6 +198,7 @@ PHRASE_ERRORS = {
 }
 
 commentary_stores = CommentaryStores.from_environ(os.environ)
+rashi_translation = RashiTranslation()
 source_indexes = SourceIndexes.from_environ(os.environ, load_corpus(), commentary_stores)
 
 
@@ -300,11 +301,22 @@ def commentary_endpoint(
     book: str = Query(..., description="The book, by Hebrew name; see /api/books"),
     chapter: int = Query(..., ge=1, le=999, description="The chapter number"),
     commentary: str = Query(..., description="A commentary's id; see /api/books"),
+    lang: Literal["he", "en"] = Query(
+        "he", description="en for the English translation, where the commentary has one"
+    ),
 ) -> Payload:
-    """One commentary's text on each verse of a chapter."""
+    """One commentary's text on each verse of a chapter.
+
+    ``rashi`` is only Rashi's English translation: his Hebrew comes with ``/api/chapter``.
+    """
     try:
         page = chapter_page(load_corpus(), book, chapter)
-        found = commentary_stores.on_chapter(commentary, page.book["en"], chapter, len(page.verses))
+        if commentary == RASHI_ID:
+            found = rashi_translation.on_chapter(page.book["en"], chapter, len(page.verses))
+        else:
+            found = commentary_stores.on_chapter(
+                commentary, page.book["en"], chapter, len(page.verses), lang
+            )
     except (ReaderError, CommentaryError) as exc:
         raise HTTPException(
             status_code=404, detail=error(exc.code, READER_ERRORS[exc.code])
