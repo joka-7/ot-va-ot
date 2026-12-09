@@ -205,7 +205,7 @@ GET /api/random?name=דוד
 POST /api/chat/prompt        # JSON {history, page?, selection?, locale?} -> {system, messages}
 GET /api/books                            -- the books, their chapter counts and Hebrew chapter numerals
 GET /api/chapter?book=בראשית&chapter=1    -- one chapter's verses, with Rashi, for reading
-GET /api/commentary?book=בראשית&chapter=1&commentary=onkelos   -- another commentary's text on each verse
+GET /api/commentary?book=בראשית&chapter=1&commentary=onkelos   -- another commentary's text on each verse (add &lang=en for its English translation, where it has one)
 GET /api/health
 ```
 
@@ -411,7 +411,7 @@ way). As a check made when this was built, not kept as a test: of each commentar
 comments, the opening two words are found in the comment's own verse for 40 to 89% of
 them (the Targumim, being translations, 2 to 4%), and in only a neighbouring verse for
 at most 0.3%, which a one-verse shift would raise sharply. Rebuild one with
-`python -m scripts.build_commentaries --commentary onkelos` (or any other id).
+`python -m scripts.build_commentaries --commentary onkelos` (or any other id). With `--english` it builds the English translation as `data/<id>.en.zip`: the fullest version under `ENGLISH_LICENSES` (CC-BY and CC-BY-NC besides the public-domain ones), and a book is left out when it covers under half of its Hebrew commentary's verses, so a few translated verses never stand in for many untranslated ones. When the page is not in Hebrew it asks for `lang=en`; a commentary or book without a translation is answered in Hebrew (the answer says `lang` when it is English), and `GET /api/books` marks the commentaries that have one with `english`. Rashi's Hebrew comes with the verses, so `--commentary rashi --english` builds only his translation (`data/rashi.en.zip`, all 39 books), which `GET /api/commentary?commentary=rashi` serves and the reader lays over his Hebrew under each verse that has it (`showEnglishRashi` in `static/app.js`).
 
 **Four on the Torah.** Ha'amek Davar, Siftei Chakhamim and Torah Temimah are Public Domain
 on Sefaria. Siftei Chakhamim and Torah Temimah are indexed by verse and comment in their own

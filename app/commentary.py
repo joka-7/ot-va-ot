@@ -53,6 +53,12 @@ class Commentary:
         """Where the archive is, under ``data/``."""
         return DATA_DIR / self.data_file
 
+    @property
+    def english_path(self) -> Path | None:
+        """The English translation's archive (``<id>.en.zip``), if one was built."""
+        path = DATA_DIR / self.data_file.replace(".zip", ".en.zip")
+        return path if self.lang == "he" and path.is_file() else None
+
     def as_dict(self) -> dict[str, str | bool]:
         """The JSON shape of one entry in ``GET /api/books``'s ``commentaries``."""
         shape: dict[str, str | bool] = {"id": self.id, "he": self.he, "en": self.en, "fr": self.fr}
@@ -62,6 +68,8 @@ class Commentary:
             shape["lang"] = self.lang
         if self.kind != "commentary":
             shape["kind"] = self.kind
+        if self.english_path is not None:
+            shape["english"] = True
         return shape
 
 
@@ -135,53 +143,34 @@ class ChapterCommentary:
     commentary: Commentary
     license: str | None
     verses: list[tuple[int, str]]  # (verse number, text), only verses it has text on
+    lang: str = "he"  # the language of the text served: "en" when the English translation answered
 
     def as_dict(self) -> dict[str, Any]:
         """The JSON shape of ``GET /api/commentary``."""
-        return {
+        shape: dict[str, Any] = {
             "commentary": self.commentary.as_dict(),
             "license": self.license,
             "verses": [{"verse": number, "text": text} for number, text in self.verses],
         }
+        if self.lang != "he":
+            shape["lang"] = self.lang
+        return shape
 
 
-class CommentaryStore:
-    """One commentary's archive, read a book at a time."""
+class _Archive:
+    """One zip of a commentary, read a book at a time, the last few kept in memory."""
 
-    def __init__(
-        self,
-        info: Commentary,
-        path: Path | None = None,
-        cache_size: int = DEFAULT_CACHE_SIZE,
-    ):
-        """Open an archive and read its header.
-
-        Args:
-            info: The commentary this archive holds.
-            path: The archive; ``info.data_path`` unless a test supplies another.
-            cache_size: How many books to keep in memory.
-        """
-        self.info = info
-        self._path = path or info.data_path
+    def __init__(self, path: Path, cache_size: int):
+        self._path = path
         self._cache_size = cache_size
         self._lock = threading.Lock()
         self._cache: OrderedDict[str, StoredBook] = OrderedDict()
-        with zipfile.ZipFile(self._path) as archive:
+        with zipfile.ZipFile(path) as archive:
             header = json.loads(archive.read("header.json"))
-        self._books = {book["en"] for book in header["books"]}
-
-    @property
-    def books(self) -> frozenset[str]:
-        """The English names of the books this commentary covers."""
-        return frozenset(self._books)
+        self.books = frozenset(book["en"] for book in header["books"])
 
     def book(self, book_en: str) -> StoredBook | None:
-        """The commentary on a book, or ``None`` if it has none.
-
-        Args:
-            book_en: The book's English name, e.g. ``"Genesis"``.
-        """
-        if book_en not in self._books:
+        if book_en not in self.books:
             return None
         with self._lock:
             if book_en in self._cache:
@@ -198,6 +187,45 @@ class CommentaryStore:
             while len(self._cache) > self._cache_size:
                 self._cache.popitem(last=False)
         return stored
+
+
+class CommentaryStore:
+    """One commentary's archive, and its English translation's where one was built."""
+
+    def __init__(
+        self,
+        info: Commentary,
+        path: Path | None = None,
+        cache_size: int = DEFAULT_CACHE_SIZE,
+        english_path: Path | None = None,
+    ):
+        """Open an archive and read its header.
+
+        Args:
+            info: The commentary this archive holds.
+            path: The archive; ``info.data_path`` unless a test supplies another.
+            cache_size: How many books to keep in memory, in each language.
+            english_path: The English archive; ``info.english_path`` unless a test supplies one.
+        """
+        self.info = info
+        self._archive = _Archive(path or info.data_path, cache_size)
+        english = english_path or info.english_path
+        self._english = _Archive(english, cache_size) if english else None
+
+    @property
+    def books(self) -> frozenset[str]:
+        """The English names of the books this commentary covers."""
+        return self._archive.books
+
+    def book(self, book_en: str, english: bool = False) -> StoredBook | None:
+        """The commentary on a book, or ``None`` if it has none.
+
+        Args:
+            book_en: The book's English name, e.g. ``"Genesis"``.
+            english: Read the English translation, if it covers the book; else ``None``.
+        """
+        archive = self._english if english else self._archive
+        return archive.book(book_en) if archive else None
 
 
 class CommentaryStores:
@@ -256,7 +284,12 @@ class CommentaryStores:
         return [store.info for store in self._stores.values()]
 
     def on_chapter(
-        self, commentary_id: str, book_en: str, chapter: int, verse_count: int
+        self,
+        commentary_id: str,
+        book_en: str,
+        chapter: int,
+        verse_count: int,
+        lang: str = "he",
     ) -> ChapterCommentary:
         """A commentary's text on each verse of one chapter.
 
@@ -265,6 +298,8 @@ class CommentaryStores:
             book_en: The book's English name.
             chapter: The chapter number, from 1.
             verse_count: How many verses the chapter has; text past it is ignored.
+            lang: ``"en"`` for the English translation. A book it does not cover in English is
+                answered in Hebrew, and the result's ``lang`` says which was served.
 
         Returns:
             The verses it has text on, in order. A book or chapter it does not cover
@@ -276,12 +311,58 @@ class CommentaryStores:
         store = self._stores.get(commentary_id)
         if store is None:
             raise CommentaryError("unknown_commentary")
-        stored = store.book(book_en)
+        stored = store.book(book_en, english=True) if lang == "en" else None
+        served = "en" if stored else "he"
+        stored = stored or store.book(book_en)
         if stored is None or chapter > len(stored.chapters):
-            return ChapterCommentary(store.info, None, [])
+            return ChapterCommentary(store.info, None, [], served)
         verses = [
             (number, text)
             for number, text in enumerate(stored.chapters[chapter - 1][:verse_count], start=1)
             if text
         ]
-        return ChapterCommentary(store.info, stored.license, verses)
+        return ChapterCommentary(store.info, stored.license, verses, served)
+
+
+RASHI_ID = "rashi"
+RASHI_INFO = Commentary(RASHI_ID, "רש״י", "Rashi", "Rachi", "rashi.en.zip")
+
+
+class RashiTranslation:
+    """Rashi in English (``data/rashi.en.zip``), served like a commentary on a chapter.
+
+    His Hebrew comes with the verses in ``data/tanakh.json.gz``, so this holds the translation
+    alone: a chapter without it is answered with no verses, and the page keeps his Hebrew.
+    """
+
+    def __init__(self, path: Path | None = None, cache_size: int = DEFAULT_CACHE_SIZE):
+        """Open the archive, if there is one.
+
+        Args:
+            path: The archive; ``data/rashi.en.zip`` unless a test supplies another.
+            cache_size: How many books to keep in memory.
+        """
+        path = path or RASHI_INFO.data_path
+        self._archive = _Archive(path, cache_size) if path.is_file() else None
+
+    def on_chapter(self, book_en: str, chapter: int, verse_count: int) -> ChapterCommentary:
+        """Rashi's English on each verse of one chapter.
+
+        Args:
+            book_en: The book's English name.
+            chapter: The chapter number, from 1.
+            verse_count: How many verses the chapter has; text past it is ignored.
+
+        Returns:
+            The verses it has text on, with ``lang`` ``"en"``; no verses, in ``"he"``, for a
+            book or chapter it does not cover.
+        """
+        stored = self._archive.book(book_en) if self._archive else None
+        if stored is None or chapter > len(stored.chapters):
+            return ChapterCommentary(RASHI_INFO, None, [])
+        verses = [
+            (number, text)
+            for number, text in enumerate(stored.chapters[chapter - 1][:verse_count], start=1)
+            if text
+        ]
+        return ChapterCommentary(RASHI_INFO, stored.license, verses, "en")

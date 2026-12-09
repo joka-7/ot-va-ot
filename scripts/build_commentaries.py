@@ -12,6 +12,7 @@ reported, not guessed at. The text is lined up with the Tanakh dataset by
 position, as Rashi's is: a chapter with more comments than verses is skipped.
 
     python -m scripts.build_commentaries --commentary onkelos   # or ibn-ezra, metzudat-david
+    python -m scripts.build_commentaries --commentary onkelos --english   # data/onkelos.en.zip
 
 Source : https://github.com/Sefaria/Sefaria-Export
 """
@@ -28,7 +29,7 @@ import urllib.parse
 import urllib.request
 import zipfile
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -53,9 +54,21 @@ class CommentarySpec:
     sectioned_title: str | None = None
 
 
+# The licenses an English translation of a commentary may carry. The translations are the
+# Sefaria community's and publishers', so they are CC-BY and CC-BY-NC more often than public
+# domain; the reader shows each book's license beside its text.
+ENGLISH_LICENSES = frozenset({"Public Domain", "CC0", "CC-BY", "CC-BY-NC"})
+
 SPECS: dict[str, CommentarySpec] = {
     spec.id: spec
     for spec in (
+        # Rashi's Hebrew sits inside data/tanakh.json.gz, so only his English is built here.
+        CommentarySpec(
+            "rashi",
+            ("Tanakh", "Rishonim on Tanakh", "Rashi"),
+            "Rashi on ",
+            frozenset({"Public Domain", "CC0"}),
+        ),
         # Metsudah's Onkelos is CC-BY-NC, the only version Sefaria has of it.
         CommentarySpec(
             "onkelos",
@@ -281,7 +294,10 @@ def usable_text(text: object, sectioned: bool = False) -> int:
 
 def choose_version(base: str, spec: CommentarySpec) -> dict[str, Any] | None:
     """The allowed version with the most commented verses, or ``None`` if none is usable."""
-    merged = fetch_json(base + "merged.json")
+    try:
+        merged = fetch_json(base + "merged.json")
+    except urllib.error.HTTPError:
+        return None  # the commentary has no version in this language
     best: tuple[int, dict[str, Any]] | None = None
     for name, *_ in merged["versions"]:
         try:
@@ -352,6 +368,50 @@ def build_sectioned(
     return books
 
 
+# An English translation covering less of a book than this share of its Hebrew commentary's
+# verses is left out: a few translated verses among many untranslated ones read as a gap.
+MIN_ENGLISH_SHARE = 0.5
+
+
+def commented_verses(book: dict[str, Any]) -> int:
+    """How many verses an archive book has text on."""
+    return sum(1 for chapter in book["chapters"] for verse in chapter if verse)
+
+
+def hebrew_verse_counts(commentary_id: str) -> dict[str, int]:
+    """Verses with text, by book, in the commentary's own (Hebrew) archive."""
+    if commentary_id == "rashi":
+        with gzip.open(TANAKH_PATH, "rt", encoding="utf-8") as handle:
+            tanakh = json.load(handle)
+        return {
+            entry["en"]: commented_verses({"chapters": entry["rashi"]}) for entry in tanakh["books"]
+        }
+    with zipfile.ZipFile(DATA_DIR / f"{commentary_id}.zip") as archive:
+        header = json.loads(archive.read("header.json"))
+        return {
+            entry["en"]: commented_verses(json.loads(archive.read(f"{entry['en']}.json")))
+            for entry in header["books"]
+        }
+
+
+def drop_thin_english(
+    built: dict[str, dict[str, Any]], hebrew: dict[str, int]
+) -> dict[str, dict[str, Any]]:
+    """The English books that cover at least ``MIN_ENGLISH_SHARE`` of their Hebrew commentary.
+
+    Args:
+        built: The English books built, by English name.
+        hebrew: The verses with text in each book of the Hebrew archive.
+    """
+    kept = {}
+    for name, book in built.items():
+        if commented_verses(book) < MIN_ENGLISH_SHARE * hebrew.get(name, 0):
+            print(f"  {name}: English covers too little of the Hebrew, left out", file=sys.stderr)
+        else:
+            kept[name] = book
+    return kept
+
+
 def write_archive(target: Path, spec: CommentarySpec, books: Sequence[dict[str, Any]]) -> None:
     """Write ``header.json`` and a member per book, in canonical book order."""
     header = {
@@ -370,7 +430,21 @@ def write_archive(target: Path, spec: CommentarySpec, books: Sequence[dict[str, 
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Build a commentary's archive under data/.")
     parser.add_argument("--commentary", choices=sorted(SPECS), required=True)
-    spec = SPECS[parser.parse_args(argv).commentary]
+    parser.add_argument(
+        "--english",
+        action="store_true",
+        help="build the English translation, data/<id>.en.zip, shown when the UI is not Hebrew",
+    )
+    args = parser.parse_args(argv)
+    spec = SPECS[args.commentary]
+    if spec.id == "rashi" and not args.english:
+        raise SystemExit(
+            "Rashi's Hebrew is built into data/tanakh.json.gz; only --english builds here"
+        )
+    if args.english:
+        if spec.language == "English":
+            raise SystemExit(f"{spec.id} is already in English")
+        spec = replace(spec, language="English", allowed_licenses=ENGLISH_LICENSES)
 
     with gzip.open(TANAKH_PATH, "rt", encoding="utf-8") as handle:
         tanakh = json.load(handle)
@@ -386,12 +460,14 @@ def main(argv: Sequence[str] | None = None) -> int:
         result = build_book(spec, leaf, tanakh)
         if result:
             built[result["en"]] = result
+    if args.english:
+        built = drop_thin_english(built, hebrew_verse_counts(spec.id))
     order = [name for _, name in BOOKS]
     books = [built[name] for name in order if name in built]
     if not books:
         raise SystemExit(f"{spec.id}: no book had an allowed version")
 
-    target = DATA_DIR / f"{spec.id}.zip"
+    target = DATA_DIR / (f"{spec.id}.en.zip" if args.english else f"{spec.id}.zip")
     write_archive(target, spec, books)
     print(
         f"\nWrote {target}: {len(books)} books, {target.stat().st_size / 1024 / 1024:.2f} MB",
