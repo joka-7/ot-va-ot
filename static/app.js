@@ -365,6 +365,30 @@
 
   // Which language the text is read in, where there is a translation: the one the page is in, until
   // the visitor picks the other, which holds until the page language changes.
+  var SHOW_NUMBERS_KEY = "pasuk-leshem:show-numbers";
+
+  // The numbers under a chapter's title (place, size, reading time) can be switched off in the settings.
+  function showNumbers() {
+    try {
+      return localStorage.getItem(SHOW_NUMBERS_KEY) !== "0";
+    } catch (err) {
+      return true; // storage blocked: the default stands
+    }
+  }
+
+  function syncShowNumbers() {
+    document.body.classList.toggle("hide-numbers", !showNumbers());
+    document.getElementById("show-numbers").checked = showNumbers();
+  }
+
+  document.getElementById("show-numbers").addEventListener("change", function (event) {
+    try {
+      localStorage.setItem(SHOW_NUMBERS_KEY, event.target.checked ? "1" : "0");
+    } catch (err) { /* not remembered */ }
+    syncShowNumbers();
+  });
+  syncShowNumbers();
+
   var TEXT_LANG_KEY = "pasuk-leshem:text-lang";
 
   function textLang() {
@@ -2932,6 +2956,7 @@
   }
 
   function syncDoneButton() {
+    refreshPositionNote();
     readerDoneBtn.disabled = !readerData;
     var done = !!readerData && !!readDone()[savedKey(readerData)];
     readerDoneBtn.setAttribute("aria-pressed", done ? "true" : "false");
@@ -4203,8 +4228,25 @@
     var words = data.verses.reduce(function (sum, verse) {
       return sum + verse.text.split(/\s+/).filter(Boolean).length;
     }, 0);
-    if (words) parts.push(t(locale, "reader.position.words", { n: words }));
+    if (words) {
+      parts.push(t(locale, "reader.position.words", { n: words }));
+      parts.push(t(locale, "reader.position.minutes", { n: Math.max(1, Math.round(words / 150)) })); // a careful pace
+    }
+    var learned = learnedIn(data.book.he);
+    if (learned && info && info.chapters) parts.push(t(locale, "reader.position.learned", { n: learned, total: info.chapters }));
     return el("p", "reader-position", parts.join(" · "));
+  }
+
+  // How many chapters of a book are marked as learned; the keys are "book|chapter".
+  function learnedIn(bookHe) {
+    var done = readDone();
+    return Object.keys(done).filter(function (key) { return done[key] && key.indexOf(bookHe + "|") === 0; }).length;
+  }
+
+  // The "learned" count in the position line follows the button.
+  function refreshPositionNote() {
+    var current = readerPageEl.querySelector(".reader-position");
+    if (readerData && current) current.replaceWith(positionNote(readerData));
   }
 
   function renderReaderChapter(data) {

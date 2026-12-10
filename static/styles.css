@@ -96,6 +96,9 @@ body {
   text-align: center;
 }
 .header-wrap { display: flex; flex-direction: column; align-items: center; }
+.hide-numbers .reader-position { display: none; }
+.settings-check { display: flex; gap: .6rem; align-items: center; cursor: pointer; }
+.settings-check input { width: 1.2rem; height: 1.2rem; flex: none; }
 .reader-position { margin: 0 0 .5rem; color: var(--text-soft); font-size: .85rem; }
 .title {
   font-family: var(--font-verse);
