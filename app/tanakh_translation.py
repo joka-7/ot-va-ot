@@ -53,3 +53,25 @@ class TanakhTranslation:
         verses = list(stored.chapters[chapter - 1][:verse_count])
         verses += [""] * (verse_count - len(verses))
         return TranslatedChapter(stored.license, tuple(verses))
+
+    def verse(self, book_en: str, chapter: int, number: int) -> str:
+        """The English of one verse.
+
+        Args:
+            book_en: The book's English name.
+            chapter: The chapter number, from 1.
+            number: The verse number, from 1.
+
+        Returns:
+            The verse's English, or an empty string where the translation has none.
+        """
+        stored = self._archive.book(book_en) if self._archive else None
+        if stored is None or not 1 <= chapter <= len(stored.chapters):
+            return ""
+        verses = stored.chapters[chapter - 1]
+        return verses[number - 1] if 1 <= number <= len(verses) else ""
+
+    @property
+    def available(self) -> bool:
+        """Whether there is a translation at all."""
+        return self._archive is not None

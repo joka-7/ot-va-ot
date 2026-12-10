@@ -430,6 +430,7 @@ body {
   min-height: 48px;       /* comfortable touch target */
   text-align: right;
 }
+.input[dir="ltr"] { text-align: left; }
 .input::placeholder {
   color: var(--text-faint);
   font-weight: 400;

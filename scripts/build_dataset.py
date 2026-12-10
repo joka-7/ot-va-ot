@@ -87,19 +87,44 @@ SECTION_HE = {"Torah": "תורה", "Prophets": "נביאים", "Writings": "כת
 # French ones, so these are supplied here -- standard French Bible book names,
 # keyed by the English title used in BOOKS above.
 BOOK_NAMES_FR = {
-    "Genesis": "Genèse", "Exodus": "Exode", "Leviticus": "Lévitique",
-    "Numbers": "Nombres", "Deuteronomy": "Deutéronome", "Joshua": "Josué",
-    "Judges": "Juges", "I Samuel": "I Samuel", "II Samuel": "II Samuel",
-    "I Kings": "I Rois", "II Kings": "II Rois", "Isaiah": "Ésaïe",
-    "Jeremiah": "Jérémie", "Ezekiel": "Ézéchiel", "Hosea": "Osée",
-    "Joel": "Joël", "Amos": "Amos", "Obadiah": "Abdias", "Jonah": "Jonas",
-    "Micah": "Michée", "Nahum": "Nahoum", "Habakkuk": "Habacuc",
-    "Zephaniah": "Sophonie", "Haggai": "Aggée", "Zechariah": "Zacharie",
-    "Malachi": "Malachie", "Psalms": "Psaumes", "Proverbs": "Proverbes",
-    "Job": "Job", "Song of Songs": "Cantique des Cantiques", "Ruth": "Ruth",
-    "Lamentations": "Lamentations", "Ecclesiastes": "Ecclésiaste",
-    "Esther": "Esther", "Daniel": "Daniel", "Ezra": "Esdras",
-    "Nehemiah": "Néhémie", "I Chronicles": "I Chroniques",
+    "Genesis": "Genèse",
+    "Exodus": "Exode",
+    "Leviticus": "Lévitique",
+    "Numbers": "Nombres",
+    "Deuteronomy": "Deutéronome",
+    "Joshua": "Josué",
+    "Judges": "Juges",
+    "I Samuel": "I Samuel",
+    "II Samuel": "II Samuel",
+    "I Kings": "I Rois",
+    "II Kings": "II Rois",
+    "Isaiah": "Ésaïe",
+    "Jeremiah": "Jérémie",
+    "Ezekiel": "Ézéchiel",
+    "Hosea": "Osée",
+    "Joel": "Joël",
+    "Amos": "Amos",
+    "Obadiah": "Abdias",
+    "Jonah": "Jonas",
+    "Micah": "Michée",
+    "Nahum": "Nahoum",
+    "Habakkuk": "Habacuc",
+    "Zephaniah": "Sophonie",
+    "Haggai": "Aggée",
+    "Zechariah": "Zacharie",
+    "Malachi": "Malachie",
+    "Psalms": "Psaumes",
+    "Proverbs": "Proverbes",
+    "Job": "Job",
+    "Song of Songs": "Cantique des Cantiques",
+    "Ruth": "Ruth",
+    "Lamentations": "Lamentations",
+    "Ecclesiastes": "Ecclésiaste",
+    "Esther": "Esther",
+    "Daniel": "Daniel",
+    "Ezra": "Esdras",
+    "Nehemiah": "Néhémie",
+    "I Chronicles": "I Chroniques",
     "II Chronicles": "II Chroniques",
 }
 
@@ -156,7 +181,7 @@ WHITESPACE = re.compile(r"\s+")
 
 def clean_verse(text: str) -> str:
     """Reduce a raw export verse to the text as it is read aloud."""
-    text = HTML_TAIL.sub("", text)          # drop appended repeated verses
+    text = HTML_TAIL.sub("", text)  # drop appended repeated verses
     text = ZERO_WIDTH.sub("", text)
     text = KETIV_QERE.sub(lambda m: BRACKETS.sub("", m.group(1)), text)
     text = KETIV_ONLY.sub("", text)
@@ -164,7 +189,7 @@ def clean_verse(text: str) -> str:
     # ketiv before it (Ruth 3:5 "[אֵלַי]"). The words are read -- keep them and
     # drop only the brackets.
     text = BRACKETS.sub("", text)
-    text = PARASHA_MARKER.sub("", text)     # drop (פ) / (ס)
+    text = PARASHA_MARKER.sub("", text)  # drop (פ) / (ס)
     return WHITESPACE.sub(" ", text).strip()
 
 

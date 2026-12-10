@@ -107,6 +107,9 @@
   var settingsDialog = document.getElementById("settings-dialog");
   var modeSwitch = document.getElementById("mode-switch");
   var anyOrderLabel = document.getElementById("any-order-label");
+  var searchLangField = document.getElementById("search-lang-field");
+  var searchLangSwitch = document.getElementById("search-lang-switch");
+  var niqqudBox = document.getElementById("niqqud");
   var anyOrderBox = document.getElementById("any-order");
   var scopeField = document.getElementById("scope-field");
   var scopeSelect = document.getElementById("scope");
@@ -140,6 +143,7 @@
   var lastSearchQuery = ""; // the query that produced lastSearchData, which the box may no longer show
   var lastSearchMode = "name"; // and the mode and word order it was made in
   var lastSearchAnyOrder = false;
+  var lastSearchLang = "he";
 
   // What the search box means right now: "name" (letters of a name, the app's
   // original purpose) or "text" (a word or phrase anywhere in the Tanakh).
@@ -669,9 +673,18 @@
     if (note) head.appendChild(el("span", "badge badge-note", note));
     card.appendChild(head);
 
-    card.appendChild(renderVerse(verse.text, verse.highlights));
-    var translation = verseTranslation(verse);
-    if (translation) card.appendChild(translation);
+    if (verse.lang === "en") {
+      // Found in the English: it is shown, matched, above the Hebrew verse.
+      var english = renderVerse(verse.english, verse.highlights);
+      english.lang = "en";
+      english.setAttribute("dir", "ltr");
+      card.appendChild(english);
+      card.appendChild(renderVerse(verse.text, []));
+    } else {
+      card.appendChild(renderVerse(verse.text, verse.highlights));
+      var translation = verseTranslation(verse);
+      if (translation) card.appendChild(translation);
+    }
 
     var foot = el("div", "card-foot");
     foot.appendChild(copyButton(verse));
@@ -1072,6 +1085,7 @@
     examplesName.hidden = mode !== "name";
     examplesText.hidden = mode !== "text";
     anyOrderLabel.hidden = mode !== "text";
+    syncSearchLang();
     syncSearchOptions();
     if (mode === "text" && !Array.isArray(readerBooks)) loadSearchOptions();
 
@@ -1099,6 +1113,7 @@
     locale = next;
     saveLocale(locale);
     forgetTextLang();
+    forgetSearchLang();
     applyStaticTranslations();
     installHint.hidden = true;
     // Redraw the current results in the new language without a network
@@ -1509,6 +1524,7 @@
   function searchPath(query) {
     if (mode === "name") return "/api/search?names=" + encodeURIComponent(query);
     var path = "/api/phrase?q=" + encodeURIComponent(query) + "&ordered=" + (anyOrder ? "false" : "true");
+    if (searchLang() === "en") return path + "&lang=en" + (searchScope ? "&scope=" + encodeURIComponent(searchScope) : "");
     var wanted = sourcesToSearch();
     if (wanted.length) path += "&sources=" + wanted.map(function (source) { return source.id; }).join(",");
     if (wanted.length) path += "&before=" + contextBefore + "&after=" + contextAfter;
@@ -1566,6 +1582,7 @@
         lastSearchQuery = query;
         lastSearchMode = mode;
         lastSearchAnyOrder = anyOrder;
+        lastSearchLang = data.query && data.query.lang === "en" ? "en" : "he";
         render(data);
         rememberRecentSearch();
         syncSearchSaveButton();
@@ -1833,11 +1850,69 @@
 
   // The scope, "verses or also commentaries", and which commentaries: text mode only, and only
   // once /api/books has said which books there are and which sources the server offers.
+  // Outside Hebrew, a text search can look in the English translation instead of the Hebrew
+  // (`lang=en` on /api/phrase); commentaries are not searched then. Hebrew | English is chosen
+  // above the scope.
+  var SEARCH_LANG_KEY = "pasuk-leshem:search-lang";
+
+  function searchLangAvailable() {
+    return locale !== "he" && mode === "text";
+  }
+
+  function searchLang() {
+    if (!searchLangAvailable()) return "he";
+    try {
+      var stored = localStorage.getItem(SEARCH_LANG_KEY);
+      if (stored === "he" || stored === "en") return stored;
+    } catch (err) { /* storage blocked: the default stands */ }
+    return "en";
+  }
+
+  function forgetSearchLang() {
+    try {
+      localStorage.removeItem(SEARCH_LANG_KEY);
+    } catch (err) { /* nothing to forget */ }
+  }
+
+  function syncSearchLang() {
+    searchLangField.hidden = !searchLangAvailable();
+    var lang = searchLang();
+    searchLangSwitch.textContent = "";
+    if (searchLangAvailable()) {
+      var group = el("div", "text-lang-switch");
+      group.setAttribute("role", "group");
+      group.setAttribute("aria-label", t(locale, "searchLang.label"));
+      [["he", "עברית"], ["en", "English"]].forEach(function (option) {
+        var button = el("button", "text-lang-btn", option[1]);
+        button.type = "button";
+        button.classList.toggle("active", lang === option[0]);
+        button.setAttribute("aria-pressed", lang === option[0] ? "true" : "false");
+        button.addEventListener("click", function () {
+          if (searchLang() === option[0]) return;
+          try { localStorage.setItem(SEARCH_LANG_KEY, option[0]); } catch (err) { /* not remembered */ }
+          syncSearchLang();
+          syncSearchOptions();
+          if (lastSearchData && lastSearchMode === "text") runSearch(input.value);
+        });
+        group.appendChild(button);
+      });
+      searchLangSwitch.appendChild(group);
+    }
+    var english = lang === "en";
+    input.setAttribute("dir", english ? "ltr" : "rtl");
+    if (mode === "text") {
+      input.placeholder = english ? t(locale, "search.placeholderEn") : t(locale, "search.placeholder.text");
+    }
+    niqqudBox.hidden = english;
+    examplesText.hidden = mode !== "text" || english;
+  }
+
   function syncSearchOptions() {
     var ready = mode === "text" && Array.isArray(readerBooks);
     scopeField.hidden = !ready;
-    lookInField.hidden = !ready || !searchSources.length;
-    sourcesBox.hidden = !ready || !searchSources.length || lookIn !== "both";
+    var verses = searchLang() === "en"; // commentaries are searched in Hebrew only
+    lookInField.hidden = !ready || !searchSources.length || verses;
+    sourcesBox.hidden = !ready || !searchSources.length || lookIn !== "both" || verses;
     contextControls.hidden = sourcesBox.hidden;
     if (!ready) return;
     populateScope();
@@ -3023,7 +3098,7 @@
   function searchItem(kept) {
     var query = lastSearchQuery;
     return {
-      id: "search|" + lastSearchMode + "|" + (lastSearchAnyOrder ? 1 : 0) + "|" + query,
+      id: "search|" + lastSearchMode + "|" + (lastSearchAnyOrder ? 1 : 0) + "|" + lastSearchLang + "|" + query,
       kind: "search",
       kept: kept,
       title: query,
@@ -3031,6 +3106,7 @@
       query: query,
       mode: lastSearchMode,
       anyOrder: lastSearchAnyOrder,
+      lang: lastSearchLang,
       data: lastSearchData,
     };
   }
@@ -3120,6 +3196,7 @@
     lastSearchQuery = item.query;
     lastSearchMode = item.mode;
     lastSearchAnyOrder = item.anyOrder;
+    lastSearchLang = item.lang === "en" ? "en" : "he";
     searchShowingSaved = true;
     // No "#q=": back, forward or a reload would run that search live and replace the saved copy.
     searchHash = "";

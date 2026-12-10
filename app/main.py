@@ -29,6 +29,12 @@ from pydantic import BaseModel, ConfigDict, Field
 from . import ai
 from .commentary import RASHI_ID, CommentaryError, CommentaryStores, RashiTranslation
 from .corpus import ScopeError, load_corpus
+from .english_search import (
+    EnglishSearchError,
+    EnglishSearchIndex,
+    english_highlights,
+    query_words,
+)
 from .parasha import ParashaError, week_plan
 from .phrase import InvalidPhrase, PhraseQuery, search_phrase
 from .reader import ReaderError, chapter_page, list_books
@@ -196,11 +202,56 @@ PHRASE_ERRORS = {
     "too_long": "הטקסט ארוך מדי",
     "unknown_source": "מקור החיפוש המבוקש אינו קיים",
     "unknown_scope": "התחום המבוקש אינו קיים",
+    "invalid_english": "יש להזין מילים באותיות לטיניות",
+    "english_unavailable": "החיפוש באנגלית אינו זמין כעת",
 }
 
 commentary_stores = CommentaryStores.from_environ(os.environ)
 rashi_translation = RashiTranslation()
 source_indexes = SourceIndexes.from_environ(os.environ, load_corpus(), commentary_stores)
+
+
+def english_phrase_search(raw: str, ordered: bool, limit: int, scope: str) -> Payload:
+    """The verses whose English translation holds the words, shaped like a Hebrew answer.
+
+    Each verse is the Hebrew verse (with its Rashi) plus ``english``, the translation, and
+    ``highlights`` are offsets into that English. Nothing is a partial match.
+    """
+    words = query_words(raw)
+    if not words:
+        raise HTTPException(
+            status_code=400, detail=error("invalid_english", PHRASE_ERRORS["invalid_english"])
+        )
+    corpus = load_corpus()
+    try:
+        books = corpus.book_indexes(scope)
+        total, found = english_index.search(corpus, words, ordered, books, limit)
+    except ScopeError as exc:
+        raise HTTPException(
+            status_code=400, detail=error(exc.code, PHRASE_ERRORS[exc.code])
+        ) from None
+    except EnglishSearchError:
+        raise HTTPException(
+            status_code=503,
+            detail=error("english_unavailable", PHRASE_ERRORS["english_unavailable"]),
+        ) from None
+    verses = []
+    for index in found:
+        verse = corpus.verses[index]
+        english = tanakh_translation.verse(verse.book_en, verse.chapter, verse.number)
+        shaped = serialize(verse, english_highlights(english, words, ordered))
+        verses.append({**shaped, "english": english, "lang": "en"})
+    return {
+        "query": {
+            "text": raw.strip(),
+            "words": len(words),
+            "ordered": ordered,
+            "niqqud": False,
+            "lang": "en",
+        },
+        "exact": {"total": total, "verses": verses},
+        "partial": {"total": 0, "verses": []},
+    }
 
 
 @app.get("/api/phrase")
@@ -226,9 +277,14 @@ def phrase_endpoint(
         le=MAX_CONTEXT_WORDS,
         description="Commentary words shown after a match",
     ),
+    lang: Literal["he", "en"] = Query(
+        "he", description="'en' searches the English translation instead of the Hebrew text"
+    ),
 ) -> Payload:
     """Search the Tanakh for a word or phrase, with or without niqqud, and optionally Rashi
     and the commentaries."""
+    if lang == "en":
+        return english_phrase_search(q, ordered, limit, scope)
     try:
         query = PhraseQuery.parse(q, ordered=ordered)
         books = load_corpus().book_indexes(scope)
@@ -281,6 +337,7 @@ def chapter_endpoint(
 
 
 tanakh_translation = TanakhTranslation()
+english_index = EnglishSearchIndex(tanakh_translation)
 
 
 @app.get("/api/chapter/translation")

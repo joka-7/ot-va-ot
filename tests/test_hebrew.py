@@ -80,7 +80,7 @@ class TestWordSpans:
         spans = word_spans("בְּרֵאשִׁ֖ית בָּרָ֣א")
         assert [w.text for w in spans] == ["בראשית", "ברא"]
         raw = "בְּרֵאשִׁ֖ית בָּרָ֣א"
-        assert raw[spans[0].start:spans[0].end] == "בְּרֵאשִׁ֖ית"
+        assert raw[spans[0].start : spans[0].end] == "בְּרֵאשִׁ֖ית"
 
     def test_span_of_maps_a_substring_back_to_raw_offsets(self):
         raw = "אֱלֹהִ֑ים"
@@ -92,7 +92,7 @@ class TestWordSpans:
     def test_sof_pasuq_is_not_pulled_into_a_word(self):
         raw = "תְה֑וֹם׃"
         word = word_spans(raw)[0]
-        assert "׃" not in raw[word.start:word.end]
+        assert "׃" not in raw[word.start : word.end]
 
 
 class TestHebrewNumerals:

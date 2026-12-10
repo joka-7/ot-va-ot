@@ -100,9 +100,7 @@ class TestLinksOf:
 
 class TestBuild:
     def test_lines_passages_up_with_verses_and_caps_them(self, monkeypatch):
-        spec = build.MidrashSpec(
-            "x", (build.Source("Sifrei Devarim", "ספרי"),), frozenset({"CC0"})
-        )
+        spec = build.MidrashSpec("x", (build.Source("Sifrei Devarim", "ספרי"),), frozenset({"CC0"}))
         monkeypatch.setattr(build, "chosen_text", lambda *_: ([["p1", "p2"], ["q1"]], "CC0"))
         tanakh = {
             "books": [
@@ -121,7 +119,6 @@ class TestBuild:
         assert book["chapters"][0][0] == "<b>ספרי א׳:ב׳</b> p2<br><br><b>ספרי ב׳:א׳</b> q1"
         assert book["chapters"][0][1] == "<b>ספרי ב׳:א׳</b> q1"
         assert book["chapters"][1] == [""]  # nothing is linked to chapter 2
-
 
     def test_joins_several_texts_in_the_order_given(self, monkeypatch):
         spec = build.MidrashSpec(

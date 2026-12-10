@@ -92,8 +92,8 @@ explicit `path` is how tests load a fixture instead of the real corpus.
 Two aliases carry the shapes:
 
 ```python
-Highlight = dict[str, int | str]   # {"start": int, "end": int, "kind": str}
-Payload   = dict[str, Any]         # a JSON object shaped for the response
+Highlight = dict[str, int | str]  # {"start": int, "end": int, "kind": str}
+Payload = dict[str, Any]  # a JSON object shaped for the response
 ```
 
 `kind` is one of `"first"`, `"last"`, `"name"` — the client styles each
@@ -228,7 +228,7 @@ rather than a stricter per-request check.
 | --- | --- | --- |
 | `GET /api/health` | — | `status`, `verses`, `books`, `version`, `source`, `license` |
 | `GET /api/search` | `names` (required), `limit` (1..500) | `query`, `names[]`, and `pairs` when ≥2 names |
-| `GET /api/phrase` | `q` (required), `ordered` (default `true`), `limit` (1..500), `sources` (comma-separated ids from `searchSources`), `scope` (a section or one book by Hebrew name), `before` / `after` (0..50 commentary words around a match) | `query`, `exact`, `partial`, and `sources[]` of `source`, `total`, `exact`, `matches[]` when asked for |
+| `GET /api/phrase` | `q` (required), `ordered` (default `true`), `limit` (1..500), `sources` (comma-separated ids from `searchSources`), `scope` (a section or one book by Hebrew name), `before` / `after` (0..50 commentary words around a match), `lang` (`en` searches the English of `data/tanakh.en.zip` through `app/english_search.py`: each verse also has `english`, its `highlights` are offsets into it and it carries `lang: "en"`; `partial` is empty, commentaries are not searched; 400 `invalid_english`, 503 `english_unavailable`) | `query`, `exact`, `partial`, and `sources[]` of `source`, `total`, `exact`, `matches[]` when asked for |
 | `GET /api/random` | `name` (required) | `{"name", "verse"}` — one random letter-match |
 | `GET /api/books` | — | `books[]` of `he`, `en`, `fr`, `section`, `chapters`, `chaptersHe[]`; and `commentaries[]` of `id`, `he`, `en`, `fr` (and `clamp: true` on the midrashim and the four long Torah commentaries, whose notes the page shortens, `lang: "en"` on Rav Hirsch, which the page sets left to right, and `kind: "midrash"` on the twelve midrashim, which the page keeps out of the verses and lists in one block under a Torah chapter), the enabled display-only ones |
 | `GET /api/chapter` | `book` (Hebrew name, required), `chapter` (1..999, required) | `book`, `section`, `chapter`, `chapterHe`, `ref`, `verses[]`, `previous`, `next` — see `app/reader.py` |
