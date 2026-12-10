@@ -18,6 +18,7 @@ import {
   type ChatMessage,
 } from "modeldispatcher-browser-agent";
 import { loadCurrentConfig } from "./currentConfig";
+import { isModelGone, refreshModels } from "./modelDiscovery";
 
 /** The localStorage key the picker (main.tsx) writes the visitor's config to. */
 const CONFIG_KEYS = { config: "pasuk-leshem:ai-config" };
@@ -76,25 +77,43 @@ function toBrowserAiError(err: unknown): BrowserAiError {
   return new BrowserAiError("provider_error", err instanceof Error ? err.message : String(err));
 }
 
-/** Builds the bridge over a config source, so it can be exercised without localStorage. */
-export function createBrowserAi(readConfig: () => AgentConfig): BrowserAi {
+/**
+ * Builds the bridge over a config source, so it can be exercised without localStorage. `repairConfig`
+ * is asked for a fixed config when every provider failed because a model is gone; the call is then
+ * tried once more with it.
+ */
+export function createBrowserAi(
+  readConfig: () => AgentConfig,
+  repairConfig?: (config: AgentConfig) => Promise<AgentConfig | null>,
+): BrowserAi {
   return {
     hasOwnKey: () => isConfigReady(readConfig()),
     async complete(prompt) {
+      const { system, messages } = parsePrompt(prompt);
+      const options = { systemInstruction: system, maxTokens: MAX_TOKENS };
       try {
-        const { system, messages } = parsePrompt(prompt);
-        return await complete(readConfig(), messages, {
-          systemInstruction: system,
-          maxTokens: MAX_TOKENS,
-        });
+        return await complete(readConfig(), messages, options);
       } catch (err) {
+        if (repairConfig && err instanceof AllProvidersExhaustedError && isModelGone(err.message)) {
+          const repaired = await repairConfig(readConfig());
+          if (repaired) {
+            try {
+              return await complete(repaired, messages, options);
+            } catch (retryErr) {
+              throw toBrowserAiError(retryErr);
+            }
+          }
+        }
         throw toBrowserAiError(err);
       }
     },
   };
 }
 
-const browserAi = createBrowserAi(() => loadCurrentConfig(CONFIG_KEYS));
+const browserAi = createBrowserAi(
+  () => loadCurrentConfig(CONFIG_KEYS),
+  (config) => refreshModels(config, CONFIG_KEYS),
+);
 
 /** True when the visitor configured a provider this browser can call. */
 export function hasOwnKey(): boolean {
