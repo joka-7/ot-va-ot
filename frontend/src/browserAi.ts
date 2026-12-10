@@ -14,10 +14,10 @@ import {
   NoProviderConfiguredError,
   complete,
   isConfigReady,
-  loadConfig,
   type AgentConfig,
   type ChatMessage,
 } from "modeldispatcher-browser-agent";
+import { loadCurrentConfig } from "./currentConfig";
 
 /** The localStorage key the picker (main.tsx) writes the visitor's config to. */
 const CONFIG_KEYS = { config: "pasuk-leshem:ai-config" };
@@ -94,7 +94,7 @@ export function createBrowserAi(readConfig: () => AgentConfig): BrowserAi {
   };
 }
 
-const browserAi = createBrowserAi(() => loadConfig(undefined, CONFIG_KEYS));
+const browserAi = createBrowserAi(() => loadCurrentConfig(CONFIG_KEYS));
 
 /** True when the visitor configured a provider this browser can call. */
 export function hasOwnKey(): boolean {

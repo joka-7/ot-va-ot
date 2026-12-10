@@ -56,61 +56,70 @@ const g = {
   anthropic: ["claude-haiku-4-5-20251001", "claude-sonnet-4-5", "claude-opus-4-8"],
   openai: ["gpt-4o-mini", "gpt-4o", "gpt-4.1-mini"]
 };
-function y(e) {
-  const o = g[e], l = s[e].defaultModel;
-  return o.includes(l) ? o : [l, ...o];
+function h(e) {
+  const o = g[e], t = s[e].defaultModel;
+  return o.includes(t) ? o : [t, ...o];
 }
-const m = {
+const p = {
   config: "aiConfig"
 }, n = "http://localhost:11434";
-function p(e) {
+function m(e) {
   if (typeof localStorage < "u")
     return localStorage;
   throw new Error("No storage available: pass a ConfigStorage explicitly outside a browser.");
 }
-function h(e) {
+function y(e) {
   if (typeof e != "object" || e === null)
     return null;
-  const { provider: o, model: l, apiKeys: i } = e;
+  const { provider: o, model: t, apiKeys: i } = e;
   if (typeof o != "string" || !u(o))
     return null;
-  const a = Array.isArray(i) ? i.filter((t) => typeof t == "string" && t.trim().length > 0).map((t) => t.trim()) : [], r = typeof l == "string" && l.trim() ? l.trim() : s[o].defaultModel;
-  return { provider: o, model: r, apiKeys: a };
+  const r = Array.isArray(i) ? i.filter((l) => typeof l == "string" && l.trim().length > 0).map((l) => l.trim()) : [], a = typeof t == "string" && t.trim() ? t.trim() : s[o].defaultModel;
+  return { provider: o, model: a, apiKeys: r };
 }
-function v(e, o = m) {
-  const i = p().getItem(o.config);
+function v(e, o = p) {
+  const i = m().getItem(o.config);
   if (!i)
     return { providers: [], ollamaUrl: n };
-  let a;
+  let r;
   try {
-    a = JSON.parse(i);
+    r = JSON.parse(i);
   } catch {
     return { providers: [], ollamaUrl: n };
   }
-  if (typeof a != "object" || a === null)
+  if (typeof r != "object" || r === null)
     return { providers: [], ollamaUrl: n };
-  const { providers: r, ollamaUrl: t } = a, f = Array.isArray(r) ? r.map(h).filter((c) => c !== null) : [], d = typeof t == "string" && t.trim() ? t.trim() : n;
+  const { providers: a, ollamaUrl: l } = r, f = Array.isArray(a) ? a.map(y).filter((c) => c !== null) : [], d = typeof l == "string" && l.trim() ? l.trim() : n;
   return { providers: f, ollamaUrl: d };
 }
-function O(e, o, l = m) {
-  const i = p(), a = {
-    providers: e.providers.map((r) => ({
-      provider: r.provider,
-      model: r.model.trim(),
-      apiKeys: r.apiKeys.map((t) => t.trim()).filter((t) => t.length > 0)
+function O(e, o, t = p) {
+  const i = m(), r = {
+    providers: e.providers.map((a) => ({
+      provider: a.provider,
+      model: a.model.trim(),
+      apiKeys: a.apiKeys.map((l) => l.trim()).filter((l) => l.length > 0)
     })),
     ollamaUrl: e.ollamaUrl.trim() || n
   };
-  i.setItem(l.config, JSON.stringify(a));
+  i.setItem(t.config, JSON.stringify(r));
 }
 function U(e) {
   return e.providers.some((o) => o.provider === "ollama" || o.apiKeys.length > 0);
 }
+function A(e) {
+  const o = v(void 0, e);
+  return {
+    ...o,
+    providers: o.providers.map(
+      (t) => t.provider === "ollama" || h(t.provider).includes(t.model) ? t : { ...t, model: s[t.provider].defaultModel }
+    )
+  };
+}
 export {
   s as P,
   U as i,
-  v as l,
-  y as m,
-  p as r,
+  A as l,
+  h as m,
+  m as r,
   O as s
 };
