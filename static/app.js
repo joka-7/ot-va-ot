@@ -89,21 +89,6 @@
       if (event.key === "Escape" && !menu.hidden) { close(); button.focus(); }
     });
   })();
-
-  // The other apps, again at the foot of the page: the header menu is out of sight once the page is
-  // scrolled. Copied from the settings list so the apps and their translated names stay in one place;
-  // a phone with one of them installed opens it from the link instead of the browser tab.
-  (function wireFooterApps() {
-    var list = document.querySelector("#footer-apps ul");
-    if (!list) return;
-    document.querySelectorAll("#settings-apps li").forEach(function (item) {
-      if (item.querySelector('a[href*="kach-mispar"]')) return; // not a study app
-      var entry = item.cloneNode(true);
-      var description = entry.querySelector(".settings-app-desc");
-      if (description) description.remove();
-      list.appendChild(entry);
-    });
-  })();
   var settingsDialog = document.getElementById("settings-dialog");
   var modeSwitch = document.getElementById("mode-switch");
   var anyOrderLabel = document.getElementById("any-order-label");

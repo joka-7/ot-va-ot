@@ -848,9 +848,6 @@ mark.match { background: var(--name-bg);  color: var(--name);  font-weight: 700;
 .footer a { color: var(--accent-text); }
 #footer-attribution { margin-bottom: .2rem; }
 .footer-sefaria { margin: 0 0 .3rem; }
-.footer-apps ul { display: flex; flex-wrap: wrap; justify-content: center; gap: .2rem .9rem; margin: 0 0 .6rem; padding: 0; list-style: none; font-size: .85rem; }
-.footer-apps a { text-decoration: none; }
-.footer-apps a:hover { text-decoration: underline; }
 .footer-credits { margin: 0 0 .6rem; color: var(--text-faint); font-size: .85rem; }
 .footer-credits summary { cursor: pointer; }
 .footer-credits p { margin: .4rem 0 0; }
