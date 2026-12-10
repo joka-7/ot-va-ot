@@ -1,4 +1,4 @@
-import { r as Aa, P as zo, m as Uf, l as $f, s as Vf } from "./chunk-config.js";
+import { r as Aa, P as zo, m as Uf, l as $f, s as Vf } from "./chunk-currentConfig.js";
 const Ua = {
   chatgpt: {
     id: "chatgpt",
@@ -5859,7 +5859,7 @@ function md() {
   return Va(v) ? v : "he";
 }
 function vd() {
-  const [v, L] = In.useState(md), [m, $] = In.useState(() => $f(void 0, Oa)), [Z, de] = In.useState(
+  const [v, L] = In.useState(md), [m, $] = In.useState(() => $f(Oa)), [Z, de] = In.useState(
     () => Bf(void 0, Da)
   );
   In.useEffect(() => {

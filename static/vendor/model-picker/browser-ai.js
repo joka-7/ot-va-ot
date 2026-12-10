@@ -1,9 +1,9 @@
 var A = Object.defineProperty;
 var E = (t, e, o) => e in t ? A(t, e, { enumerable: !0, configurable: !0, writable: !0, value: o }) : t[e] = o;
 var m = (t, e, o) => E(t, typeof e != "symbol" ? e + "" : e, o);
-import { i as O, l as v } from "./chunk-config.js";
+import { i as O, l as _ } from "./chunk-currentConfig.js";
 const h = 6e4, y = 600;
-function _(t, e = h) {
+function v(t, e = h) {
   const o = AbortSignal.timeout(e);
   return t ? AbortSignal.any([t, o]) : o;
 }
@@ -13,7 +13,7 @@ function S(t) {
 async function u(t, e, o, n = h) {
   for (let r = 0; ; r++)
     try {
-      const a = await fetch(t, { ...e, signal: _(o, n) });
+      const a = await fetch(t, { ...e, signal: v(o, n) });
       if (r === 0 && S(a.status)) {
         await new Promise((s) => setTimeout(s, y));
         continue;
@@ -248,7 +248,7 @@ function rt(t) {
     }
   };
 }
-const T = rt(() => v(void 0, Z));
+const T = rt(() => _(Z));
 function it() {
   return T.hasOwnKey();
 }
