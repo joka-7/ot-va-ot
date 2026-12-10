@@ -663,6 +663,89 @@
     return details;
   }
 
+  // Verses the visitor ticks to send to an AI, kept per search query; at most SELECTION_CAP in all,
+  // matching the server's own caps (app/ai.py).
+  var SELECTION_CAP = 15;
+  var selection = null; // the current results' selection; null where verses are not selectable
+  var selectionQuery = "";
+
+  function createSelection() {
+    var byQuery = {}; // query -> array of result refs, insertion order
+    var order = []; // query insertion order, so groups() has a stable shape
+    var listeners = [];
+
+    function count() {
+      var total = 0;
+      for (var q in byQuery) total += byQuery[q].length;
+      return total;
+    }
+
+    var api = {
+      toggle: function (query, result, checked) {
+        var arr = byQuery[query];
+        if (!arr) {
+          arr = byQuery[query] = [];
+          order.push(query);
+        }
+        var idx = arr.indexOf(result);
+        if (checked && idx === -1) {
+          if (count() >= SELECTION_CAP) return false; // cap reached, not applied
+          arr.push(result);
+        } else if (!checked && idx !== -1) {
+          arr.splice(idx, 1);
+        }
+        listeners.forEach(function (fn) { fn(); });
+        return true;
+      },
+      isSelected: function (query, result) {
+        var arr = byQuery[query];
+        return !!arr && arr.indexOf(result) !== -1;
+      },
+      count: count,
+      groups: function () {
+        return order
+          .map(function (q) {
+            return {
+              query: q,
+              results: byQuery[q].map(function (verse) { return { citation: verse.ref, text: verse.text }; }),
+            };
+          })
+          .filter(function (g) { return g.results.length > 0; });
+      },
+      onChange: function (fn) { listeners.push(fn); },
+    };
+    return api;
+  }
+
+  // A pill like the card's other buttons: tick the verse to send it to an AI with the others ticked.
+  // Each render of results starts a fresh selection, with the "find connections" panel above them.
+  function startSelection(data) {
+    selection = createSelection();
+    selectionQuery = ((data.query && data.query.text) || lastSearchQuery || input.value || "").trim();
+    results.appendChild(connectionsSection(selection));
+  }
+
+  function selectForAiToggle(verse) {
+    var current = selection;
+    var query = selectionQuery;
+    var label = el("label", "copy select-ai");
+    var checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.className = "select-ai-checkbox";
+    checkbox.checked = current.isSelected(query, verse);
+    label.classList.toggle("checked", checkbox.checked);
+    checkbox.addEventListener("change", function () {
+      if (!current.toggle(query, verse, checkbox.checked)) {
+        checkbox.checked = false; // the cap was already reached
+        toast(t(locale, "connections.selectionCapToast", { n: SELECTION_CAP }));
+      }
+      label.classList.toggle("checked", checkbox.checked);
+    });
+    label.appendChild(checkbox);
+    label.appendChild(document.createTextNode(t(locale, "connections.selectForAi")));
+    return label;
+  }
+
   function verseCard(verse, note) {
     var card = el("article", "card");
 
@@ -690,6 +773,7 @@
     foot.appendChild(copyButton(verse));
     foot.appendChild(shareButton(verse));
     foot.appendChild(readerLink(verse));
+    if (selection) foot.appendChild(selectForAiToggle(verse));
     card.appendChild(foot);
 
     var rashi = rashiDisclosure(verse);
@@ -879,6 +963,7 @@
     results.innerHTML = "";
     pending = Object.create(null);
     results.appendChild(el("p", "tap-hint", t(locale, "results.tapWordHint")));
+    startSelection(data);
 
     var header = el("div", "name-head");
     header.appendChild(hebrewSpan("h2", null, data.query.text));
@@ -933,6 +1018,9 @@
 
   function render(data) {
     renderResults(data);
+    // Nothing to relate to each other: no panel.
+    var panel = results.querySelector(".connections");
+    if (panel && results.querySelectorAll(".select-ai").length < 2) panel.hidden = true;
     if (searchShowingSaved) results.insertBefore(el("p", "attribution", t(locale, "reader.savedCopy")), results.firstChild);
   }
 
@@ -945,6 +1033,7 @@
     results.innerHTML = "";
     pending = Object.create(null);
     results.appendChild(el("p", "tap-hint", t(locale, "results.tapWordHint")));
+    startSelection(data);
 
     var any = false;
 
@@ -1171,7 +1260,11 @@
   }
 
   function postChatRequest(payload) {
-    return apiFetch("/api/chat/prompt", {
+    return postPromptRequest("/api/chat/prompt", payload);
+  }
+
+  function postPromptRequest(path, payload) {
+    return apiFetch(path, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
@@ -1209,6 +1302,28 @@
     });
   }
 
+  // One analysis turn on the visitor's own key, like requestChat; resolves to the answer text.
+  function requestAnalysis(groups, history) {
+    var payload = { locale: locale, groups: groups };
+    if (history) payload.history = history;
+    return loadBrowserAi().then(function (browserAi) {
+      if (!browserAi.hasOwnKey()) throw codedError("no_credential");
+      return postPromptRequest("/api/analyze/prompt", payload)
+        .then(function (prompt) { return browserAi.completeAnalysis(prompt); })
+        .catch(function (err) {
+          if (err.code === "all_providers_exhausted") throw codedError("own_key_failed", err.message);
+          throw err;
+        });
+    });
+  }
+
+  // `t` answers its own key for a missing string, so an unknown code falls back to the generic message.
+  function analysisErrorMessage(err, fallbackKey) {
+    var key = "connections.error.code." + (err && err.code);
+    var message = err && err.code ? t(locale, key) : key;
+    return message === key ? t(locale, fallbackKey) : message;
+  }
+
   // `t` answers its own key for a missing string, so an unknown code falls back to the generic one.
   function chatErrorMessage(err) {
     var key = "chat.error.code." + (err && err.code);
@@ -1232,6 +1347,307 @@
     document.body.appendChild(script);
   }
 
+  // --- External AI fallback ------------------------------------------------
+  //
+  // No key configured at all (server or BYOK), or the request came back
+  // blocked/exhausted -- rather than a dead end, hand the same question to a
+  // free, public AI chat product in a new tab. No key, no backend call: the
+  // question is copied to the clipboard (since a target site's prefill
+  // parameter is an unofficial, unstable convention that might not land the
+  // text) and the site opens ready to paste it in.
+
+  // ids match modeldispatcher-browser-agent's own ExternalChatProviderId
+  // exactly ("gemini" = AI Mode, "geminiApp" = the real app -- not the more
+  // obvious naming) since the AI settings dialog's favorite picker (the
+  // mounted <ModelPicker> island) stores a favorite under those same ids;
+  // loadExternalChatFavorite() below reads that value straight out of this
+  // list, so a mismatch here would silently point "ask my favorite" at the
+  // wrong product.
+  var EXTERNAL_CHAT_PROVIDERS = [
+    {
+      id: "chatgpt", name: "ChatGPT", homeUrl: "https://chatgpt.com/",
+      buildUrl: function (q) { return "https://chatgpt.com/?" + new URLSearchParams({ q: q, hints: "search" }); },
+    },
+    {
+      id: "claude", name: "Claude", homeUrl: "https://claude.ai/new",
+      buildUrl: function (q) { return "https://claude.ai/new?" + new URLSearchParams({ q: q }); },
+    },
+    {
+      id: "gemini", nameKey: "external.googleAiMode", homeUrl: "https://www.google.com/",
+      buildUrl: function (q) { return "https://www.google.com/search?" + new URLSearchParams({ q: q, udm: "50" }); },
+    },
+    {
+      // The actual Gemini app -- gemini.google.com has no known prefill
+      // parameter (unlike ChatGPT/Claude above), so this one has no
+      // buildUrl; externalChatLinks still copies the question to the
+      // clipboard first so it's ready to paste once the app opens. Not to
+      // be confused with Google Search's "AI Mode" above, which *is*
+      // pre-fillable but is a different product from Gemini itself.
+      id: "geminiApp", name: "Gemini", homeUrl: "https://gemini.google.com/app", buildUrl: null,
+    },
+    {
+      // No known prefill parameter (like Gemini above) -- externalChatLinks
+      // still copies the question to the clipboard first, ready to paste
+      // once GroqChat opens.
+      id: "groq", name: "Groq", homeUrl: "https://chat.groq.com/", buildUrl: null,
+    },
+  ];
+
+  /* The favorite saved from the AI settings dialog's <ModelPicker> island
+   * (see frontend/src/main.tsx) -- `null` if none is set or the stored
+   * value isn't one of the ids above. */
+  function loadExternalChatFavorite() {
+    try {
+      var raw = localStorage.getItem("pasuk-leshem:ai-external-chat-favorite");
+      return EXTERNAL_CHAT_PROVIDERS.filter(function (p) { return p.id === raw; })[0] || null;
+    } catch (err) {
+      return null;
+    }
+  }
+
+  function copyToClipboard(text) {
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).catch(function () { /* nothing actionable here */ });
+      }
+    } catch (err) { /* best effort only */ }
+  }
+
+  /* Plain-text version of the same question app/ai.py asks the model --
+   * doesn't need to match its engineered prompt verbatim, just give an
+   * external chat enough context to work with. Localized to the current UI
+   * language (the intro line only -- the Talmud text and citations inside
+   * it stay Hebrew/Aramaic regardless, same as everywhere else in this app). */
+  function externalQuestionText(groups) {
+    var lines = [t(locale, "external.questionIntro"), ""];
+    groups.slice(0, 5).forEach(function (group) {
+      lines.push("Query: " + group.query);
+      group.results.slice(0, 6).forEach(function (result) {
+        lines.push("- (" + result.citation + ") " + result.before + " " + result.match + " " + result.after);
+      });
+      lines.push("");
+    });
+    return lines.join("\n").trim();
+  }
+
+  /* A row of provider links. With `question`, a link that supports a
+   * prefill parameter opens pre-filled; every link (prefillable or not)
+   * copies the question to the clipboard first, so a provider like Gemini
+   * with no known prefill parameter still opens ready to paste into. With
+   * `question` omitted (the settings dialog's generic "no key at all"
+   * list, not tied to any particular search), every link just opens the
+   * plain homepage and nothing is copied. */
+  function externalChatLinks(question) {
+    var wrap = el("div", "external-links");
+    EXTERNAL_CHAT_PROVIDERS.forEach(function (provider) {
+      var link = document.createElement("a");
+      link.className = "external-link";
+      link.textContent = provider.nameKey ? t(locale, provider.nameKey) : provider.name;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.href = (question && provider.buildUrl) ? provider.buildUrl(question) : provider.homeUrl;
+      if (question) {
+        link.addEventListener("click", function () {
+          copyToClipboard(question);
+          toast(t(locale, "external.copiedToast"));
+        });
+      }
+      wrap.appendChild(link);
+    });
+    return wrap;
+  }
+
+  /* The "find connections" failure state for every code in NEEDS_KEY_CODES
+   * (see below) -- one cohesive block rather than a red error box followed
+   * by a separately-styled paragraph underneath it, which visitors read as
+   * "that's the end of the message" and never got to. `reason` is already
+   * the localized per-code message (e.g. "No AI key is available"); if a
+   * favorite external app is saved, its own button leads -- pressing it
+   * opens that app with the question ready to paste, no key needed -- with
+   * the rest of the providers a click away instead of a wall of five links. */
+  function noProviderNotice(reason, groups) {
+    var box = el("div", "connections-noprovider");
+    var favorite = loadExternalChatFavorite();
+    var question = externalQuestionText(groups);
+
+    box.appendChild(el("p", "connections-noprovider-reason", reason));
+    box.appendChild(el("p", "connections-noprovider-cta", t(locale, "connections.error.tryOwnKey")));
+
+    var actions = el("div", "connections-noprovider-actions");
+    var settingsBtn = el("button", "connections-settings-link", t(locale, "aiSettings.openButton"));
+    settingsBtn.type = "button";
+    settingsBtn.addEventListener("click", openSettings);
+    actions.appendChild(settingsBtn);
+
+    if (favorite) {
+      var favoriteName = favorite.nameKey ? t(locale, favorite.nameKey) : favorite.name;
+      var askBtn = el("button", "connections-ask-favorite-btn", t(locale, "connections.noProvider.askFavorite", { favorite: favoriteName }));
+      askBtn.type = "button";
+      askBtn.addEventListener("click", function () {
+        copyToClipboard(question);
+        toast(t(locale, "external.copiedToast"));
+        window.open(favorite.buildUrl ? favorite.buildUrl(question) : favorite.homeUrl, "_blank", "noopener,noreferrer");
+      });
+      actions.appendChild(askBtn);
+    }
+    box.appendChild(actions);
+
+    if (favorite) {
+      var otherToggle = el("button", "connections-settings-link", t(locale, "connections.noProvider.otherProvider"));
+      otherToggle.type = "button";
+      var otherWrap = el("div", "connections-external-wrap");
+      otherWrap.hidden = true;
+      otherToggle.addEventListener("click", function () {
+        if (otherWrap.hidden) {
+          otherWrap.innerHTML = "";
+          otherWrap.appendChild(externalChatLinks(question));
+          otherWrap.hidden = false;
+        } else {
+          otherWrap.hidden = true;
+        }
+      });
+      box.appendChild(otherToggle);
+      box.appendChild(otherWrap);
+    } else {
+      box.appendChild(externalChatLinks(question));
+    }
+
+    return box;
+  }
+
+  // --- AI connections (optional) ------------------------------------------
+  //
+  // Section itself renders whenever there are at least 2 individual result
+  // rows on screen to relate to each other -- true both for a single search
+  // term with several occurrences (look for a pattern across them) and for
+  // several comma-separated terms (look for what links them), so the gate is
+  // on total result count, not on how many groups the query happened to have
+  // (see hasEnoughToConnect below). What actually gets sent is opt-in, not
+  // automatic: each visible result card has its own checkbox (none checked
+  // by default -- see resultCard/createSelection), only cards currently
+  // rendered on screen can be checked at all, and the button itself stays
+  // disabled until at least 2 are (a single row has nothing to connect to).
+  // Posts exactly the checked rows -- selection.groups() -- rather than
+  // re-searching or auto-including everything on screen, so what gets
+  // analyzed is always what the visitor actually chose. The browser runs it
+  // on the visitor's own key (requestAnalysis above). A request that fails
+  // surfaces a plain inline error, with a nudge toward AI settings and the
+  // external-AI fallback for the failure codes that mean "no usable key
+  // here" (see NEEDS_KEY_CODES below).
+
+  // Every way this browser's own AI path can fail: no key configured, every
+  // configured provider failed, or some other provider error. Each gets the
+  // settings nudge and the external-AI links, which always answer.
+
+  function connectionsSection(selection) {
+    var section = el("section", "connections");
+
+    var hint = el("p", "connections-hint");
+    section.appendChild(hint);
+
+    var button = el("button", "connections-btn", t(locale, "connections.button"));
+    button.type = "button";
+    button.disabled = true;
+
+    var linksRow = el("div", "connections-links");
+    var settingsLink = el("button", "connections-settings-link", t(locale, "connections.settingsLink"));
+    settingsLink.type = "button";
+    settingsLink.addEventListener("click", openSettings);
+    linksRow.appendChild(settingsLink);
+
+    var externalToggle = el("button", "connections-settings-link", t(locale, "connections.orExternal"));
+    externalToggle.type = "button";
+    var externalWrap = el("div", "connections-external-wrap");
+    externalWrap.hidden = true;
+    externalToggle.addEventListener("click", function () {
+      if (externalWrap.hidden) {
+        externalWrap.innerHTML = "";
+        externalWrap.appendChild(externalChatLinks(externalQuestionText(selection.groups())));
+        externalWrap.hidden = false;
+      } else {
+        externalWrap.hidden = true;
+      }
+    });
+    linksRow.appendChild(externalToggle);
+
+    var body = el("div", "connections-body");
+    body.hidden = true;
+
+    section.appendChild(button);
+    section.appendChild(linksRow);
+    section.appendChild(externalWrap);
+    section.appendChild(body);
+
+    // Live hint + button enablement, driven by every checkbox toggle across
+    // every group's cards (including ones loaded later via "show more") --
+    // selection is a single object shared by reference with every
+    // resultCard, so this fires regardless of where the toggle happened.
+    function updateState() {
+      var n = selection.count();
+      button.disabled = n < 2;
+      if (n === 0) {
+        hint.textContent = t(locale, "connections.selectHint");
+      } else if (n === 1) {
+        hint.textContent = t(locale, "connections.selectHintOneMore");
+      } else {
+        hint.textContent = plural(locale, "connections.selectedCount", n);
+      }
+    }
+    selection.onChange(updateState);
+    updateState();
+
+    // The answer in the body, from a fresh request or a saved one.
+    function showAnswer(connection, groups) {
+      body.appendChild(el("p", "connections-answer-label", t(locale, "connections.answerLabel")));
+      body.appendChild(el("p", "connections-text", connection));
+      var chatBtn = el("button", "connections-btn connections-chat-btn", t(locale, "chat.continueButton"));
+      chatBtn.type = "button";
+      chatBtn.addEventListener("click", function () {
+        openAnalysisChat(groups, connection);
+      });
+      body.appendChild(chatBtn);
+      body.hidden = false;
+      section.classList.add("answered");
+      // Deliberately left visible and re-enabled, not hidden away: the
+      // checkboxes on the result cards are still live, so a visitor can
+      // change what's selected and press this again for a fresh answer
+      // without having to redo the whole search from scratch (this used
+      // to hide button/links/hint outright -- once the "still shows
+      // מחפש קשר" CSS-specificity bug got fixed and `hidden` actually
+      // started working, that read as "the AI panel just disappeared").
+      button.disabled = selection.count() < 2;
+      button.textContent = t(locale, "connections.button");
+    }
+
+    button.addEventListener("click", function () {
+      var groups = selection.groups();
+      if (groups.length === 0) return; // button is disabled below 2, but be defensive
+
+      button.disabled = true;
+      button.textContent = t(locale, "connections.loading");
+      body.hidden = true;
+      body.innerHTML = "";
+
+      requestAnalysis(groups)
+        .then(function (connection) {
+          showAnswer(connection, groups);
+        })
+        .catch(function (err) {
+          var message = analysisErrorMessage(err, "connections.error.generic");
+          if (err.code && NEEDS_KEY_CODES.indexOf(err.code) !== -1) {
+            body.appendChild(noProviderNotice(message, groups));
+          } else {
+            body.appendChild(notice(t(locale, "error.title"), message, "error"));
+          }
+          body.hidden = false;
+          button.disabled = selection.count() < 2;
+          button.textContent = t(locale, "connections.button");
+        });
+    });
+
+    return section;
+  }
+
   var chatDialog = document.getElementById("ai-chat-dialog");
   var chatMessagesEl = document.getElementById("ai-chat-messages");
   var chatInput = document.getElementById("ai-chat-input");
@@ -1239,6 +1655,7 @@
   var chatTurns = []; // the exchange so far: [{role, content}, ...]
   var chatOpen = false;
   var chatPage = null; // the chapter the chat is about, or null
+  var chatGroups = null; // set: a chat about ticked search results; null: a free chat
   var chatSelectionText = ""; // the passage selected when the chat was opened
 
   function chatBubble(role, text) {
@@ -1293,6 +1710,7 @@
 
   // Asked at any time, about the open chapter and the selected passage if there are any.
   function openChat() {
+    chatGroups = null;
     chatTurns = [];
     chatPage = chatPageContext();
     chatSelectionText = chatSelection();
@@ -1303,6 +1721,21 @@
     chatMessagesEl.appendChild(chatBubble("assistant", intro));
     chatInput.value = "";
     autosizeTextarea(chatInput);
+    showChatDialog();
+  }
+
+  // Continues the conversation about an answer on the verses the visitor ticked.
+  function openAnalysisChat(groups, firstAnswer) {
+    chatGroups = groups;
+    chatTurns = [{ role: "assistant", content: firstAnswer }];
+    chatMessagesEl.innerHTML = "";
+    chatMessagesEl.appendChild(assistantBubble(firstAnswer));
+    chatInput.value = "";
+    autosizeTextarea(chatInput);
+    showChatDialog();
+  }
+
+  function showChatDialog() {
     chatOpen = true;
     if (typeof chatDialog.showModal === "function") {
       chatDialog.showModal();
@@ -1382,7 +1815,10 @@
     // can be retried without being duplicated in the history.
     var turnsForRequest = chatTurns.concat([{ role: "user", content: question }]);
 
-    requestChat(chatPage, chatSelectionText, turnsForRequest)
+    var answered = chatGroups
+      ? requestAnalysis(chatGroups, turnsForRequest)
+      : requestChat(chatPage, chatSelectionText, turnsForRequest);
+    answered
       .then(function (answer) {
         pending.remove();
         chatMessagesEl.appendChild(assistantBubble(answer));

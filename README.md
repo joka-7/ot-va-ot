@@ -204,6 +204,7 @@ GET /api/phrase?q=על פני&scope=תורה           -- only a section (תור
 GET /api/phrase?q=רבותינו&sources=rashi&before=5&after=5   -- words of each commentary shown before/after a match (0-50, default 12)
 GET /api/random?name=דוד
 POST /api/chat/prompt        # JSON {history, page?, selection?, locale?} -> {system, messages}
+POST /api/analyze/prompt     # JSON {groups: [{query, results: [{citation, text}]}], history?, locale?} -> {system, messages}
 GET /api/books                            -- the books, their chapter counts and Hebrew chapter numerals
 GET /api/chapter?book=בראשית&chapter=1    -- one chapter's verses, with Rashi, for reading
 GET /api/chapter/translation?book=בראשית&chapter=1 -- that chapter's English, a string for each verse (the Koren Jerusalem Bible, `data/tanakh.en.zip`)
@@ -507,6 +508,7 @@ and the file is `search_<date><time>.html`. The two tabs have separate lists.
 
 A chat button in the header (beside the apps menu) opens a conversation with a language model, from any tab: about the chapter open in the reader, about a passage you selected, or about what to search for. An answer can end with search suggestions, each a button that runs that text search.
 
+- **Connections between results.** Under a search's header, a panel finds what links the verses you tick: each verse card has a "Send to AI" pill (up to 15 verses in all), and with two or more ticked "Find connections between results with AI" asks the model (the prompt is `POST /api/analyze/prompt`, `build_analysis_prompt` in `app/ai.py`); "Continue chatting" opens the chat on that answer. With no key the panel offers the external AI apps, with the question copied for pasting. Answers are not saved with the search.
 - **Your own key.** The model is called from your browser with a key you add in the settings (or in the chat itself, the first time it is needed); it is kept in this browser's `localStorage` and goes only to the AI vendor you chose. The server builds the prompt (`POST /api/chat/prompt`, `app/ai.py`) and never sees the key or the answer.
 - **The one build step.** The key picker is a React component, so `frontend/` is built with Node (`cd frontend && npm ci && npm run build`) into `static/vendor/model-picker/`, which is committed; CI fails if the committed output differs from a fresh build. Nothing else in `static/` is built.
 - **Settings.** The explanations in the settings wait behind one button ("הצגת הסברים על כל ההגדרות"). A cloud in the header shows whether saved items are synced; pressing it signs in to Google when not connected.

@@ -1467,3 +1467,138 @@ mark.match { background: var(--name-bg);  color: var(--name);  font-weight: 700;
 .text-lang-btn.active { background: var(--accent); color: #fff; }
 .card-translation { margin: .5rem 0 0; font-size: .92rem; line-height: 1.5; color: var(--text-soft); text-align: start; }
 .card-translation-credit { display: block; margin-top: .2rem; font-size: .72rem; color: var(--text-faint); }
+
+/* .select-ai is a `.copy` too -- same pill, same 34px row, same spot in
+   card-foot as the copy/Sefaria buttons (moved here from a separate label
+   above the card, which read as unrelated to this card's other actions). */
+.select-ai {
+  user-select: none;
+}
+.select-ai .select-ai-checkbox {
+  width: 15px;
+  height: 15px;
+  accent-color: var(--gold);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.select-ai.checked { color: var(--gold); border-color: var(--gold); background: var(--gold-soft); }
+
+.connections { margin-top: .5rem; margin-bottom: 2rem; }
+/* :not([hidden]) rather than an unconditional `display`: an author rule
+   that sets `display` unconditionally beats the UA stylesheet's own
+   `[hidden] { display: none }` (author styles always outrank UA styles,
+   regardless of selector specificity), so setting el.hidden = true from JS
+   silently did nothing and the button was stuck showing "מחפש קשר…" long
+   after the request had actually finished. */
+.connections-btn:not([hidden]) { display: block; }
+.connections-btn {
+  width: 100%;
+  min-height: 44px;
+  font: 500 .9rem var(--font);
+  color: var(--gold);
+  background: var(--gold-soft);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.connections-btn:disabled { opacity: .6; cursor: default; }
+.connections-hint:not([hidden]) { display: block; }
+.connections-hint {
+  margin: 0 0 .5rem;
+  font-size: .82rem;
+  color: var(--text-soft);
+  text-align: center;
+}
+.connections-body { margin-top: .75rem; }
+.connections.answered .connections-body {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: .9rem 1rem 1rem;
+}
+.connections-answer-label {
+  margin: 0 0 .35rem;
+  font-size: .78rem;
+  font-weight: 700;
+  color: var(--gold);
+}
+.connections-text { margin: 0; line-height: 1.7; color: var(--text); }
+.connections-chat-btn { margin-top: .7rem; }
+
+.connections-links:not([hidden]) { display: flex; }
+.connections-links {
+  flex-wrap: wrap;
+  gap: .5rem 1rem;
+  margin-top: .5rem;
+  justify-content: center;
+}
+.connections-settings-link {
+  background: none;
+  border: none;
+  padding: 0;
+  font: 500 .8rem var(--font);
+  color: var(--text-soft);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.connections-settings-link:hover { color: var(--accent-text); }
+.connections-external-wrap { margin-top: .6rem; }
+
+/* The "find connections" no-key state (see noProviderNotice in app.js) --
+   one box, not an error notice followed by a separately-styled paragraph:
+   that read as "the message ended" and the actual next steps underneath it
+   went unread. */
+.connections-noprovider {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 1rem 1.1rem 1.1rem;
+}
+.connections-noprovider-reason { margin: 0 0 .3rem; font-weight: 700; color: var(--text); }
+.connections-noprovider-cta { margin: 0 0 .7rem; font-size: .82rem; color: var(--text-soft); }
+.connections-noprovider-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .6rem 1rem;
+  margin-bottom: .5rem;
+}
+.connections-ask-favorite-btn {
+  min-height: 40px;
+  padding: 0 1rem;
+  font: 600 .85rem var(--font);
+  color: var(--gold);
+  background: var(--gold-soft);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.connections-ask-favorite-btn:hover { opacity: .9; }
+
+/* One line rather than wrapping: nowrap + horizontal scroll, same treatment
+   (the per-result row above wraps instead) -- with Groq/Google AI Mode added, five
+   labeled links don't reliably fit a narrow phone's width otherwise. */
+.external-links {
+  display: flex;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  gap: .4rem;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+.external-links::-webkit-scrollbar { display: none; }
+.external-link {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  font: 500 .78rem var(--font);
+  color: var(--accent-text);
+  background: var(--accent-soft);
+  border-radius: 999px;
+  padding: .25rem .65rem;
+  white-space: nowrap;
+  text-decoration: none;
+}
+.external-link:hover { opacity: .85; }
