@@ -92,8 +92,8 @@ explicit `path` is how tests load a fixture instead of the real corpus.
 Two aliases carry the shapes:
 
 ```python
-Highlight = dict[str, int | str]   # {"start": int, "end": int, "kind": str}
-Payload   = dict[str, Any]         # a JSON object shaped for the response
+Highlight = dict[str, int | str]  # {"start": int, "end": int, "kind": str}
+Payload = dict[str, Any]  # a JSON object shaped for the response
 ```
 
 `kind` is one of `"first"`, `"last"`, `"name"` — the client styles each
@@ -228,10 +228,11 @@ rather than a stricter per-request check.
 | --- | --- | --- |
 | `GET /api/health` | — | `status`, `verses`, `books`, `version`, `source`, `license` |
 | `GET /api/search` | `names` (required), `limit` (1..500) | `query`, `names[]`, and `pairs` when ≥2 names |
-| `GET /api/phrase` | `q` (required), `ordered` (default `true`), `limit` (1..500), `sources` (comma-separated ids from `searchSources`), `scope` (a section or one book by Hebrew name), `before` / `after` (0..50 commentary words around a match) | `query`, `exact`, `partial`, and `sources[]` of `source`, `total`, `exact`, `matches[]` when asked for |
+| `GET /api/phrase` | `q` (required), `ordered` (default `true`), `limit` (1..500), `sources` (comma-separated ids from `searchSources`), `scope` (a section or one book by Hebrew name), `before` / `after` (0..50 commentary words around a match), `lang` (`en` searches the English of `data/tanakh.en.zip` through `app/english_search.py`: each verse also has `english`, its `highlights` are offsets into it and it carries `lang: "en"`; `partial` is empty, commentaries are not searched; 400 `invalid_english`, 503 `english_unavailable`) | `query`, `exact`, `partial`, and `sources[]` of `source`, `total`, `exact`, `matches[]` when asked for |
 | `GET /api/random` | `name` (required) | `{"name", "verse"}` — one random letter-match |
 | `GET /api/books` | — | `books[]` of `he`, `en`, `fr`, `section`, `chapters`, `chaptersHe[]`; and `commentaries[]` of `id`, `he`, `en`, `fr` (and `clamp: true` on the midrashim and the four long Torah commentaries, whose notes the page shortens, `lang: "en"` on Rav Hirsch, which the page sets left to right, and `kind: "midrash"` on the twelve midrashim, which the page keeps out of the verses and lists in one block under a Torah chapter), the enabled display-only ones |
 | `GET /api/chapter` | `book` (Hebrew name, required), `chapter` (1..999, required) | `book`, `section`, `chapter`, `chapterHe`, `ref`, `verses[]`, `previous`, `next` — see `app/reader.py` |
+| `GET /api/chapter/translation` | `book` (Hebrew name), `chapter`: `license` and `verses[]`, one English string per Hebrew verse from `data/tanakh.en.zip` (`app/tanakh_translation.py`); `{license: null, verses: []}` where there is none; 404 on an unknown book or chapter |
 | `GET /api/parasha` | `day` (`YYYY-MM-DD`, required: any date in the week, in the reader's own zone), `israel` (default `true`) | `weekStart`, `readOn`, `portions[]` of `he`, `en`, and `days[]` of `day` (1 = Saturday .. 7 = Friday), `date`, `book`, `start`/`end` (`chapter`, `verse`, `chapterHe`, `verseHe`), `words`, `hebrew` (`day`, `dayHe`, `monthHe`, `monthEn`, `year`, `yearHe`) — see `app/parasha.py`; 404 `no_portion` |
 | `POST /api/chat/prompt` | JSON: `history[]` of `role` (`user`/`assistant`) and `content` (1..20 turns, required), `locale` (default `he`), `page` (`citation`, `text`; optional), `selection` (≤ 4000 characters) | `system`, `messages[]` — the prompt for the browser to send; unknown fields (a key, say) are rejected with 422 — see `app/ai.py` |
 | `GET /api/commentary` | `book`, `chapter` (1..999), `commentary` (an id from `/api/books`), all required; `lang` (`he` default, or `en`) | `commentary`, `license`, `verses[]` of `verse` and `text` (only verses it has text on), and `lang: "en"` when the English translation answered (a book without one is answered in Hebrew); `commentary=rashi` is only his English translation (`RashiTranslation`), with no verses where it has none; 404 with `unknown_book`, `chapter_not_found` or `unknown_commentary` |

@@ -430,6 +430,7 @@ body {
   min-height: 48px;       /* comfortable touch target */
   text-align: right;
 }
+.input[dir="ltr"] { text-align: left; }
 .input::placeholder {
   color: var(--text-faint);
   font-weight: 400;
@@ -834,6 +835,9 @@ mark.match { background: var(--name-bg);  color: var(--name);  font-weight: 700;
 .footer a { color: var(--accent-text); }
 #footer-attribution { margin-bottom: .2rem; }
 .footer-sefaria { margin: 0 0 .3rem; }
+.footer-apps ul { display: flex; flex-wrap: wrap; justify-content: center; gap: .2rem .9rem; margin: 0 0 .6rem; padding: 0; list-style: none; font-size: .85rem; }
+.footer-apps a { text-decoration: none; }
+.footer-apps a:hover { text-decoration: underline; }
 .footer-credits { margin: 0 0 .6rem; color: var(--text-faint); font-size: .85rem; }
 .footer-credits summary { cursor: pointer; }
 .footer-credits p { margin: .4rem 0 0; }
@@ -1457,3 +1461,9 @@ mark.match { background: var(--name-bg);  color: var(--name);  font-weight: 700;
 .note-item:has(.note-part) { flex-wrap: wrap; }
 .note-part { flex: 1 1 100%; font-size: .8rem; color: var(--text-soft); }
 .note-item:has(.note-part) textarea { flex: 1 1 0; }
+
+.text-lang-switch { display: inline-flex; margin: 0 0 .6rem; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
+.text-lang-btn { font: 500 .8rem var(--font); padding: .3rem .8rem; background: transparent; color: var(--text-soft); border: 0; cursor: pointer; }
+.text-lang-btn.active { background: var(--accent); color: #fff; }
+.card-translation { margin: .5rem 0 0; font-size: .92rem; line-height: 1.5; color: var(--text-soft); text-align: start; }
+.card-translation-credit { display: block; margin-top: .2rem; font-size: .72rem; color: var(--text-faint); }

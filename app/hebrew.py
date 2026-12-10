@@ -104,11 +104,28 @@ def has_hebrew(text: str) -> bool:
 # --- Hebrew numerals (gematria) ---------------------------------------------
 
 _GEMATRIA = [
-    (400, "ת"), (300, "ש"), (200, "ר"), (100, "ק"),
-    (90, "צ"), (80, "פ"), (70, "ע"), (60, "ס"), (50, "נ"),
-    (40, "מ"), (30, "ל"), (20, "כ"), (10, "י"),
-    (9, "ט"), (8, "ח"), (7, "ז"), (6, "ו"), (5, "ה"),
-    (4, "ד"), (3, "ג"), (2, "ב"), (1, "א"),
+    (400, "ת"),
+    (300, "ש"),
+    (200, "ר"),
+    (100, "ק"),
+    (90, "צ"),
+    (80, "פ"),
+    (70, "ע"),
+    (60, "ס"),
+    (50, "נ"),
+    (40, "מ"),
+    (30, "ל"),
+    (20, "כ"),
+    (10, "י"),
+    (9, "ט"),
+    (8, "ח"),
+    (7, "ז"),
+    (6, "ו"),
+    (5, "ה"),
+    (4, "ד"),
+    (3, "ג"),
+    (2, "ב"),
+    (1, "א"),
 ]
 
 
@@ -162,7 +179,7 @@ def is_letter(char: str) -> bool:
 # Paseq (U+05C0) and sof pasuq (U+05C3) match MARKS so that stripping removes
 # them, but they are spacing punctuation rather than marks attached to a letter.
 # They must not be swallowed into a highlight, and they do end a word.
-PUNCTUATION_MARKS = frozenset("\u05C0\u05C3")
+PUNCTUATION_MARKS = frozenset("\u05c0\u05c3")
 
 
 def is_mark(char: str) -> bool:
@@ -197,9 +214,9 @@ class Word:
     __slots__ = ("end", "positions", "start", "text")
 
     def __init__(self, text: str, start: int, end: int, positions: list[int]):
-        self.text = text           # normalized (letters only, finals folded)
-        self.start = start         # raw offset of the word's first letter
-        self.end = end             # raw offset just past its last letter + marks
+        self.text = text  # normalized (letters only, finals folded)
+        self.start = start  # raw offset of the word's first letter
+        self.end = end  # raw offset just past its last letter + marks
         self.positions = positions  # raw offset of each letter in `text`
 
     def span_of(self, needle: str) -> tuple[int, int] | None:

@@ -157,8 +157,8 @@ class ChapterCommentary:
         return shape
 
 
-class _Archive:
-    """One zip of a commentary, read a book at a time, the last few kept in memory."""
+class BookArchive:
+    """One zip of books, read a book at a time, the last few kept in memory."""
 
     def __init__(self, path: Path, cache_size: int):
         self._path = path
@@ -208,9 +208,9 @@ class CommentaryStore:
             english_path: The English archive; ``info.english_path`` unless a test supplies one.
         """
         self.info = info
-        self._archive = _Archive(path or info.data_path, cache_size)
+        self._archive = BookArchive(path or info.data_path, cache_size)
         english = english_path or info.english_path
-        self._english = _Archive(english, cache_size) if english else None
+        self._english = BookArchive(english, cache_size) if english else None
 
     @property
     def books(self) -> frozenset[str]:
@@ -343,7 +343,7 @@ class RashiTranslation:
             cache_size: How many books to keep in memory.
         """
         path = path or RASHI_INFO.data_path
-        self._archive = _Archive(path, cache_size) if path.is_file() else None
+        self._archive = BookArchive(path, cache_size) if path.is_file() else None
 
     def on_chapter(self, book_en: str, chapter: int, verse_count: int) -> ChapterCommentary:
         """Rashi's English on each verse of one chapter.

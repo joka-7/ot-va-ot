@@ -89,9 +89,27 @@
       if (event.key === "Escape" && !menu.hidden) { close(); button.focus(); }
     });
   })();
+
+  // The other apps, again at the foot of the page: the header menu is out of sight once the page is
+  // scrolled. Copied from the settings list so the apps and their translated names stay in one place;
+  // a phone with one of them installed opens it from the link instead of the browser tab.
+  (function wireFooterApps() {
+    var list = document.querySelector("#footer-apps ul");
+    if (!list) return;
+    document.querySelectorAll("#settings-apps li").forEach(function (item) {
+      if (item.querySelector('a[href*="kach-mispar"]')) return; // not a study app
+      var entry = item.cloneNode(true);
+      var description = entry.querySelector(".settings-app-desc");
+      if (description) description.remove();
+      list.appendChild(entry);
+    });
+  })();
   var settingsDialog = document.getElementById("settings-dialog");
   var modeSwitch = document.getElementById("mode-switch");
   var anyOrderLabel = document.getElementById("any-order-label");
+  var searchLangField = document.getElementById("search-lang-field");
+  var searchLangSwitch = document.getElementById("search-lang-switch");
+  var niqqudBox = document.getElementById("niqqud");
   var anyOrderBox = document.getElementById("any-order");
   var scopeField = document.getElementById("scope-field");
   var scopeSelect = document.getElementById("scope");
@@ -125,6 +143,7 @@
   var lastSearchQuery = ""; // the query that produced lastSearchData, which the box may no longer show
   var lastSearchMode = "name"; // and the mode and word order it was made in
   var lastSearchAnyOrder = false;
+  var lastSearchLang = "he";
 
   // What the search box means right now: "name" (letters of a name, the app's
   // original purpose) or "text" (a word or phrase anywhere in the Tanakh).
@@ -324,6 +343,104 @@
      traditional form, e.g. "פרק ה׳"), plain digits otherwise ("Chapter 5"). */
   function localizedNumber(verse, field) {
     return locale === "he" ? verse[field + "He"] : String(verse[field]);
+  }
+
+  // A saved chapter or a note is listed by its name in the UI language. What is stored is the Hebrew
+  // reference; the chapter data (or, for a note, its position and the book list) names it in the others.
+  function savedTitle(entry) {
+    if (locale === "he") return entry.title;
+    var book = entry.data && entry.data.book;
+    var chapter = entry.data && entry.data.chapter;
+    if (!book && entry.position && readerBooks) {
+      book = readerBooks.find(function (candidate) { return candidate.he === entry.position.book; });
+      chapter = entry.position.chapter;
+    }
+    return book ? bookName({ book: book }) + " " + chapter : entry.title;
+  }
+
+  function savedTitleButton(entry) {
+    var text = savedTitle(entry);
+    return locale === "he" ? hebrewSpan("button", "reader-saved-open", text) : el("button", "reader-saved-open", text);
+  }
+
+  // Which language the text is read in, where there is a translation: the one the page is in, until
+  // the visitor picks the other, which holds until the page language changes.
+  var TEXT_LANG_KEY = "pasuk-leshem:text-lang";
+
+  function textLang() {
+    try {
+      var stored = localStorage.getItem(TEXT_LANG_KEY);
+      if (stored === "he" || stored === "en") return stored;
+    } catch (err) { /* storage blocked: the default stands */ }
+    return locale === "he" ? "he" : "en";
+  }
+
+  function setTextLang(lang) {
+    try {
+      localStorage.setItem(TEXT_LANG_KEY, lang);
+    } catch (err) { /* not remembered */ }
+  }
+
+  function forgetTextLang() {
+    try {
+      localStorage.removeItem(TEXT_LANG_KEY);
+    } catch (err) { /* nothing to forget */ }
+  }
+
+  // Hebrew | English, shown over a page that has both.
+  function textLangSwitch(onChange) {
+    var group = el("div", "text-lang-switch");
+    group.setAttribute("role", "group");
+    group.setAttribute("aria-label", t(locale, "reader.textLanguage"));
+    [["he", "עברית"], ["en", "English"]].forEach(function (option) {
+      var button = el("button", "text-lang-btn", option[1]);
+      button.type = "button";
+      var active = textLang() === option[0];
+      button.classList.toggle("active", active);
+      button.setAttribute("aria-pressed", active ? "true" : "false");
+      button.addEventListener("click", function () {
+        if (textLang() === option[0]) return;
+        setTextLang(option[0]);
+        onChange();
+      });
+      group.appendChild(button);
+    });
+    return group;
+  }
+
+  // One chapter's English, fetched once: the reader and the result cards ask for the same chapters.
+  var chapterTranslationCache = {};
+
+  function chapterTranslation(bookHe, chapter) {
+    var key = bookHe + "|" + chapter;
+    if (!chapterTranslationCache[key]) {
+      var params = new URLSearchParams({ book: bookHe, chapter: String(chapter) });
+      chapterTranslationCache[key] = apiFetch("/api/chapter/translation?" + params.toString()).then(function (response) {
+        if (!response.ok) throw new Error("translation " + response.status);
+        return response.json();
+      }).catch(function (err) {
+        delete chapterTranslationCache[key];
+        throw err;
+      });
+    }
+    return chapterTranslationCache[key];
+  }
+
+  // The English of a verse a search found, under it; a verse without one leaves the card as it was.
+  function verseTranslation(verse) {
+    if (textLang() !== "en") return null;
+    var node = el("p", "card-translation");
+    node.lang = "en";
+    node.setAttribute("dir", "ltr");
+    node.hidden = true;
+    chapterTranslation(verse.book.he, verse.chapter).then(function (loaded) {
+      var english = loaded.verses[verse.verse - 1];
+      if (!english) return;
+      node.textContent = english;
+      node.appendChild(el("span", "card-translation-credit", t(locale, "result.translationBy", { license: loaded.license || "" })));
+      node.hidden = false;
+    }).catch(function () { /* the Hebrew stands alone */ });
+    return node;
   }
 
   function bookName(verse) {
@@ -556,7 +673,18 @@
     if (note) head.appendChild(el("span", "badge badge-note", note));
     card.appendChild(head);
 
-    card.appendChild(renderVerse(verse.text, verse.highlights));
+    if (verse.lang === "en") {
+      // Found in the English: it is shown, matched, above the Hebrew verse.
+      var english = renderVerse(verse.english, verse.highlights);
+      english.lang = "en";
+      english.setAttribute("dir", "ltr");
+      card.appendChild(english);
+      card.appendChild(renderVerse(verse.text, []));
+    } else {
+      card.appendChild(renderVerse(verse.text, verse.highlights));
+      var translation = verseTranslation(verse);
+      if (translation) card.appendChild(translation);
+    }
 
     var foot = el("div", "card-foot");
     foot.appendChild(copyButton(verse));
@@ -957,6 +1085,7 @@
     examplesName.hidden = mode !== "name";
     examplesText.hidden = mode !== "text";
     anyOrderLabel.hidden = mode !== "text";
+    syncSearchLang();
     syncSearchOptions();
     if (mode === "text" && !Array.isArray(readerBooks)) loadSearchOptions();
 
@@ -983,11 +1112,14 @@
     if (!I18N.isSupported(next) || next === locale) return;
     locale = next;
     saveLocale(locale);
+    forgetTextLang();
+    forgetSearchLang();
     applyStaticTranslations();
     installHint.hidden = true;
     // Redraw the current results in the new language without a network
     // round-trip -- the data itself doesn't change, only its labels.
     if (lastSearchData) render(lastSearchData);
+    renderSavedList();
     window.dispatchEvent(new CustomEvent(LOCALE_CHANGED_EVENT, { detail: locale }));
   }
 
@@ -1392,6 +1524,7 @@
   function searchPath(query) {
     if (mode === "name") return "/api/search?names=" + encodeURIComponent(query);
     var path = "/api/phrase?q=" + encodeURIComponent(query) + "&ordered=" + (anyOrder ? "false" : "true");
+    if (searchLang() === "en") return path + "&lang=en" + (searchScope ? "&scope=" + encodeURIComponent(searchScope) : "");
     var wanted = sourcesToSearch();
     if (wanted.length) path += "&sources=" + wanted.map(function (source) { return source.id; }).join(",");
     if (wanted.length) path += "&before=" + contextBefore + "&after=" + contextAfter;
@@ -1449,6 +1582,7 @@
         lastSearchQuery = query;
         lastSearchMode = mode;
         lastSearchAnyOrder = anyOrder;
+        lastSearchLang = data.query && data.query.lang === "en" ? "en" : "he";
         render(data);
         rememberRecentSearch();
         syncSearchSaveButton();
@@ -1716,11 +1850,69 @@
 
   // The scope, "verses or also commentaries", and which commentaries: text mode only, and only
   // once /api/books has said which books there are and which sources the server offers.
+  // Outside Hebrew, a text search can look in the English translation instead of the Hebrew
+  // (`lang=en` on /api/phrase); commentaries are not searched then. Hebrew | English is chosen
+  // above the scope.
+  var SEARCH_LANG_KEY = "pasuk-leshem:search-lang";
+
+  function searchLangAvailable() {
+    return locale !== "he" && mode === "text";
+  }
+
+  function searchLang() {
+    if (!searchLangAvailable()) return "he";
+    try {
+      var stored = localStorage.getItem(SEARCH_LANG_KEY);
+      if (stored === "he" || stored === "en") return stored;
+    } catch (err) { /* storage blocked: the default stands */ }
+    return "en";
+  }
+
+  function forgetSearchLang() {
+    try {
+      localStorage.removeItem(SEARCH_LANG_KEY);
+    } catch (err) { /* nothing to forget */ }
+  }
+
+  function syncSearchLang() {
+    searchLangField.hidden = !searchLangAvailable();
+    var lang = searchLang();
+    searchLangSwitch.textContent = "";
+    if (searchLangAvailable()) {
+      var group = el("div", "text-lang-switch");
+      group.setAttribute("role", "group");
+      group.setAttribute("aria-label", t(locale, "searchLang.label"));
+      [["he", "עברית"], ["en", "English"]].forEach(function (option) {
+        var button = el("button", "text-lang-btn", option[1]);
+        button.type = "button";
+        button.classList.toggle("active", lang === option[0]);
+        button.setAttribute("aria-pressed", lang === option[0] ? "true" : "false");
+        button.addEventListener("click", function () {
+          if (searchLang() === option[0]) return;
+          try { localStorage.setItem(SEARCH_LANG_KEY, option[0]); } catch (err) { /* not remembered */ }
+          syncSearchLang();
+          syncSearchOptions();
+          if (lastSearchData && lastSearchMode === "text") runSearch(input.value);
+        });
+        group.appendChild(button);
+      });
+      searchLangSwitch.appendChild(group);
+    }
+    var english = lang === "en";
+    input.setAttribute("dir", english ? "ltr" : "rtl");
+    if (mode === "text") {
+      input.placeholder = english ? t(locale, "search.placeholderEn") : t(locale, "search.placeholder.text");
+    }
+    niqqudBox.hidden = english;
+    examplesText.hidden = mode !== "text" || english;
+  }
+
   function syncSearchOptions() {
     var ready = mode === "text" && Array.isArray(readerBooks);
     scopeField.hidden = !ready;
-    lookInField.hidden = !ready || !searchSources.length;
-    sourcesBox.hidden = !ready || !searchSources.length || lookIn !== "both";
+    var verses = searchLang() === "en"; // commentaries are searched in Hebrew only
+    lookInField.hidden = !ready || !searchSources.length || verses;
+    sourcesBox.hidden = !ready || !searchSources.length || lookIn !== "both" || verses;
     contextControls.hidden = sourcesBox.hidden;
     if (!ready) return;
     populateScope();
@@ -2526,7 +2718,7 @@
       var note = notes[key];
       var first = note.items[0].text;
       var row = el("div", "reader-saved-row");
-      var open = hebrewSpan("button", "reader-saved-open", note.title);
+      var open = savedTitleButton(note);
       open.type = "button";
       var excerpt = first.length > 60 ? first.slice(0, 60) + "…" : first;
       if (note.items.length > 1) excerpt += " · " + t(locale, "reader.noteMore", { n: note.items.length - 1 });
@@ -2803,7 +2995,7 @@
       panel.appendChild(el("p", "reader-saved-heading", t(locale, group[0])));
       var rows = chosen.map(function (item) {
         var row = el("div", "reader-saved-row");
-        var opener = hebrewSpan("button", "reader-saved-open", item.title);
+        var opener = savedTitleButton(item);
         opener.type = "button";
         opener.addEventListener("click", function () { open(item); });
         var remove = el("button", "reader-saved-remove", "✕");
@@ -2906,7 +3098,7 @@
   function searchItem(kept) {
     var query = lastSearchQuery;
     return {
-      id: "search|" + lastSearchMode + "|" + (lastSearchAnyOrder ? 1 : 0) + "|" + query,
+      id: "search|" + lastSearchMode + "|" + (lastSearchAnyOrder ? 1 : 0) + "|" + lastSearchLang + "|" + query,
       kind: "search",
       kept: kept,
       title: query,
@@ -2914,6 +3106,7 @@
       query: query,
       mode: lastSearchMode,
       anyOrder: lastSearchAnyOrder,
+      lang: lastSearchLang,
       data: lastSearchData,
     };
   }
@@ -3003,6 +3196,7 @@
     lastSearchQuery = item.query;
     lastSearchMode = item.mode;
     lastSearchAnyOrder = item.anyOrder;
+    lastSearchLang = item.lang === "en" ? "en" : "he";
     searchShowingSaved = true;
     // No "#q=": back, forward or a reload would run that search live and replace the saved copy.
     searchHash = "";
@@ -3429,9 +3623,27 @@
     readerPageEl.appendChild(fold);
   }
 
+  // Where the chapter has an English translation, a switch between it and the Hebrew; the
+  // English replaces each verse while it is chosen. A chapter without one stays in Hebrew.
+  function showEnglishText(data) {
+    chapterTranslation(data.book.he, data.chapter).then(function (loaded) {
+      if (readerData !== data || !loaded.verses.some(Boolean)) return;
+      readerPageEl.insertBefore(textLangSwitch(function () { renderReaderChapter(data); }), readerPageEl.firstChild);
+      if (textLang() !== "en") return;
+      loaded.verses.forEach(function (english, index) {
+        var node = readerPageEl.querySelector('.reader-verse[data-verse="' + (index + 1) + '"] .verse');
+        if (!english || !node) return;
+        node.textContent = english;
+        node.lang = "en";
+        node.setAttribute("dir", "ltr");
+      });
+      readerPageEl.appendChild(el("p", "attribution", t(locale, "reader.translationCredit", { license: loaded.license || "" })));
+    }).catch(function () { /* the Hebrew stays, as it came with the page */ });
+  }
+
   function renderReaderChapter(data) {
     readerPageEl.textContent = "";
-    readerCitationEl.textContent = data.ref;
+    readerCitationEl.textContent = savedTitle({ title: data.ref, data: data });
     if (readerShowingSaved) readerPageEl.appendChild(el("p", "attribution", t(locale, "reader.savedCopy")));
     var withRashi = readerCommentaryChoice.indexOf("rashi") !== -1;
     var bodies = {};
@@ -3448,6 +3660,7 @@
       readerPageEl.appendChild(row);
     });
     showReaderCommentaries(data, bodies);
+    showEnglishText(data);
     appendStudyLinks("tanakh", data);
     // Redrawn for Rashi or a language switch: keep the mark, without scrolling again.
     if (readerRange) markReaderRange(data);

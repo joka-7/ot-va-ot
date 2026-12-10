@@ -18,7 +18,7 @@ class TestCleanRashiComment:
     def test_strips_disallowed_tags(self):
         """Only the tag itself is stripped, like any HTML-tag removal -- its
         text content is kept, same as a comment's other running text."""
-        assert clean_rashi_comment('<i>alert</i><b>שלום</b>') == "alert<b>שלום</b>"
+        assert clean_rashi_comment("<i>alert</i><b>שלום</b>") == "alert<b>שלום</b>"
 
     def test_collapses_whitespace(self):
         assert clean_rashi_comment("שלום   \n  עולם") == "שלום עולם"
