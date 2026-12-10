@@ -452,6 +452,53 @@ class ChatBody(BaseModel):
     history: list[ChatTurn] = Field(min_length=1, max_length=ai.MAX_HISTORY_TURNS)
 
 
+class AnalyzeResultItem(BaseModel):
+    """A verse the visitor ticked: where it is and its text."""
+
+    model_config = ConfigDict(str_max_length=2000)
+
+    citation: str = ""
+    text: str = ""
+
+
+class AnalyzeGroup(BaseModel):
+    """One search's query and the verses of it that were ticked."""
+
+    model_config = ConfigDict(str_max_length=2000)
+
+    query: str
+    results: list[AnalyzeResultItem] = Field(
+        default_factory=list, max_length=ai.MAX_RESULTS_PER_GROUP
+    )
+
+
+class AnalyzeBody(BaseModel):
+    """One analysis turn: the ticked verses, the UI locale and any follow-up history.
+
+    Unknown fields are rejected so that a client can never hand this server a key.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    groups: list[AnalyzeGroup] = Field(min_length=1, max_length=ai.MAX_GROUPS)
+    locale: str = "he"
+    history: list[ChatTurn] = Field(default_factory=list, max_length=ai.MAX_HISTORY_TURNS)
+
+
+@app.post("/api/analyze/prompt")
+def analyze_prompt_endpoint(body: AnalyzeBody) -> dict[str, Any]:
+    """The exact prompt for finding a connection between verses, for the browser to send.
+
+    No model call and no key: the browser calls the vendor directly (see app/ai.py).
+    """
+    prompt = ai.build_analysis_prompt(
+        [group.model_dump() for group in body.groups],
+        body.locale,
+        [turn.model_dump() for turn in body.history],
+    )
+    return {"system": prompt.system, "messages": prompt.messages}
+
+
 @app.post("/api/chat/prompt")
 def chat_prompt_endpoint(body: ChatBody) -> dict[str, Any]:
     """The exact prompt for a chat, for the browser to send with the visitor's own key.
