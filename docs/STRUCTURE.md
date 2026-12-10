@@ -77,6 +77,7 @@ ot-va-ot/
 ├── frontend/                         # Frontend/
 │   ├── src/
 │   │   ├── browserAi.ts
+│   │   ├── currentConfig.ts
 │   │   └── main.tsx
 │   ├── .gitignore
 │   ├── .prettierrc
@@ -115,7 +116,7 @@ ot-va-ot/
 │   ├── vendor/
 │   │   └── model-picker/
 │   │       ├── browser-ai.js
-│   │       ├── chunk-config.js
+│   │       ├── chunk-currentConfig.js
 │   │       ├── main.css
 │   │       └── main.js
 │   ├── app.js

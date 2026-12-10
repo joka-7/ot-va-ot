@@ -16,13 +16,13 @@
 import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
-  loadConfig,
   saveConfig,
   loadExternalChatFavorite,
   saveExternalChatFavorite,
   type AgentConfig,
   type ExternalChatProviderId,
 } from "modeldispatcher-browser-agent";
+import { loadCurrentConfig } from "./currentConfig";
 import { ModelPicker, type Locale } from "modeldispatcher-react-ui";
 import "modeldispatcher-react-ui/styles.css";
 
@@ -41,7 +41,7 @@ function readInitialLocale(): Locale {
 
 function Picker(): JSX.Element {
   const [locale, setLocale] = useState<Locale>(readInitialLocale);
-  const [config, setConfig] = useState<AgentConfig>(() => loadConfig(undefined, CONFIG_KEYS));
+  const [config, setConfig] = useState<AgentConfig>(() => loadCurrentConfig(CONFIG_KEYS));
   const [favorite, setFavorite] = useState<ExternalChatProviderId | null>(() =>
     loadExternalChatFavorite(undefined, FAVORITE_KEY),
   );
