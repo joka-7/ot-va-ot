@@ -208,7 +208,7 @@ async function V(t, e, o = {}) {
     }
   throw new g(a);
 }
-const Z = { config: "pasuk-leshem:ai-config" }, tt = 500;
+const Z = { config: "pasuk-leshem:ai-config" }, tt = 4e3;
 class l extends Error {
   constructor(o, n) {
     super(n);
