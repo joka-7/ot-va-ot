@@ -4194,9 +4194,23 @@
     }).catch(function () { /* the Hebrew stays, as it came with the page */ });
   }
 
+  // Where the open chapter sits in its book and how much there is to read, as a quiet line.
+  function positionNote(data) {
+    var info = readerBookInfo(data.book.he);
+    var parts = [];
+    if (info && info.chapters) parts.push(t(locale, "reader.position.chapter", { n: data.chapter, total: info.chapters }));
+    parts.push(t(locale, "reader.position.verses", { n: data.verses.length }));
+    var words = data.verses.reduce(function (sum, verse) {
+      return sum + verse.text.split(/\s+/).filter(Boolean).length;
+    }, 0);
+    if (words) parts.push(t(locale, "reader.position.words", { n: words }));
+    return el("p", "reader-position", parts.join(" · "));
+  }
+
   function renderReaderChapter(data) {
     readerPageEl.textContent = "";
     readerCitationEl.textContent = savedTitle({ title: data.ref, data: data });
+    readerPageEl.appendChild(positionNote(data));
     if (readerShowingSaved) readerPageEl.appendChild(el("p", "attribution", t(locale, "reader.savedCopy")));
     var withRashi = readerCommentaryChoice.indexOf("rashi") !== -1;
     var bodies = {};
