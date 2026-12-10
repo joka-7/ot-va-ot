@@ -298,8 +298,8 @@ class TestHighlights:
         for verse in result["names"][0]["letterMatch"]["verses"]:
             kinds = {h["kind"]: h for h in verse["highlights"]}
             text = verse["text"]
-            assert normalize(text[kinds["first"]["start"]:kinds["first"]["end"]]) == "א"
-            assert normalize(text[kinds["last"]["start"]:kinds["last"]["end"]]) == "מ"
+            assert normalize(text[kinds["first"]["start"] : kinds["first"]["end"]]) == "א"
+            assert normalize(text[kinds["last"]["start"] : kinds["last"]["end"]]) == "מ"
 
     def test_highlights_are_sorted_and_within_bounds(self, corpus):
         result = search(corpus, [Name.parse("שרה")])
@@ -314,7 +314,7 @@ class TestHighlights:
         for verse in result["names"][0]["exactWord"]["verses"]:
             spans = [h for h in verse["highlights"] if h["kind"] == "name"]
             assert spans
-            assert all(normalize(verse["text"][h["start"]:h["end"]]) == "אברהמ" for h in spans)
+            assert all(normalize(verse["text"][h["start"] : h["end"]]) == "אברהמ" for h in spans)
 
 
 class TestLimits:

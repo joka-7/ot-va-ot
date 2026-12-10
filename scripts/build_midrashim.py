@@ -230,11 +230,7 @@ SPECS: dict[str, MidrashSpec] = {
         ),
         MidrashSpec(
             "tanchuma",
-            (
-                Source(
-                    "Midrash Tanchuma", "תנחומא", _parasha_names(), node_books=_parasha_books()
-                ),
-            ),
+            (Source("Midrash Tanchuma", "תנחומא", _parasha_names(), node_books=_parasha_books()),),
             PUBLIC,
         ),
     )
@@ -386,9 +382,7 @@ def build(spec: MidrashSpec, tanakh: dict[str, Any], links: Sequence[Link]) -> l
         for book in tanakh["books"]
         if book["en"] in TORAH_BOOKS
     }
-    found: dict[tuple[str, int, int], dict[tuple[int, int, str, int, int], str]] = defaultdict(
-        dict
-    )
+    found: dict[tuple[str, int, int], dict[tuple[int, int, str, int, int], str]] = defaultdict(dict)
     licenses = set()
     for position, source in enumerate(spec.sources):
         text, source_license = chosen_text(source, spec.allowed_licenses)
