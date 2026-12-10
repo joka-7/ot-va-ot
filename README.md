@@ -504,6 +504,11 @@ shows again with no connection, and the mode switches to the one it was made in;
 searches are kept as well (the same number of searches and of chapters are counted apart),
 and the file is `search_<date><time>.html`. The two tabs have separate lists.
 
+
+## Position line
+
+Under the title of an open chapter the reader shows a quiet line (`positionNote` in `static/app.js`, `.reader-position`): "Chapter n of N · V verses · W words" (the book's chapter count comes from `/api/read/books`). Outside Hebrew the header title, and on a narrow screen the logo, are set smaller (`html:not([lang="he"])` rules in `static/styles.css`) so they keep clear of the buttons on both sides.
+
 ## AI chat
 
 A chat button in the header (beside the apps menu) opens a conversation with a language model, from any tab: about the chapter open in the reader, about a passage you selected, or about what to search for. An answer can end with search suggestions, each a button that runs that text search.
