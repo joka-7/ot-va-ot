@@ -1,9 +1,9 @@
-"""AI chat: the prompt for a free conversation about what the visitor is studying.
+"""AI: the prompts for a free chat and for finding connections across search results.
 
 Optional feature layered on top of the search and the reader. This server never
 calls an AI model and never holds a key: the visitor's browser asks
-``POST /api/chat/prompt`` for the prompt built here, then sends it to the vendor
-with the visitor's own key (frontend/src/browserAi.ts, on
+``POST /api/chat/prompt`` (or ``/api/analyze/prompt``) for the prompt built here, then
+sends it to the vendor with the visitor's own key (frontend/src/browserAi.ts, on
 modeldispatcher-browser-agent). So the operator never sees a visitor's key or the
 model's answer, and the prompt stays defined in one place.
 """
@@ -11,6 +11,7 @@ model's answer, and the prompt stays defined in one place.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Any
 
 # The exchange is resent in full on every turn, so this bounds how much of it keeps growing with the
 # prompt. Re-checked here, not just trusted from the request body's own limit in app/main.py.
@@ -27,6 +28,27 @@ SEARCH_MARKER = "SEARCH:"
 MAX_SUGGESTED_SEARCHES = 3
 
 _LANGUAGE_NAMES = {"he": "Hebrew", "en": "English", "fr": "French"}
+
+# The most search groups and, in each, verses an analysis prompt carries; the browser lets the
+# visitor tick at most this many verses in all, and the server enforces it again.
+MAX_GROUPS = 5
+MAX_RESULTS_PER_GROUP = 15
+VERSE_WORD_CAP = 60
+
+_ANALYSIS_SYSTEM_PROMPT = (
+    "You are a study companion for the Tanakh. The user ran a search for one or more "
+    "names, words or phrases (up to {max_groups} at once) and picked some of the verses "
+    "found. Given only the verses below (a citation plus the verse), find what connects "
+    "them: a shared story or theme, the same person or place, a quoted or echoed phrase, "
+    "a law and its application, a prophecy and its fulfilment, or a plausible reason "
+    "someone would search these together. With a single search term, look for a pattern "
+    "across its own different occurrences instead. Be concrete and point to the book, "
+    "chapter and verse you mean. If the verses genuinely show no connection or pattern, "
+    "say so plainly rather than inventing one. Keep the whole answer under roughly 180 "
+    "words. The verse text itself stays in Hebrew exactly as given; write your own "
+    "analysis in {language}. Plain prose only -- the app displays this as plain text "
+    "verbatim, so no markdown (no **bold**, no list markers, no # headings)."
+)
 
 _CHAT_SYSTEM_PROMPT = (
     "You are a study companion for the Tanakh, inside an app that searches every verse "
@@ -113,5 +135,64 @@ def build_chat_prompt(
             marker=SEARCH_MARKER,
             language=language,
         ),
+        messages=messages,
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class AnalysisPrompt:
+    """Everything a model needs for one analysis turn, vendor-neutral.
+
+    ``messages`` is the conversation after the system prompt: the formatted search groups as the
+    first user turn, then any follow-up history.
+    """
+
+    system: str
+    messages: list[dict[str, str]]
+
+
+def _format_groups(groups: list[dict[str, Any]]) -> str:
+    """Each group's query and chosen verses as plain text for the prompt."""
+    blocks = []
+    for group in groups[:MAX_GROUPS]:
+        lines = [f"Query: {group.get('query', '')}"]
+        for result in group.get("results", [])[:MAX_RESULTS_PER_GROUP]:
+            verse = _cap_words(result.get("text", ""), VERSE_WORD_CAP)
+            lines.append(f"- ({result.get('citation', '')}) {verse}".strip())
+        blocks.append("\n".join(lines))
+    return "\n\n".join(blocks)
+
+
+def build_analysis_prompt(
+    groups: list[dict[str, Any]],
+    locale: str = "he",
+    history: list[dict[str, str]] | None = None,
+) -> AnalysisPrompt:
+    """Build the prompt for finding what connects the chosen verses of some searches.
+
+    Pure: no keys, no network. ``POST /api/analyze/prompt`` returns this to the browser.
+
+    Args:
+        groups: ``{"query", "results": [{"citation", "text"}]}`` for each search; only the first
+            ``MAX_GROUPS`` groups and ``MAX_RESULTS_PER_GROUP`` verses of each are used.
+        locale: ``he``, ``en`` or ``fr``; anything else is answered in Hebrew.
+        history: A follow-up conversation about an earlier answer, starting with that answer;
+            only the first ``MAX_HISTORY_TURNS`` turns are used. Any role other than
+            ``"assistant"`` is sent as ``"user"``.
+
+    Returns:
+        The system prompt and the messages to send.
+    """
+    language = _LANGUAGE_NAMES.get(locale, _LANGUAGE_NAMES["he"])
+    messages = [{"role": "user", "content": _format_groups(groups)}]
+    messages.extend(
+        {
+            "role": "assistant" if turn.get("role") == "assistant" else "user",
+            "content": turn.get("content", ""),
+        }
+        for turn in (history or [])[:MAX_HISTORY_TURNS]
+    )
+    return AnalysisPrompt(
+        system=_ANALYSIS_SYSTEM_PROMPT.format(max_groups=MAX_GROUPS, language=language),
         messages=messages,
     )
