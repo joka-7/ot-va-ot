@@ -368,11 +368,12 @@
   var TEXT_LANG_KEY = "pasuk-leshem:text-lang";
 
   function textLang() {
+    if (locale === "he") return "he";
     try {
       var stored = localStorage.getItem(TEXT_LANG_KEY);
       if (stored === "he" || stored === "en") return stored;
     } catch (err) { /* storage blocked: the default stands */ }
-    return locale === "he" ? "he" : "en";
+    return "en";
   }
 
   function setTextLang(lang) {
@@ -4177,6 +4178,7 @@
   // Where the chapter has an English translation, a switch between it and the Hebrew; the
   // English replaces each verse while it is chosen. A chapter without one stays in Hebrew.
   function showEnglishText(data) {
+    if (locale === "he") return;
     chapterTranslation(data.book.he, data.chapter).then(function (loaded) {
       if (readerData !== data || !loaded.verses.some(Boolean)) return;
       readerPageEl.insertBefore(textLangSwitch(function () { renderReaderChapter(data); }), readerPageEl.firstChild);
