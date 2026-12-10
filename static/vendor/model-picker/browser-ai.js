@@ -300,7 +300,7 @@ async function mt(t, e, o = fetch) {
   const a = { ...t, providers: r };
   return x(a, void 0, e), a;
 }
-const E = { config: "pasuk-leshem:ai-config" }, dt = 500;
+const E = { config: "pasuk-leshem:ai-config" }, dt = 4e3;
 class l extends Error {
   constructor(o, n) {
     super(n);

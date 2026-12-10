@@ -23,8 +23,11 @@ import { isModelGone, refreshModels } from "./modelDiscovery";
 /** The localStorage key the picker (main.tsx) writes the visitor's config to. */
 const CONFIG_KEYS = { config: "pasuk-leshem:ai-config" };
 
-/** Same cap the server used when it made these calls (app/ai.py). */
-const MAX_TOKENS = 500;
+/**
+ * Gemini 2.5 counts its hidden "thinking" tokens against this cap, so 500 (what the server used, app/ai.py)
+ * cut answers off mid-sentence. The prompt still asks for a short answer.
+ */
+const MAX_TOKENS = 4000;
 
 /** A failure app.js can show: `code` matches its `connections.error.code.*` keys. */
 export class BrowserAiError extends Error {
