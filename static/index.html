@@ -408,6 +408,11 @@
         <h2 data-i18n="chat.heading">שיחה עם ה-AI</h2>
         <button type="submit" class="dialog-close" data-i18n-aria-label="settings.close" aria-label="סגירה">✕</button>
       </div>
+      <div class="ai-chat-tools">
+        <button type="button" class="copy" id="ai-chat-save" aria-pressed="false" data-i18n="chat.save">שמירת השיחה</button>
+        <button type="button" class="copy" id="ai-chat-saved-toggle" data-i18n="chat.savedList">שיחות שמורות</button>
+      </div>
+      <div class="ai-chat-saved" id="ai-chat-saved" hidden></div>
       <div class="ai-chat-messages" id="ai-chat-messages"></div>
       <div class="ai-chat-composer">
         <textarea
