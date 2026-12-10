@@ -336,6 +336,8 @@ body {
   margin-bottom: .6rem;
 }
 .settings-head h2 { margin: 0; font-family: var(--font-verse); font-size: 1.2rem; }
+.ai-chat-tools { display: flex; gap: .5rem; flex-wrap: wrap; margin-bottom: .6rem; }
+.ai-chat-saved { max-height: 50vh; overflow-y: auto; }
 .dialog-close {
   background: var(--surface-2);
   border: 1px solid var(--line);

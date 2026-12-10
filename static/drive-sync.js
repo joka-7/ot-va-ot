@@ -29,7 +29,7 @@
   var NAME_PATTERN = /^item-[0-9a-f]{40}$/;
   var TOMBSTONE_MS = 90 * 24 * 60 * 60 * 1000;
   var CHANGE_DELAY_MS = 5000;
-  var STALE_MS = 5 * 60 * 1000;
+  var STALE_MS = 60 * 1000;
   var PARALLEL = 4;
 
   function SyncError(code, message) {
