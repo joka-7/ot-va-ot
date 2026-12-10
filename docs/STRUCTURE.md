@@ -78,7 +78,8 @@ ot-va-ot/
 │   ├── src/
 │   │   ├── browserAi.ts
 │   │   ├── currentConfig.ts
-│   │   └── main.tsx
+│   │   ├── main.tsx
+│   │   └── modelDiscovery.ts
 │   ├── .gitignore
 │   ├── .prettierrc
 │   ├── README.md                     # Frontend/
