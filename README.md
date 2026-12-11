@@ -507,7 +507,7 @@ and the file is `search_<date><time>.html`. The two tabs have separate lists.
 
 ## Position line
 
-Under the title of an open chapter the reader shows a quiet line (`positionNote` in `static/app.js`, `.reader-position`): "Chapter n of N · V verses · W words · a reading time (words / 150 a minute) · n of N learned" (once a chapter of the book is marked learned; the "הצג מספרים" checkbox in the settings, `pasuk-leshem:show-numbers`, on by default, hides the line) (the book's chapter count comes from `/api/read/books`). Outside Hebrew the header title, and on a narrow screen the logo, are set smaller (`html:not([lang="he"])` rules in `static/styles.css`) so they keep clear of the buttons on both sides.
+Under the title of an open chapter the reader shows a quiet line (`positionNote` in `static/app.js`, `.reader-position`): "Chapter n of N · V verses · W words · a reading time (words / 150 a minute) · n of N learned" (once a chapter of the book is marked learned; the "הצג מספרים" checkbox in the settings, `pasuk-leshem:show-numbers`, on by default, hides the line) (the book's chapter count comes from `/api/read/books`). Outside Hebrew the header title, and on a narrow screen the logo, are set smaller (`html:not([lang="he"])` rules in `static/styles.css`) so they keep clear of the buttons on both sides. The line also shows a learning streak ("n-day streak", from the dates of the learned marks, once it is two days or more) and, while scrolling, the reading time left (`updateReaderProgress`); a thin bar at the top of the screen (`.reader-progress`) shows how far down the page the visitor has come. Both follow the same checkbox.
 
 ## AI chat
 
