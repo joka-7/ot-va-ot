@@ -511,6 +511,8 @@ Under the title of an open chapter the reader shows a quiet line (`positionNote`
 
 In the reader a "search this book" box (`#reader-search-form`) runs the text search with its scope set to the open book.
 
+An ⓘ button in the reader (`#reader-info`, `renderReaderInfo` in `static/app.js`) opens a dialog with the numbers of what is on screen (the open book: section, chapters, verses in the chapter) and of the whole Tanakh by section (39 books, 929 chapters), from `/api/books`.
+
 ## AI chat
 
 A chat button in the header (beside the apps menu) opens a conversation with a language model, from any tab: about the chapter open in the reader, about a passage you selected, or about what to search for. An answer can end with search suggestions, each a button that runs that text search.
