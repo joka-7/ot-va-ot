@@ -4123,6 +4123,57 @@
     return null;
   }
 
+  // What is on screen, in numbers: the open book and chapter, then the whole Tanakh by section.
+  // Everything comes from /api/books, which the reader already holds.
+  var readerInfoDialog = document.getElementById("reader-info-dialog");
+  var readerInfoBody = document.getElementById("reader-info-body");
+
+  function infoLine(label, value) {
+    var line = el("p", "reader-info-line");
+    line.appendChild(el("strong", null, label + ": "));
+    line.appendChild(document.createTextNode(value));
+    return line;
+  }
+
+  function renderReaderInfo() {
+    readerInfoBody.textContent = "";
+    var book = readerData ? readerBookInfo(readerData.book.he) : null;
+    if (book) {
+      readerInfoBody.appendChild(el("h3", null, book[locale] || book.he));
+      readerInfoBody.appendChild(infoLine(t(locale, "info.section"), sectionName(book.section)));
+      readerInfoBody.appendChild(infoLine(t(locale, "info.chapters"), String(book.chapters)));
+      readerInfoBody.appendChild(infoLine(t(locale, "info.versesInChapter"), String(readerData.verses.length)));
+    }
+    if (!readerBooks) return;
+    readerInfoBody.appendChild(el("h3", null, t(locale, "info.tanakh")));
+    var chapters = readerBooks.reduce(function (sum, item) { return sum + item.chapters; }, 0);
+    readerInfoBody.appendChild(el("p", "reader-info-line", t(locale, "info.tanakhTotal", { books: readerBooks.length, chapters: chapters })));
+    var sections = [];
+    readerBooks.forEach(function (item) {
+      var group = sections.filter(function (entry) { return entry.name === item.section; })[0];
+      if (!group) {
+        group = { name: item.section, books: [] };
+        sections.push(group);
+      }
+      group.books.push(item);
+    });
+    sections.forEach(function (section) {
+      var fold = el("details", "reader-info-section");
+      fold.appendChild(el("summary", null, sectionName(section.name) + " · " + section.books.length));
+      var list = el("ul", "reader-info-list");
+      section.books.forEach(function (item) {
+        list.appendChild(el("li", null, (item[locale] || item.he) + " — " + t(locale, "info.chaptersCount", { n: item.chapters })));
+      });
+      fold.appendChild(list);
+      readerInfoBody.appendChild(fold);
+    });
+  }
+
+  document.getElementById("reader-info").addEventListener("click", function () {
+    renderReaderInfo();
+    readerInfoDialog.showModal();
+  });
+
   // A link from a search result to its verse in the chapter.
   function readerLink(verse) {
     var position = { book: verse.book.he, chapter: verse.chapter, verse: verse.verse };

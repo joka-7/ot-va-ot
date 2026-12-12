@@ -1618,3 +1618,8 @@ mark.match { background: var(--name-bg);  color: var(--name);  font-weight: 700;
 .reader-search { display: flex; gap: .5rem; align-items: stretch; }
 .reader-search .input { flex: 1 1 auto; min-width: 0; }
 .reader-search .copy { margin: 0; }
+.reader-info-body h3 { margin: 1rem 0 .4rem; font-size: 1rem; }
+.reader-info-line { margin: .2rem 0; }
+.reader-info-section { margin: .3rem 0; }
+.reader-info-section summary { cursor: pointer; font-weight: 600; }
+.reader-info-list { margin: .3rem 0 .5rem; padding-inline-start: 1.2rem; color: var(--text-soft); }
