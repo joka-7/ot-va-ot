@@ -368,7 +368,7 @@
   // the visitor picks the other, which holds until the page language changes.
   var SHOW_NUMBERS_KEY = "pasuk-leshem:show-numbers";
 
-  // The numbers under a chapter's title (place, size, reading time) can be switched off in the settings.
+  // The numbers under a chapter's title (place, size) can be switched off in the settings.
   function showNumbers() {
     try {
       return localStorage.getItem(SHOW_NUMBERS_KEY) === "1";
@@ -4299,7 +4299,6 @@
     }, 0);
     if (words) {
       parts.push(t(locale, "reader.position.words", { n: words }));
-      parts.push(t(locale, "reader.position.minutes", { n: Math.max(1, Math.round(words / 150)) })); // a careful pace
     }
     var learned = learnedIn(data.book.he);
     if (learned && info && info.chapters) parts.push(t(locale, "reader.position.learned", { n: learned, total: info.chapters }));
@@ -4307,8 +4306,6 @@
     if (streak >= 2) parts.push(t(locale, "reader.position.streak", { n: streak }));
     if (!parts.length) return null;
     var note = el("p", "reader-position", parts.join(" · "));
-    note.dataset.words = String(words || 0);
-    note.appendChild(el("span", "reader-left"));
     return note;
   }
 
@@ -4338,8 +4335,8 @@
     return streak;
   }
 
-  // A thin bar at the top of the screen showing how far down the open page the visitor is, and the
-  // reading time left in the position line. Both follow the "show numbers" setting.
+  // A thin bar at the top of the screen showing how far down the open page the visitor is. It follows
+  // the "show numbers" setting.
   var readerProgressEl = el("div", "reader-progress");
   readerProgressEl.hidden = true;
   document.body.appendChild(readerProgressEl);
@@ -4347,21 +4344,13 @@
 
   function updateReaderProgress() {
     readerProgressFrame = 0;
-    var note = readerPageEl.querySelector(".reader-position");
     var rect = readerPageEl.getBoundingClientRect();
     var active = !readerEl.hidden && showNumbers() && !!readerData && rect.height > window.innerHeight;
     readerProgressEl.hidden = !active;
-    var left = note && note.querySelector(".reader-left");
-    if (!active) {
-      if (left) left.textContent = "";
-      return;
-    }
+    if (!active) return;
     // How much of the page has come into view so far: its bottom edge on screen counts as read.
     var fraction = Math.min(1, Math.max(0, (window.innerHeight - rect.top) / rect.height));
     readerProgressEl.style.setProperty("--p", fraction.toFixed(3));
-    if (!left) return;
-    var minutesLeft = Math.round((Number(note.dataset.words) * (1 - fraction)) / 150);
-    left.textContent = fraction > 0.02 && minutesLeft >= 1 ? " · " + t(locale, "reader.position.left", { n: minutesLeft }) : "";
   }
 
   window.addEventListener(
