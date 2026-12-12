@@ -183,6 +183,12 @@
           <select class="select reader-book" id="reader-book" data-i18n-aria-label="reader.book" aria-label="ספר"></select>
           <select class="select reader-chapter" id="reader-chapter" data-i18n-aria-label="reader.chapter" aria-label="פרק"></select>
         </div>
+        <form class="reader-row reader-search" id="reader-search-form" role="search" autocomplete="off">
+          <input class="input" id="reader-search-input" type="search" dir="rtl" required
+            data-i18n-aria-label="reader.searchLabel" aria-label="חיפוש בספר"
+            data-i18n-placeholder="reader.searchPlaceholder" placeholder="חפשו בספר זה">
+          <button type="submit" class="copy" data-i18n="reader.searchButton">חיפוש</button>
+        </form>
       </div>
       <div class="reader-nav">
         <button type="button" class="copy reader-prev" data-i18n="reader.previous">הקודם</button>

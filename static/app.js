@@ -3300,7 +3300,28 @@
     appendLimited(panel, rows, "notes", renderSavedList);
   }
 
+  // Searching inside the open book: the text search, limited to this book.
+  var readerSearchForm = document.getElementById("reader-search-form");
+  var readerSearchInput = document.getElementById("reader-search-input");
+
+  readerSearchForm.addEventListener("submit", function (event) {
+    event.preventDefault();
+    var query = readerSearchInput.value.trim();
+    if (!query || !readerData) return;
+    setMode("text");
+    searchScope = readerData.book.he;
+    scopeSelect.value = searchScope;
+    saveSearchChoices();
+    syncSearchOptions();
+    runSearch(query);
+  });
+
+  function syncReaderSearch() {
+    readerSearchForm.hidden = !readerData;
+  }
+
   function syncSaveButton() {
+    syncReaderSearch();
     syncDoneButton();
     syncNoteBox();
     syncSteinsaltzLink();
