@@ -1626,8 +1626,8 @@ mark.match { background: var(--name-bg);  color: var(--name);  font-weight: 700;
 
 /* On a phone the title gets its own line and the icons sit under it, so a long name is never squeezed. */
 @media (max-width: 560px) {
-  .reader-head { flex-wrap: wrap; }
-  .reader-citation { flex: 1 1 100%; }
-  .reader-icons:not([hidden]) { flex: 1 1 100%; margin-inline-start: 0; }
-  .reader-icons .ibtn { width: 40px; height: 40px; }
+  .reader-head { gap: .35rem; }
+  .reader-citation { font-size: 1rem; overflow-wrap: anywhere; }
+  .reader-icons:not([hidden]) { gap: .2rem; }
+  .reader-icons .ibtn { width: 34px; height: 34px; }
 }
