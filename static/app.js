@@ -214,6 +214,22 @@
     return node;
   }
 
+  // The credit lines under a page sit behind one "credits" button instead of showing as open text.
+  function creditsFold(className) {
+    var fold = el("details", className);
+    fold.appendChild(el("summary", null, t(locale, "footer.creditsTitle")));
+    return fold;
+  }
+
+  function pageCredits(page) {
+    var fold = page.querySelector(".credit-fold");
+    if (!fold) {
+      fold = creditsFold("credit-fold");
+      page.appendChild(fold);
+    }
+    return fold;
+  }
+
   /*
    * A run of Hebrew text (a book name, the verse itself) embedded inside a
    * page that may currently be laid out left-to-right. Isolating it keeps the
@@ -4200,7 +4216,7 @@
         node.lang = "en";
         node.setAttribute("dir", "ltr");
       });
-      readerPageEl.appendChild(el("p", "attribution", t(locale, "reader.translationCredit", { license: loaded.license || "" })));
+      pageCredits(readerPageEl).appendChild(el("p", "attribution", t(locale, "reader.translationCredit", { license: loaded.license || "" })));
     }).catch(function () { /* the Hebrew stays, as it came with the page */ });
   }
 
