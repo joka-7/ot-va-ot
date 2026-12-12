@@ -3037,15 +3037,6 @@
 
   // Steinsaltz's commentary is on Sefaria's site but not in the open data we copy, so the
   // chapter links to it there (every book of the Tanakh has one).
-  function syncSteinsaltzLink() {
-    var link = document.getElementById("reader-steinsaltz");
-    link.hidden = !readerData;
-    if (!readerData) return;
-    var book = readerData.book.en.replace(/ /g, "_");
-    link.href = "https://www.sefaria.org.il/Steinsaltz_on_" + book + "." + readerData.chapter + "?lang=he";
-    link.title = t(locale, "reader.steinsaltz");
-  }
-
   // --- Notes: a few words on a page, in this browser only ---------------------------------------
   //
   // Kept apart from the saved and recent pages, so a note needs no save and outlives their limits: a map
@@ -3324,7 +3315,6 @@
     syncReaderSearch();
     syncDoneButton();
     syncNoteBox();
-    syncSteinsaltzLink();
     readerSaveBtn.disabled = !readerData;
     readerDownloadBtn.disabled = !readerData;
     readerShareBtn.disabled = !readerData;
@@ -4254,8 +4244,14 @@
     return ["sefariaPage", "https://www.sefaria.org/" + encodeURIComponent(book) + "." + data.chapter + "?lang=he"];
   }
 
+  // Steinsaltz's commentary on the chapter, on Sefaria's Israeli site.
+  function steinsaltzChapterLink(data) {
+    var book = data.book.en.replace(/ /g, "_");
+    return ["steinsaltzPage", "https://www.sefaria.org.il/Steinsaltz_on_" + book + "." + data.chapter + "?lang=he"];
+  }
+
   function appendStudyLinks(kind, data) {
-    var links = [sefariaChapterLink(data)].concat(STUDY_LINKS[kind]);
+    var links = [sefariaChapterLink(data), steinsaltzChapterLink(data)].concat(STUDY_LINKS[kind]);
     var fold = el("details", "study-links");
     fold.appendChild(el("summary", null, t(locale, "reader.moreStudy")));
     var list = el("ul", "settings-apps");
