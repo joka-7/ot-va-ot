@@ -4354,6 +4354,7 @@
     searchHeadEl.hidden = !searching;
     readerEl.hidden = name !== "read";
     weekEl.hidden = name !== "week";
+    dailyEl.hidden = name !== "daily";
     viewTabs.querySelectorAll(".view-tab").forEach(function (tab) {
       var active = tab.dataset.view === name;
       tab.classList.toggle("active", active);
@@ -4785,7 +4786,9 @@
       openReader(null, true);
     } else if (tab.dataset.view === "week") {
       openWeek(true);
-    } else if (!readerEl.hidden || !weekEl.hidden) {
+    } else if (tab.dataset.view === "daily") {
+      openDaily(true);
+    } else if (!readerEl.hidden || !weekEl.hidden || !dailyEl.hidden) {
       showView("search");
       history.pushState(null, "", searchHash || location.pathname + location.search);
     }
@@ -4883,6 +4886,222 @@
   });
 
   // --- Weekly parasha ----------------------------------------------------------
+  // --- The daily Tanakh cycles ---------------------------------------------------------------------
+  //
+  // A month of a cycle as a calendar, and the reading of the chosen day, which opens in the reader.
+  // The cycles come from static/daily.json (scripts/build_daily.py), so the tab needs no server. What
+  // was learned is kept in this browser, per cycle and day. The cycle and day are in the address
+  // (#/daily/<cycle>/<YYYY-MM-DD>).
+  var DAILY_LAST_KEY = "pasuk-leshem:daily";
+  var DAILY_DONE_KEY = "pasuk-leshem:daily-done";
+  var dailyEl = document.getElementById("daily");
+  var dailyCycleSelect = document.getElementById("daily-cycle");
+  var dailyGridEl = document.getElementById("daily-grid");
+  var dailyTitleEl = document.getElementById("daily-title");
+  var dailyHeadingEl = document.getElementById("daily-heading");
+  var dailyListEl = document.getElementById("daily-list");
+  var dailyLearnedBtn = document.getElementById("daily-learned");
+  var dailyFile = null; // the promise of daily.json
+  var dailyState = null; // {cycle, day: "YYYY-MM-DD", month: Date (the 1st)}
+
+  function loadDaily() {
+    if (!dailyFile) {
+      dailyFile = fetch("daily.json").then(function (response) {
+        if (!response.ok) throw new Error("daily file " + response.status);
+        return response.json();
+      });
+      dailyFile.catch(function () { dailyFile = null; }); // tried again the next time
+    }
+    return dailyFile;
+  }
+
+  function dailyHash(state) {
+    return "#/daily/" + encodeURIComponent(state.cycle) + "/" + state.day;
+  }
+
+  function dailyPositionFromHash() {
+    var match = /^#\/daily\/([^/]+)\/(\d{4}-\d{2}-\d{2})$/.exec(location.hash);
+    return match ? { cycle: decodeURIComponent(match[1]), day: match[2] } : null;
+  }
+
+  function dailyDone() {
+    try {
+      var stored = JSON.parse(localStorage.getItem(DAILY_DONE_KEY));
+      return stored && typeof stored === "object" && !Array.isArray(stored) ? stored : {};
+    } catch (err) {
+      return {}; // private browsing, or a value that is not JSON: nothing is marked
+    }
+  }
+
+  function dailyDate(day) {
+    var parts = day.split("-").map(Number);
+    return new Date(parts[0], parts[1] - 1, parts[2]);
+  }
+
+  // A number up to 999 in Hebrew letters, as chapters are written (טו and טז, not יה and יו).
+  function hebrewNumeral(number) {
+    var ones = ["", "א", "ב", "ג", "ד", "ה", "ו", "ז", "ח", "ט"];
+    var tens = ["", "י", "כ", "ל", "מ", "נ", "ס", "ע", "פ", "צ"];
+    var hundreds = ["", "ק", "ר", "ש", "ת"];
+    var text = "";
+    var rest = number;
+    while (rest >= 400) { text += "ת"; rest -= 400; }
+    text += hundreds[Math.floor(rest / 100)];
+    rest %= 100;
+    if (rest === 15) text += "טו";
+    else if (rest === 16) text += "טז";
+    else text += tens[Math.floor(rest / 10)] + ones[rest % 10];
+    return text.length > 1 ? text.slice(0, -1) + "״" + text.slice(-1) : text + "׳";
+  }
+
+  function dailySpot(info, spot) {
+    var chapter = locale === "he" ? info.chaptersHe[spot.chapter - 1] : String(spot.chapter);
+    if (!spot.verse) return chapter;
+    return chapter + (locale === "he" ? " " + hebrewNumeral(spot.verse) : ":" + spot.verse);
+  }
+
+  function dailyLabel(item) {
+    var info = readerBookInfo(item.book);
+    if (!info) return item.book;
+    var start = dailySpot(info, item.start);
+    var end = dailySpot(info, item.end);
+    return (info[locale] || item.book) + " " + start + (start === end ? "" : " – " + end);
+  }
+
+  function dailyPosition(item) {
+    var position = { book: item.book, chapter: item.start.chapter };
+    if (item.start.verse) {
+      position.verse = item.start.verse;
+      position.to = { chapter: item.end.chapter, verse: item.end.verse };
+    }
+    return position;
+  }
+
+  function dailyDayDone(done, state) {
+    return !!done[state.cycle + "|" + state.day];
+  }
+
+  function renderDailyGrid(file) {
+    var days = file.days[dailyState.cycle] || {};
+    var done = dailyDone();
+    var month = dailyState.month;
+    dailyGridEl.textContent = "";
+    dailyTitleEl.textContent = new Intl.DateTimeFormat(locale, { month: "long", year: "numeric" }).format(month);
+    // 1 January 2023 was a Sunday: the weekday names, Sunday first.
+    for (var index = 0; index < 7; index += 1) {
+      var name = new Intl.DateTimeFormat(locale, { weekday: "narrow" }).format(new Date(2023, 0, 1 + index));
+      dailyGridEl.appendChild(el("span", "daily-dow", name));
+    }
+    for (var blank = 0; blank < month.getDay(); blank += 1) dailyGridEl.appendChild(el("span"));
+    var today = localDateKey(new Date());
+    var count = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
+    for (var number = 1; number <= count; number += 1) {
+      var key = localDateKey(new Date(month.getFullYear(), month.getMonth(), number));
+      var cell = el("button", "daily-cell", String(number));
+      cell.type = "button";
+      cell.disabled = !days[key];
+      cell.setAttribute("aria-pressed", String(key === dailyState.day));
+      if (key === today) cell.classList.add("today");
+      if (done[dailyState.cycle + "|" + key]) cell.classList.add("done");
+      cell.dataset.day = key;
+      dailyGridEl.appendChild(cell);
+    }
+  }
+
+  function renderDailyDay(file) {
+    var readings = (file.days[dailyState.cycle] || {})[dailyState.day] || [];
+    var date = dailyDate(dailyState.day);
+    var full = { weekday: "long", day: "numeric", month: "long", year: "numeric" };
+    dailyHeadingEl.textContent = new Intl.DateTimeFormat(locale, full).format(date) + " · " +
+      new Intl.DateTimeFormat(locale + "-u-ca-hebrew", { day: "numeric", month: "long" }).format(date);
+    dailyListEl.textContent = "";
+    if (!readings.length) dailyListEl.appendChild(el("li", "daily-item", t(locale, "daily.none")));
+    readings.forEach(function (item) {
+      var row = el("li", "daily-item");
+      row.appendChild(el("span", "daily-label", dailyLabel(item)));
+      var link = el("a", "copy", t(locale, "week.read"));
+      link.href = readerHash(dailyPosition(item));
+      link.addEventListener("click", function (event) {
+        event.preventDefault();
+        openLastRead(dailyPosition(item), true);
+      });
+      row.appendChild(link);
+      dailyListEl.appendChild(row);
+    });
+    var marked = dailyDayDone(dailyDone(), dailyState);
+    dailyLearnedBtn.hidden = !readings.length;
+    dailyLearnedBtn.setAttribute("aria-pressed", String(marked));
+    dailyLearnedBtn.textContent = t(locale, marked ? "daily.learnedDone" : "daily.learned");
+  }
+
+  function renderDaily() {
+    if (!dailyState) return;
+    loadDaily().then(function (file) {
+      if (!dailyCycleSelect.options.length || dailyCycleSelect.dataset.locale !== locale) {
+        dailyCycleSelect.textContent = "";
+        file.cycles.forEach(function (cycle) {
+          var option = document.createElement("option");
+          option.value = cycle.id;
+          option.textContent = cycle[locale] || cycle.he;
+          dailyCycleSelect.appendChild(option);
+        });
+        dailyCycleSelect.dataset.locale = locale;
+      }
+      dailyCycleSelect.value = dailyState.cycle;
+      renderDailyGrid(file);
+      renderDailyDay(file);
+    });
+  }
+
+  function openDaily(pushHash, wanted) {
+    showView("daily");
+    loadDaily().then(function (file) {
+      var requested = wanted || dailyPositionFromHash();
+      var known = file.cycles.map(function (cycle) { return cycle.id; });
+      var cycle = requested && known.indexOf(requested.cycle) !== -1 ? requested.cycle
+        : (known.indexOf(localStorage.getItem(DAILY_LAST_KEY)) !== -1 ? localStorage.getItem(DAILY_LAST_KEY) : known[0]);
+      var days = file.days[cycle] || {};
+      var day = requested && days[requested.day] ? requested.day : localDateKey(new Date());
+      if (!days[day]) day = Object.keys(days).filter(function (key) { return key >= file.firstDay; })[0];
+      var date = dailyDate(day);
+      dailyState = { cycle: cycle, day: day, month: new Date(date.getFullYear(), date.getMonth(), 1) };
+      try { localStorage.setItem(DAILY_LAST_KEY, cycle); } catch (err) { /* not kept */ }
+      if (pushHash !== false && location.hash !== dailyHash(dailyState)) history.pushState(null, "", dailyHash(dailyState));
+      renderDaily();
+    }).catch(function () {
+      dailyHeadingEl.textContent = t(locale, "daily.error");
+    });
+  }
+
+  dailyCycleSelect.addEventListener("change", function () {
+    openDaily(true, { cycle: dailyCycleSelect.value, day: dailyState.day });
+  });
+  document.getElementById("daily-today").addEventListener("click", function () {
+    openDaily(true, { cycle: dailyState.cycle, day: localDateKey(new Date()) });
+  });
+  [["daily-prev", -1], ["daily-next", 1]].forEach(function (pair) {
+    document.getElementById(pair[0]).addEventListener("click", function () {
+      var month = dailyState.month;
+      dailyState.month = new Date(month.getFullYear(), month.getMonth() + pair[1], 1);
+      renderDaily();
+    });
+  });
+  dailyGridEl.addEventListener("click", function (event) {
+    var cell = event.target.closest(".daily-cell");
+    if (!cell || cell.disabled) return;
+    dailyState.day = cell.dataset.day;
+    if (location.hash !== dailyHash(dailyState)) history.replaceState(null, "", dailyHash(dailyState));
+    renderDaily();
+  });
+  dailyLearnedBtn.addEventListener("click", function () {
+    var done = dailyDone();
+    var key = dailyState.cycle + "|" + dailyState.day;
+    if (done[key]) delete done[key];
+    else done[key] = new Date().toISOString();
+    try { localStorage.setItem(DAILY_DONE_KEY, JSON.stringify(done)); } catch (err) { /* the mark shows for now */ }
+    renderDaily();
+  });
+
   // The week's portion in seven days, Saturday (ראשון) to Friday (שביעי), each to read
   // twice and once in Targum. What was read is kept in this browser, per week and day.
   var WEEK_PROGRESS_KEY = "pasuk-leshem:week-progress";
@@ -5139,6 +5358,10 @@
       openWeek(false);
       return;
     }
+    if (dailyPositionFromHash()) {
+      openDaily(false);
+      return;
+    }
     showView("search");
     var state = fromHash();
     if (state) runFromHash(state);
@@ -5170,6 +5393,7 @@
   var initial = fromHash();
   if (initialPosition) openLastRead(initialPosition);
   else if (location.hash === "#/week") openWeek(false);
+  else if (dailyPositionFromHash()) openDaily(false);
   else if (initial) runFromHash(initial);
   // No link and no search: open where the visitor left off, or at the first chapter of the Tanakh.
   else openLastRead();

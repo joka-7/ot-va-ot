@@ -34,6 +34,7 @@ var SHELL = [
   "/styles.css",
   "/manifest.json",
   "/weeks.json",
+  "/daily.json",
 ];
 
 self.addEventListener("install", function (event) {
