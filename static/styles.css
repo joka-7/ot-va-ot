@@ -979,7 +979,10 @@ mark.match { background: var(--name-bg);  color: var(--name);  font-weight: 700;
 .reader:not([hidden]) { display: block; margin-top: 1.25rem; }
 /* minmax(0, 1fr), not auto: an auto column grows to the longest option inside a
    <select>, which pushes the row past the screen in English and French. */
-.reader-controls { display: grid; grid-template-columns: minmax(0, 1fr); gap: .6rem; margin-bottom: .6rem; }
+/* `display: contents`: the rows are laid out by .reader itself, so the find bar below can stick to the
+   top of the screen for the whole length of the reader and not only of this block. */
+.reader-controls { display: contents; }
+.reader-controls > * { margin-bottom: .6rem; }
 .reader-row { display: flex; align-items: center; gap: .5rem; min-width: 0; }
 .reader-controls .select { min-width: 0; }
 .reader-book { flex: 1 1 0; }
@@ -1617,7 +1620,8 @@ mark.match { background: var(--name-bg);  color: var(--name);  font-weight: 700;
 .credit-fold:not(:has(.attribution)) { display: none; }
 /* The reader's search: the box (the match count and the two arrows appear inside it once a search has
    found something), the button that picks the reach, and the search button, all in one row. */
-.reader-search { display: flex; flex-wrap: wrap; gap: .4rem; align-items: stretch; position: relative; }
+/* Sticky: stepping through the matches scrolls the page, and the arrows stay where they were pressed. */
+.reader-search { display: flex; flex-wrap: wrap; gap: .4rem; align-items: stretch; position: sticky; top: 0; z-index: 10; padding-block: .4rem; margin-block: -.4rem .2rem; background: var(--bg); }
 .reader-search-box { flex: 1 1 8rem; min-width: 0; display: flex; align-items: center; gap: .3rem; padding-inline-end: .3rem; border: 1px solid var(--line); border-radius: var(--radius-sm, 10px); background: var(--surface, #fff); }
 .reader-search-box:focus-within { border-color: var(--accent); outline: 2px solid var(--accent); outline-offset: -1px; }
 .reader-search-box .input { flex: 1 1 auto; min-width: 0; border: 0; background: transparent; outline: 0; box-shadow: none; }
