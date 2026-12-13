@@ -46,11 +46,11 @@ ot-va-ot/
 │   ├── midrash-aggadah.zip
 │   ├── midrash-rabbah.zip
 │   ├── midrash-tannaim.zip
+│   ├── nach_yomi.json
 │   ├── onkelos.en.zip
 │   ├── onkelos.zip
 │   ├── or-hachaim.en.zip
 │   ├── or-hachaim.zip
-│   ├── nach_yomi.json
 │   ├── parashot.json
 │   ├── ralbag.zip
 │   ├── rashbam.en.zip
@@ -124,6 +124,7 @@ ot-va-ot/
 │   │       └── main.js
 │   ├── app.js
 │   ├── config.js
+│   ├── daily.json
 │   ├── drive-sync.js
 │   ├── i18n.js
 │   ├── index.html
@@ -131,13 +132,12 @@ ot-va-ot/
 │   ├── privacy.html
 │   ├── styles.css
 │   ├── sw.js
-│   ├── daily.json
 │   └── weeks.json
 ├── tests/
 │   ├── test_ai.py                    # Tests for app/ai.py and POST /api/chat/prompt: the server only builds the…
 │   ├── test_build_chapters.py        # Tests for scripts/build_chapters.py: the Torah chapters shipped with the page.
 │   ├── test_build_commentaries.py    # Tests for scripts/build_commentaries.py, on synthetic data (no network).
-│   ├── test_build_daily.py           # Tests for scripts/build_daily.py: the daily Tanakh cycles shipped with the page.
+│   ├── test_build_daily.py           # Tests for scripts/build_daily.py: the daily Tanakh cycles shipped with the…
 │   ├── test_build_dataset.py         # Tests for the Rashi-alignment logic in scripts/build_dataset.py.
 │   ├── test_build_midrashim.py       # Tests for scripts/build_midrashim.py, on synthetic data (no network).
 │   ├── test_build_tanakh_english.py  # Tests for scripts/build_tanakh_english.py: cleaning and lining up the…
