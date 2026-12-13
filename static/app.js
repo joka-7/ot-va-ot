@@ -368,7 +368,7 @@
   // the visitor picks the other, which holds until the page language changes.
   var SHOW_NUMBERS_KEY = "pasuk-leshem:show-numbers";
 
-  // The numbers under a chapter's title (place, size, reading time) can be switched off in the settings.
+  // The numbers under a chapter's title (place, size) can be switched off in the settings.
   function showNumbers() {
     try {
       return localStorage.getItem(SHOW_NUMBERS_KEY) === "1";
@@ -3037,15 +3037,6 @@
 
   // Steinsaltz's commentary is on Sefaria's site but not in the open data we copy, so the
   // chapter links to it there (every book of the Tanakh has one).
-  function syncSteinsaltzLink() {
-    var link = document.getElementById("reader-steinsaltz");
-    link.hidden = !readerData;
-    if (!readerData) return;
-    var book = readerData.book.en.replace(/ /g, "_");
-    link.href = "https://www.sefaria.org.il/Steinsaltz_on_" + book + "." + readerData.chapter + "?lang=he";
-    link.title = t(locale, "reader.steinsaltz");
-  }
-
   // --- Notes: a few words on a page, in this browser only ---------------------------------------
   //
   // Kept apart from the saved and recent pages, so a note needs no save and outlives their limits: a map
@@ -3324,7 +3315,6 @@
     syncReaderSearch();
     syncDoneButton();
     syncNoteBox();
-    syncSteinsaltzLink();
     readerSaveBtn.disabled = !readerData;
     readerDownloadBtn.disabled = !readerData;
     readerShareBtn.disabled = !readerData;
@@ -4254,8 +4244,14 @@
     return ["sefariaPage", "https://www.sefaria.org/" + encodeURIComponent(book) + "." + data.chapter + "?lang=he"];
   }
 
+  // Steinsaltz's commentary on the chapter, on Sefaria's Israeli site.
+  function steinsaltzChapterLink(data) {
+    var book = data.book.en.replace(/ /g, "_");
+    return ["steinsaltzPage", "https://www.sefaria.org.il/Steinsaltz_on_" + book + "." + data.chapter + "?lang=he"];
+  }
+
   function appendStudyLinks(kind, data) {
-    var links = [sefariaChapterLink(data)].concat(STUDY_LINKS[kind]);
+    var links = [sefariaChapterLink(data), steinsaltzChapterLink(data)].concat(STUDY_LINKS[kind]);
     var fold = el("details", "study-links");
     fold.appendChild(el("summary", null, t(locale, "reader.moreStudy")));
     var list = el("ul", "settings-apps");
@@ -4303,7 +4299,6 @@
     }, 0);
     if (words) {
       parts.push(t(locale, "reader.position.words", { n: words }));
-      parts.push(t(locale, "reader.position.minutes", { n: Math.max(1, Math.round(words / 150)) })); // a careful pace
     }
     var learned = learnedIn(data.book.he);
     if (learned && info && info.chapters) parts.push(t(locale, "reader.position.learned", { n: learned, total: info.chapters }));
@@ -4311,8 +4306,6 @@
     if (streak >= 2) parts.push(t(locale, "reader.position.streak", { n: streak }));
     if (!parts.length) return null;
     var note = el("p", "reader-position", parts.join(" · "));
-    note.dataset.words = String(words || 0);
-    note.appendChild(el("span", "reader-left"));
     return note;
   }
 
@@ -4342,8 +4335,8 @@
     return streak;
   }
 
-  // A thin bar at the top of the screen showing how far down the open page the visitor is, and the
-  // reading time left in the position line. Both follow the "show numbers" setting.
+  // A thin bar at the top of the screen showing how far down the open page the visitor is. It follows
+  // the "show numbers" setting.
   var readerProgressEl = el("div", "reader-progress");
   readerProgressEl.hidden = true;
   document.body.appendChild(readerProgressEl);
@@ -4351,21 +4344,13 @@
 
   function updateReaderProgress() {
     readerProgressFrame = 0;
-    var note = readerPageEl.querySelector(".reader-position");
     var rect = readerPageEl.getBoundingClientRect();
     var active = !readerEl.hidden && showNumbers() && !!readerData && rect.height > window.innerHeight;
     readerProgressEl.hidden = !active;
-    var left = note && note.querySelector(".reader-left");
-    if (!active) {
-      if (left) left.textContent = "";
-      return;
-    }
+    if (!active) return;
     // How much of the page has come into view so far: its bottom edge on screen counts as read.
     var fraction = Math.min(1, Math.max(0, (window.innerHeight - rect.top) / rect.height));
     readerProgressEl.style.setProperty("--p", fraction.toFixed(3));
-    if (!left) return;
-    var minutesLeft = Math.round((Number(note.dataset.words) * (1 - fraction)) / 150);
-    left.textContent = fraction > 0.02 && minutesLeft >= 1 ? " · " + t(locale, "reader.position.left", { n: minutesLeft }) : "";
   }
 
   window.addEventListener(
