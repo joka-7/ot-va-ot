@@ -32,6 +32,7 @@ var SHELL = [
   "/drive-sync.js",
   "/app.js",
   "/styles.css",
+  "/theme.js",
   "/manifest.json",
   "/weeks.json",
   "/daily.json",

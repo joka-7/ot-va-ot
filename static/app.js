@@ -1247,6 +1247,26 @@
     if (button) setLocale(button.dataset.lang);
   });
 
+  // The colour theme (static/theme.js): the device's own by default, or light, or dark.
+  var themeSwitch = document.getElementById("theme-switch");
+
+  function syncThemeButtons() {
+    var chosen = window.ThemeChoice.get();
+    Array.prototype.forEach.call(themeSwitch.querySelectorAll(".lang-btn"), function (button) {
+      var isActive = button.dataset.theme === chosen;
+      button.classList.toggle("active", isActive);
+      button.setAttribute("aria-pressed", isActive ? "true" : "false");
+    });
+  }
+
+  themeSwitch.addEventListener("click", function (event) {
+    var button = event.target.closest(".lang-btn");
+    if (!button) return;
+    window.ThemeChoice.set(button.dataset.theme);
+    syncThemeButtons();
+  });
+  syncThemeButtons();
+
   // --- Settings dialog ---------------------------------------------------------
   //
   // Holds the language switcher (moved out of the header banner). Native

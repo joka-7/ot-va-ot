@@ -12,6 +12,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700&family=Frank+Ruhl+Libre:wght@500;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/styles.css">
+  <script src="/theme.js"></script>
   <link rel="icon" type="image/png" href="/icons/icon-192.png">
 
   <link rel="manifest" href="/manifest.json">
@@ -311,6 +312,15 @@
           <button type="button" class="lang-btn" data-lang="he" lang="he">עברית</button>
           <button type="button" class="lang-btn" data-lang="en" lang="en">English</button>
           <button type="button" class="lang-btn" data-lang="fr" lang="fr">Français</button>
+        </div>
+      </section>
+
+      <section class="settings-section">
+        <h3 class="settings-section-title" data-i18n="settings.themeHeading">מראה</h3>
+        <div class="lang-switch" id="theme-switch" role="group" data-i18n-aria-label="settings.themeHeading" aria-label="מראה">
+          <button type="button" class="lang-btn" data-theme="" data-i18n="settings.theme.device">לפי המכשיר</button>
+          <button type="button" class="lang-btn" data-theme="light" data-i18n="settings.theme.light">בהיר</button>
+          <button type="button" class="lang-btn" data-theme="dark" data-i18n="settings.theme.dark">כהה</button>
         </div>
       </section>
 
