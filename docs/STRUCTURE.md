@@ -50,6 +50,7 @@ ot-va-ot/
 │   ├── onkelos.zip
 │   ├── or-hachaim.en.zip
 │   ├── or-hachaim.zip
+│   ├── nach_yomi.json
 │   ├── parashot.json
 │   ├── ralbag.zip
 │   ├── rashbam.en.zip
