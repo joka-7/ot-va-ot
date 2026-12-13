@@ -509,7 +509,7 @@ and the file is `search_<date><time>.html`. The two tabs have separate lists.
 
 Under the title of an open chapter the reader shows a quiet line (`positionNote` in `static/app.js`, `.reader-position`): "Chapter n of N · V verses · W words · n of N learned" (once a chapter of the book is marked learned; the "הצג מספרים" checkbox in the settings, `pasuk-leshem:show-numbers`, off by default, shows the line) (the book's chapter count comes from `/api/read/books`). Outside Hebrew the header title, and on a narrow screen the logo, are set smaller (`html:not([lang="he"])` rules in `static/styles.css`) so they keep clear of the buttons on both sides. The line also shows a learning streak ("n-day streak", from the dates of the learned marks, once it is two days or more); a thin bar at the top of the screen (`.reader-progress`) shows how far down the page the visitor has come. It follows the same checkbox.
 
-In the reader a "search this book" box (`#reader-search-form`) runs the text search with its scope set to the open book.
+In the reader a search box (`#reader-search-form`) has two reaches, chosen with the buttons under it (`#reader-search-scope`): "chapter" looks in the text on screen, ignoring niqqud and cantillation, marks every match and steps through them with Enter (a match inside one text node only); "book" runs the text search with its scope set to the open book.
 
 An ⓘ button in the reader (`#reader-info`, `renderReaderInfo` in `static/app.js`) opens a dialog with the numbers of what is on screen (the open book: section, chapters, verses in the chapter) and of the whole Tanakh by section (39 books, 929 chapters), from `/api/books`.
 
