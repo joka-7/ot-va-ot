@@ -298,6 +298,10 @@ chapter at that verse. The text comes from `GET /api/chapter` (`app/reader.py`);
 the book and chapter pickers are filled from `GET /api/books`, which also carries
 each chapter's Hebrew numeral so the browser does not carry its own gematria.
 
+## Appearance
+
+The settings dialog has a light / dark / device choice (`#theme-switch`; the device's own is the default). The choice is kept in `localStorage` (key `pasuk-leshem:theme`, set in `static/theme.js`, loaded in the `<head>` right after the stylesheet so the page is drawn once). The stylesheet's dark colours are `@media (prefers-color-scheme: dark)` rules: `theme.js` makes them always apply or never apply, and sets `color-scheme` for the browser's own controls and the `theme-color` meta tags; with no choice it touches nothing.
+
 ## Language
 
 The UI is available in Hebrew, English and French (`static/i18n.js`, a plain
@@ -511,7 +515,7 @@ and the file is `search_<date><time>.html`. The two tabs have separate lists.
 
 Under the title of an open chapter the reader shows a quiet line (`positionNote` in `static/app.js`, `.reader-position`): "Chapter n of N · V verses · W words · n of N learned" (once a chapter of the book is marked learned; the "הצג מספרים" checkbox in the settings, `pasuk-leshem:show-numbers`, off by default, shows the line) (the book's chapter count comes from `/api/read/books`). Outside Hebrew the header title, and on a narrow screen the logo, are set smaller (`html:not([lang="he"])` rules in `static/styles.css`) so they keep clear of the buttons on both sides. The line also shows a learning streak ("n-day streak", from the dates of the learned marks, once it is two days or more); a thin bar at the top of the screen (`.reader-progress`) shows how far down the page the visitor has come. It follows the same checkbox.
 
-In the reader a search box (`#reader-search-form`) has two reaches, chosen on the button beside it (`#reader-scope-button`, a small menu): "chapter" looks in the text on screen, ignoring niqqud and cantillation, marks every match and steps through them with the arrows that appear inside the box (a match inside one text node only); "book" runs the text search with its scope set to the open book.
+In the reader a search box (`#reader-search-form`) has two reaches, chosen on the button beside it (`#reader-scope-button`, a small menu): "chapter" looks in the text on screen, ignoring niqqud and cantillation, marks every match and steps through them with the arrows that appear inside the box, in a search row that sticks to the top of the screen so the arrows stay where they were pressed, and the match stays marked when the chapter turns (a match inside one text node only); "book" runs the text search with its scope set to the open book.
 
 An ⓘ button in the reader (`#reader-info`, `renderReaderInfo` in `static/app.js`) opens a dialog with the numbers of what is on screen (the open book: section, chapters, verses in the chapter) and of the whole Tanakh by section (39 books, 929 chapters), from `/api/books`.
 
