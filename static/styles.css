@@ -1615,31 +1615,27 @@ mark.match { background: var(--name-bg);  color: var(--name);  font-weight: 700;
 .credit-fold { margin-top: .8rem; color: var(--text-faint); font-size: .85rem; }
 .credit-fold summary { cursor: pointer; }
 .credit-fold:not(:has(.attribution)) { display: none; }
-.reader-search { display: flex; flex-wrap: wrap; gap: .5rem; align-items: stretch; }
-.reader-search .input { flex: 1 1 auto; min-width: 0; }
-.reader-search .copy { margin: 0; }
-.reader-info-body h3 { margin: 1rem 0 .4rem; font-size: 1rem; }
-.reader-info-line { margin: .2rem 0; }
-.reader-info-section { margin: .3rem 0; }
-.reader-info-section summary { cursor: pointer; font-weight: 600; }
-.reader-info-list { margin: .3rem 0 .5rem; padding-inline-start: 1.2rem; color: var(--text-soft); }
-
-/* On a phone the title gets its own line and the icons sit under it, so a long name is never squeezed. */
-@media (max-width: 560px) {
-  .reader-head { gap: .35rem; }
-  .reader-citation { font-size: 1rem; overflow-wrap: anywhere; }
-  .reader-icons:not([hidden]) { gap: .2rem; }
-  .reader-icons .ibtn { width: 34px; height: 34px; }
-}
-
-.reader-search-scope { flex: 1 1 100%; display: flex; border: 1px solid var(--line); border-radius: var(--radius-sm); overflow: hidden; }
-.reader-search-scope button {
-  flex: 1 1 0; padding: .5rem .6rem; font: 500 .9rem var(--font);
-  color: var(--text-soft); background: transparent; border: 0; cursor: pointer;
-}
-.reader-search-scope button + button { border-inline-start: 1px solid var(--line); }
-.reader-search-scope button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-text); font-weight: 700; }
-.reader-search-scope button:focus-visible { outline: 2.5px solid var(--accent); outline-offset: -3px; }
+/* The reader's search: the box (the match count and the two arrows appear inside it once a search has
+   found something), the button that picks the reach, and the search button, all in one row. */
+.reader-search { display: flex; flex-wrap: wrap; gap: .4rem; align-items: stretch; position: relative; }
+.reader-search-box { flex: 1 1 8rem; min-width: 0; display: flex; align-items: center; gap: .3rem; padding-inline-end: .3rem; border: 1px solid var(--line); border-radius: var(--radius-sm, 10px); background: var(--surface, #fff); }
+.reader-search-box:focus-within { border-color: var(--accent); outline: 2px solid var(--accent); outline-offset: -1px; }
+.reader-search-box .input { flex: 1 1 auto; min-width: 0; border: 0; background: transparent; outline: 0; box-shadow: none; }
+.reader-search-box input[type=search]::-webkit-search-cancel-button { display: none; }
+.find-count { flex: 0 0 auto; font-size: .8rem; color: var(--text-soft); }
+.find-step { flex: 0 0 auto; width: 1.9rem; height: 1.9rem; padding: 0; border: 1px solid var(--line); border-radius: 7px; background: transparent; color: var(--text-soft); font-size: .8rem; cursor: pointer; }
+.find-step[hidden], .find-count[hidden] { display: none; }
+.reader-scope { position: relative; flex: 0 0 auto; display: flex; }
+.reader-scope-button { display: inline-flex; align-items: center; gap: .3rem; padding: 0 .7rem; font: 500 .9rem var(--font); color: var(--text); background: var(--surface, #fff); border: 1px solid var(--line); border-radius: var(--radius-sm, 10px); cursor: pointer; white-space: nowrap; }
+.reader-scope-menu { position: absolute; inset-inline-end: 0; top: calc(100% + .25rem); z-index: 20; margin: 0; padding: .25rem; min-width: 8rem; list-style: none; background: var(--surface, #fff); border: 1px solid var(--line); border-radius: var(--radius-sm, 10px); box-shadow: 0 6px 18px rgba(0, 0, 0, .18); }
+.reader-scope-menu[hidden] { display: none; }
+.reader-scope-menu li { padding: .5rem .7rem; border-radius: 7px; cursor: pointer; }
+.reader-scope-menu li[hidden] { display: none; }
+.reader-scope-menu li[aria-selected="true"] { background: var(--accent-soft); color: var(--accent-text); font-weight: 700; }
+.reader-search-go { margin: 0; flex: 0 0 auto; padding: 0 .75rem; }
+.reader-search-go svg { width: 1.2rem; height: 1.2rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 .reader-find-status { flex: 1 1 100%; margin: 0; font-size: .9rem; }
+.reader-find-status:empty { display: none; }
+.reader-find-status .copy { padding: .15rem .6rem; }
 mark.find-hit { background: color-mix(in srgb, var(--accent) 28%, transparent); color: inherit; border-radius: 3px; }
 mark.find-hit.current { background: color-mix(in srgb, var(--accent) 60%, transparent); }
