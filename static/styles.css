@@ -1639,3 +1639,20 @@ mark.match { background: var(--name-bg);  color: var(--name);  font-weight: 700;
 .reader-find-status .copy { padding: .15rem .6rem; }
 mark.find-hit { background: color-mix(in srgb, var(--accent) 28%, transparent); color: inherit; border-radius: 3px; }
 mark.find-hit.current { background: color-mix(in srgb, var(--accent) 60%, transparent); }
+
+/* --- The daily tab: a month of a cycle, and the reading of the chosen day -------------------------- */
+.daily-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .25rem; margin-bottom: .8rem; }
+.daily-dow { text-align: center; font-size: .75rem; color: var(--text-faint); padding: .2rem 0; }
+.daily-cell {
+  position: relative; min-height: 2.6rem; padding: 0; font: 500 .95rem var(--font); color: var(--text);
+  background: var(--surface, #fff); border: 1px solid var(--line); border-radius: var(--radius-sm); cursor: pointer;
+}
+.daily-cell:disabled { opacity: .35; cursor: default; }
+.daily-cell.today { border-color: var(--accent); }
+.daily-cell[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-text); border-color: var(--accent); font-weight: 700; }
+.daily-cell.done::after { content: "\2713"; position: absolute; bottom: .1rem; inset-inline-end: .3rem; font-size: .7rem; color: var(--accent); }
+.daily-cell:focus-visible { outline: 2.5px solid var(--accent); outline-offset: 1px; }
+.daily-heading { margin: 0 0 .5rem; font-size: 1.05rem; }
+.daily-list { list-style: none; margin: 0 0 .7rem; padding: 0; display: grid; gap: .5rem; }
+.daily-item { display: flex; align-items: center; justify-content: space-between; gap: .6rem; }
+.daily-label { font-weight: 600; }

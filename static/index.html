@@ -51,6 +51,7 @@
         <button type="button" class="view-tab active" data-view="search" aria-pressed="true" data-i18n="view.search">חיפוש</button>
         <button type="button" class="view-tab" data-view="read" aria-pressed="false" data-i18n="view.read">לימוד</button>
         <button type="button" class="view-tab" data-view="week" aria-pressed="false" data-i18n="view.week">פרשה</button>
+        <button type="button" class="view-tab" data-view="daily" aria-pressed="false" data-i18n="view.daily">יומי</button>
       </div>
     </div>
   </header>
@@ -164,6 +165,26 @@
 
     <section id="results" class="results" aria-live="polite" aria-busy="false"></section>
 
+    <section class="daily" id="daily" hidden>
+      <div class="reader-controls">
+        <div class="reader-row">
+          <select class="select" id="daily-cycle" data-i18n-aria-label="daily.cycle" aria-label="לוח לימוד"></select>
+        </div>
+      </div>
+      <div class="cal-top cal-top-center"><button type="button" class="cal-today" id="daily-today" data-i18n="daily.today">היום</button></div>
+      <div class="cal-nav">
+        <button type="button" class="ibtn" id="daily-prev" data-i18n-aria-label="daily.prev" aria-label="החודש הקודם"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15 6l-6 6 6 6"/></svg></button>
+        <h2 class="cal-title" id="daily-title" aria-live="polite"></h2>
+        <button type="button" class="ibtn" id="daily-next" data-i18n-aria-label="daily.next" aria-label="החודש הבא"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 6l6 6-6 6"/></svg></button>
+      </div>
+      <div class="daily-grid" id="daily-grid"></div>
+      <div class="reader-card daily-card">
+        <h2 class="daily-heading" id="daily-heading" aria-live="polite"></h2>
+        <ul class="daily-list" id="daily-list"></ul>
+        <button type="button" class="copy" id="daily-learned" aria-pressed="false" data-i18n="daily.learned">למדתי</button>
+      </div>
+      <p class="attribution" data-i18n="daily.credit">הלוחות: Hebcal (תנ״ך יומי), הנ״ך היומי (nachyomi.app) ו-929.</p>
+    </section>
     <section class="week" id="week" hidden>
       <div class="cal-nav">
         <button type="button" class="ibtn" id="week-prev" data-i18n-aria-label="week.prev" aria-label="השבוע הקודם"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15 6l-6 6 6 6"/></svg></button>
