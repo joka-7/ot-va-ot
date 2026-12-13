@@ -3430,13 +3430,16 @@
     showFindControls();
   }
 
-  // A page turned or redrawn: the marks went with the old text, so what was said about them goes too.
+  // A page turned or redrawn: the marks went with the old text, so the same words are marked again
+  // on the new one (the first match is not scrolled to: the page opens at its top, and the arrows
+  // step to the matches).
   new MutationObserver(function () {
-    if (findState.anchor !== readerData) {
-      findState = { query: "", hits: [], index: -1, anchor: null };
-      showFindControls();
-      showFindStatus("");
-    }
+    if (findState.anchor === readerData) return;
+    var query = findState.query;
+    var hits = query ? markMatches(query) : [];
+    findState = { query: query, hits: hits, index: -1, anchor: query ? readerData : null };
+    showFindControls();
+    showFindStatus(query && !hits.length ? t(locale, "reader.find.none") : "");
   }).observe(readerPageEl, { childList: true });
 
   readerFindPrev.addEventListener("click", function () { stepToHit(-1); });
