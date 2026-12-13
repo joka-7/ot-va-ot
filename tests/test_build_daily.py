@@ -3,6 +3,7 @@
 import json
 from datetime import date
 from pathlib import Path
+from typing import ClassVar
 
 import pytest
 
@@ -80,6 +81,58 @@ class TestWeekdays:
             date(2026, 12, 14),
             date(2026, 12, 15),
         ]
+
+
+class TestHebrewNumber:
+    @pytest.mark.parametrize(
+        ("letters", "number"), [("א", 1), ("לד", 34), ("קיט", 119), ("ט״ו", 15)]
+    )
+    def test_reads_hebrew_letters_as_a_number(self, letters, number):
+        assert build.hebrew_number(letters) == number
+
+    def test_rejects_other_characters(self):
+        with pytest.raises(build.DailyBuildError):
+            build.hebrew_number("x")
+
+
+class TestNachYomiReadings:
+    SCHEDULE: ClassVar[dict[str, list]] = {
+        "simple": [[{"book": "עמוס", "chapter": "ה"}]],
+        "leap": [
+            [{"book": "עמוס", "chapter": "א"}, {"book": "עמוס", "chapter": "ב"}],
+            [{"book": "עמוס", "chapter": "קיט", "from": 25, "to": 80}],
+        ],
+    }
+
+    def test_reads_the_leap_list_when_the_cycle_ends_in_a_leap_year(self):
+        days = build.nach_yomi_readings([(date(2026, 5, 22), 5787)], self.SCHEDULE, NAMES)
+
+        assert days["2026-05-22"] == [
+            {"book": "עמוס", "start": {"chapter": 1}, "end": {"chapter": 1}},
+            {"book": "עמוס", "start": {"chapter": 2}, "end": {"chapter": 2}},
+        ]
+        assert days["2026-05-23"][0]["start"] == {"chapter": 119, "verse": 25}
+        assert days["2026-05-23"][0]["end"] == {"chapter": 119, "verse": 80}
+
+    def test_reads_the_simple_list_otherwise_and_a_later_cycle_takes_over(self):
+        days = build.nach_yomi_readings(
+            [(date(2026, 5, 22), 5788), (date(2026, 5, 23), 5787)], self.SCHEDULE, NAMES
+        )
+
+        assert days["2026-05-22"][0]["start"] == {"chapter": 5}
+        assert days["2026-05-23"][0]["start"] == {"chapter": 1}
+
+    def test_rejects_a_book_the_app_does_not_have(self):
+        schedule = {"simple": [[{"book": "ספר", "chapter": "א"}]], "leap": []}
+
+        with pytest.raises(build.UnknownBookError):
+            build.nach_yomi_readings([(date(2026, 5, 22), 5788)], schedule, NAMES)
+
+    @pytest.mark.parametrize(
+        ("year", "leap"), [(5785, False), (5787, True), (5790, True), (5788, False)]
+    )
+    def test_knows_the_leap_years(self, year, leap):
+        assert build.is_leap_hebrew_year(year) is leap
 
 
 class TestNine29Readings:

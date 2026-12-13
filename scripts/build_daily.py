@@ -4,7 +4,8 @@ Three cycles are shipped, so the daily tab needs no server:
 
 * ``tanakhYomi``: the "Tanakh Yomi" of the Daf HaBayit site (Prophets and Writings by sedarim, on
   weekdays), as Hebcal lists it;
-* ``nachYomi``: one chapter of the Prophets and Writings a day, as Hebcal lists it;
+* ``nachYomi``: the "Nach Yomi" app (nachyomi.app): two chapters a day of the Prophets and Writings,
+  from 6 Sivan for a Hebrew year, read from ``data/nach_yomi.json``;
 * ``929``: one chapter a day, Sunday to Thursday, worked out from a fixed anchor (see
   ``nine29_readings``) and checked against Sefaria's calendar.
 
@@ -33,6 +34,7 @@ from app.reader import list_books
 
 FIRST_DAY = date(2025, 1, 1)
 LAST_DAY = date(2030, 12, 31)
+NACH_YOMI = Path(__file__).resolve().parent.parent / "data" / "nach_yomi.json"
 TARGET = Path(__file__).resolve().parent.parent / "static" / "daily.json"
 
 HEBCAL = "https://www.hebcal.com/hebcal"
@@ -44,6 +46,8 @@ NINE29_LAST_DAY = date(2028, 12, 31)
 
 # Where a ref's English book name differs from the one this app's corpus uses.
 SEFARIA_ALIASES = {"Nachum": "Nahum"}
+
+HEBREW_VALUES = (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 200, 300, 400)
 
 CYCLES = [
     {"id": "tanakhYomi", "he": "תנ״ך יומי", "en": "Tanakh Yomi", "fr": "Tanakh Yomi"},
@@ -182,6 +186,73 @@ def hebcal_feed(flag: str) -> list[dict[str, Any]]:
     return items
 
 
+def hebrew_number(letters: str) -> int:
+    """A number written in Hebrew letters, such as ``לד`` -> 34.
+
+    Raises:
+        DailyBuildError: If ``letters`` has a character that is not a Hebrew numeral letter.
+    """
+    values = {c: v for c, v in zip("אבגדהוזחטיכלמנסעפצקרשת", HEBREW_VALUES, strict=True)}
+    try:
+        return sum(values[c] for c in letters.replace("״", "").replace("׳", ""))
+    except KeyError:
+        raise DailyBuildError(f"not a Hebrew number: {letters!r}") from None
+
+
+def is_leap_hebrew_year(year: int) -> bool:
+    """Whether a Hebrew year has a second Adar."""
+    return (7 * year + 1) % 19 < 7
+
+
+def nach_yomi_readings(
+    starts: list[tuple[date, int]], schedule: dict[str, Any], hebrew_names: dict[str, str]
+) -> dict[str, list]:
+    """The Nach Yomi chapters of each date, for each year of the cycle.
+
+    Args:
+        starts: The 6 Sivan of each cycle: its date, and the Hebrew year it ends in (the year
+            whose Adars decide which list is read).
+        schedule: ``data/nach_yomi.json``: ``simple`` and ``leap``, a list of days, each a list of
+            ``{"book", "chapter"}`` (``chapter`` in Hebrew letters; Psalms 119 has ``from``/``to``).
+        hebrew_names: This app's Hebrew book names, to check the schedule against.
+
+    Returns:
+        Each date and its readings.
+
+    Raises:
+        UnknownBookError: If the schedule names a book this app does not have.
+    """
+    known = set(hebrew_names.values())
+    days: dict[str, list] = {}
+    for first, ends_in in starts:
+        plan = schedule["leap" if is_leap_hebrew_year(ends_in) else "simple"]
+        for offset, chapters in enumerate(plan):
+            items = []
+            for chapter in chapters:
+                if chapter["book"] not in known:
+                    raise UnknownBookError(chapter["book"])
+                number = hebrew_number(chapter["chapter"])
+                items.append(
+                    {
+                        "book": chapter["book"],
+                        "start": Spot(number, chapter.get("from")).as_dict(),
+                        "end": Spot(number, chapter.get("to")).as_dict(),
+                    }
+                )
+            days[(first + timedelta(days=offset)).isoformat()] = items
+    return days
+
+
+def shavuot_starts() -> list[tuple[date, int]]:
+    """Each 6 Sivan in the range (and the one before it), with the Hebrew year it ends in."""
+    query = f"?v=1&cfg=json&start={FIRST_DAY.year - 1}-05-01&end={LAST_DAY}&maj=on"
+    starts = []
+    for item in fetch_json(HEBCAL + query)["items"]:
+        if item["title"] == "Shavuot I":
+            starts.append((date.fromisoformat(item["date"]), int(item["hdate"].split()[-1]) + 1))
+    return starts
+
+
 def weekdays(first: date, last: date) -> Iterator[date]:
     """Sunday to Thursday between two dates: the days 929 has a new chapter."""
     day = first
@@ -230,7 +301,9 @@ def main() -> int:
     names = {book["en"]: book["he"] for book in books}
     cycles = {
         "tanakhYomi": hebcal_readings(hebcal_feed("dty"), names),
-        "nachYomi": hebcal_readings(hebcal_feed("nyomi"), names),
+        "nachYomi": nach_yomi_readings(
+            shavuot_starts(), json.loads(NACH_YOMI.read_text("utf-8")), names
+        ),
         "929": nine29_readings(
             list(weekdays(NINE29_ANCHOR[0], NINE29_LAST_DAY)),
             [(book["en"], number) for book in books for number in range(1, book["chapters"] + 1)],
