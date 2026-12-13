@@ -162,10 +162,12 @@ def hebcal_readings(items: list[dict[str, Any]], hebrew_names: dict[str, str]) -
 
 def fetch_json(url: str) -> Any:
     """GET a URL and read its JSON, trying again a few times (and waiting out a 429)."""
+    if not url.startswith("https://"):
+        raise DailyBuildError(f"refusing to read a non-https url: {url}")
     last: Exception | None = None
     for attempt in range(6):
         try:
-            with urllib.request.urlopen(url, timeout=60) as response:
+            with urllib.request.urlopen(url, timeout=60) as response:  # nosec B310 - scheme checked
                 return json.load(response)
         except urllib.error.HTTPError as error:
             last = error
