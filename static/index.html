@@ -184,10 +184,22 @@
           <select class="select reader-chapter" id="reader-chapter" data-i18n-aria-label="reader.chapter" aria-label="פרק"></select>
         </div>
         <form class="reader-row reader-search" id="reader-search-form" role="search" autocomplete="off">
-          <input class="input" id="reader-search-input" type="search" dir="rtl" required
-            data-i18n-aria-label="reader.searchLabel" aria-label="חיפוש בספר"
-            data-i18n-placeholder="reader.searchPlaceholder" placeholder="חפשו בספר זה">
-          <button type="submit" class="copy" data-i18n="reader.searchButton">חיפוש</button>
+          <div class="reader-search-box">
+            <input class="input" id="reader-search-input" type="search" dir="rtl" required
+              data-i18n-aria-label="reader.searchLabel" aria-label="חיפוש">
+            <span class="find-count" id="reader-find-count" hidden></span>
+            <button type="button" class="find-step" id="reader-find-prev" data-i18n-aria-label="reader.find.prev" aria-label="התוצאה הקודמת" hidden>▲</button>
+            <button type="button" class="find-step" id="reader-find-next" data-i18n-aria-label="reader.find.next" aria-label="התוצאה הבאה" hidden>▼</button>
+          </div>
+          <div class="reader-scope">
+            <button type="button" class="reader-scope-button" id="reader-scope-button" aria-haspopup="listbox" aria-expanded="false" data-i18n-aria-label="reader.search.scope" aria-label="היקף החיפוש"><span id="reader-scope-label"></span> <span aria-hidden="true">▾</span></button>
+            <ul class="reader-scope-menu" id="reader-scope-menu" role="listbox" hidden>
+              <li role="option" data-scope="chapter" data-i18n="reader.search.scope.chapter">בפרק</li>
+              <li role="option" data-scope="book" data-i18n="reader.search.scope.book">בספר</li>
+            </ul>
+          </div>
+          <button type="submit" class="copy reader-search-go" data-i18n-aria-label="reader.searchButton" aria-label="חיפוש"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></button>
+          <p class="reader-find-status" id="reader-find-status" role="status" hidden></p>
         </form>
       </div>
       <div class="reader-nav">
