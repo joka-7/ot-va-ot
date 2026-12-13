@@ -3291,14 +3291,184 @@
     appendLimited(panel, rows, "notes", renderSavedList);
   }
 
-  // Searching inside the open book: the text search, limited to this book.
+  // Searching from the reader, in two reaches picked on the button beside the box: this chapter (looks
+  // in the text on screen and marks every match; a match stays within one text node) and the whole book
+  // (the text search, limited to this book).
   var readerSearchForm = document.getElementById("reader-search-form");
   var readerSearchInput = document.getElementById("reader-search-input");
+  var readerScopeButton = document.getElementById("reader-scope-button");
+  var readerScopeMenu = document.getElementById("reader-scope-menu");
+  var readerFindStatus = document.getElementById("reader-find-status");
+  var readerFindCount = document.getElementById("reader-find-count");
+  var readerFindPrev = document.getElementById("reader-find-prev");
+  var readerFindNext = document.getElementById("reader-find-next");
+  var findScope = "chapter";
+  var findState = { query: "", hits: [], index: -1, anchor: null };
+
+  function foldMarks(text) {
+    var folded = "";
+    var map = [];
+    for (var i = 0; i < text.length; i += 1) {
+      if (/[֑-ׇ]/.test(text[i])) continue;
+      folded += text[i].toLowerCase();
+      map.push(i);
+    }
+    return { folded: folded, map: map };
+  }
+
+  function clearFindMarks() {
+    Array.prototype.forEach.call(readerPageEl.querySelectorAll("mark.find-hit"), function (mark) {
+      var parent = mark.parentNode;
+      parent.replaceChild(document.createTextNode(mark.textContent), mark);
+      parent.normalize();
+    });
+    findState = { query: "", hits: [], index: -1, anchor: null };
+    showFindControls();
+  }
+
+  function markMatches(query) {
+    clearFindMarks();
+    var needle = foldMarks(query).folded.trim();
+    if (!needle) return [];
+    var nodes = [];
+    var walker = document.createTreeWalker(readerPageEl, NodeFilter.SHOW_TEXT, {
+      acceptNode: function (node) {
+        return node.parentElement.closest(".reader-position") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
+      },
+    });
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    var hits = [];
+    nodes.forEach(function (node) {
+      var seen = foldMarks(node.data);
+      var starts = [];
+      for (var at = seen.folded.indexOf(needle); at !== -1; at = seen.folded.indexOf(needle, at + needle.length)) starts.push(at);
+      var made = [];
+      starts.reverse().forEach(function (at) {
+        var from = seen.map[at];
+        var to = seen.map[at + needle.length - 1] + 1;
+        while (to < node.data.length && /[֑-ׇ]/.test(node.data[to])) to += 1;
+        var range = document.createRange();
+        range.setStart(node, from);
+        range.setEnd(node, to);
+        var mark = document.createElement("mark");
+        mark.className = "find-hit";
+        range.surroundContents(mark);
+        made.unshift(mark);
+      });
+      hits = hits.concat(made);
+    });
+    return hits;
+  }
+
+  // The count and the two arrows sit inside the search box, and only once a search has found something.
+  function showFindControls() {
+    var found = findState.hits.length > 0;
+    readerFindCount.hidden = !found;
+    readerFindPrev.hidden = !found;
+    readerFindNext.hidden = !found;
+    readerFindCount.textContent = found ? (findState.index + 1) + "/" + findState.hits.length : "";
+  }
+
+  function showFindStatus(text, action) {
+    readerFindStatus.textContent = text;
+    if (action) {
+      var button = el("button", "copy", action.label);
+      button.type = "button";
+      button.addEventListener("click", action.run);
+      readerFindStatus.appendChild(document.createTextNode(" "));
+      readerFindStatus.appendChild(button);
+    }
+    readerFindStatus.hidden = !text;
+  }
+
+  function stepToHit(step) {
+    var hits = findState.hits;
+    if (!hits.length) return;
+    if (findState.index >= 0) hits[findState.index].classList.remove("current");
+    findState.index = (findState.index + step + hits.length) % hits.length;
+    var mark = hits[findState.index];
+    mark.classList.add("current");
+    mark.scrollIntoView({ block: "center" });
+    showFindControls();
+  }
+
+  // Finds a word or a phrase in the text on screen, ignoring niqqud and cantillation; the same query
+  // again steps to the next match.
+  function findOnScreen(query) {
+    if (findState.query === query && findState.hits.length && findState.anchor === readerData) {
+      stepToHit(1);
+      return;
+    }
+    var hits = markMatches(query);
+    findState = { query: query, hits: hits, index: -1, anchor: readerData };
+    showFindStatus(hits.length ? "" : t(locale, "reader.find.none"));
+    stepToHit(1);
+    showFindControls();
+  }
+
+  // A page turned or redrawn: the marks went with the old text, so what was said about them goes too.
+  new MutationObserver(function () {
+    if (findState.anchor !== readerData) {
+      findState = { query: "", hits: [], index: -1, anchor: null };
+      showFindControls();
+      showFindStatus("");
+    }
+  }).observe(readerPageEl, { childList: true });
+
+  readerFindPrev.addEventListener("click", function () { stepToHit(-1); });
+  readerFindNext.addEventListener("click", function () { stepToHit(1); });
+
+  // The reach of the search is chosen from a small menu on the button beside the box.
+  function setFindScope(scope) {
+    findScope = scope;
+    clearFindMarks();
+    showFindStatus("");
+    syncReaderSearch();
+  }
+
+  function closeScopeMenu() {
+    readerScopeMenu.hidden = true;
+    readerScopeButton.setAttribute("aria-expanded", "false");
+  }
+
+  readerScopeButton.addEventListener("click", function () {
+    var open = readerScopeMenu.hidden;
+    readerScopeMenu.hidden = !open;
+    readerScopeButton.setAttribute("aria-expanded", String(open));
+  });
+  Array.prototype.forEach.call(readerScopeMenu.querySelectorAll("[data-scope]"), function (item) {
+    item.addEventListener("click", function () {
+      closeScopeMenu();
+      setFindScope(item.dataset.scope);
+    });
+  });
+  document.addEventListener("click", function (event) {
+    if (!readerScopeMenu.hidden && !event.target.closest(".reader-scope")) closeScopeMenu();
+  });
+  document.addEventListener("keydown", function (event) {
+    if (event.key === "Escape" && !readerScopeMenu.hidden) {
+      closeScopeMenu();
+      readerScopeButton.focus();
+    }
+  });
+
+  function syncScopeMenu(hiddenScopes) {
+    Array.prototype.forEach.call(readerScopeMenu.querySelectorAll("[data-scope]"), function (item) {
+      item.hidden = hiddenScopes.indexOf(item.dataset.scope) !== -1;
+      item.setAttribute("aria-selected", String(item.dataset.scope === findScope));
+    });
+    document.getElementById("reader-scope-label").textContent = t(locale, "reader.search.scope." + findScope);
+    readerSearchInput.placeholder = t(locale, "reader.search.placeholder." + findScope);
+  }
 
   readerSearchForm.addEventListener("submit", function (event) {
     event.preventDefault();
     var query = readerSearchInput.value.trim();
     if (!query || !readerData) return;
+    if (findScope === "chapter") {
+      findOnScreen(query);
+      return;
+    }
     setMode("text");
     searchScope = readerData.book.he;
     scopeSelect.value = searchScope;
@@ -3309,6 +3479,7 @@
 
   function syncReaderSearch() {
     readerSearchForm.hidden = !readerData;
+    syncScopeMenu([]);
   }
 
   function syncSaveButton() {
