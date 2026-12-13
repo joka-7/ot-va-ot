@@ -1137,7 +1137,11 @@
       });
       nav.appendChild(chip);
     });
-    results.insertBefore(nav, results.children[1] || null);
+    // One search term: the totals sit under its heading and the links to the other apps, as in the
+    // gemara and halakha apps. Several terms keep them at the top, above all the headings.
+    var firstGroup = groups[0];
+    var singleTerm = results.querySelectorAll(".name-head").length <= 1;
+    results.insertBefore(nav, singleTerm ? firstGroup : results.children[1] || null);
   }
 
   function notice(title, body, className) {
@@ -4968,6 +4972,25 @@
     return (info[locale] || item.book) + " " + start + (start === end ? "" : " – " + end);
   }
 
+  // What a calendar cell says: the book and the chapters of the day, with no verses, so it fits.
+  function dailyCellParts(readings) {
+    var first = readings[0];
+    var last = readings[readings.length - 1];
+    var firstInfo = readerBookInfo(first.book);
+    var lastInfo = readerBookInfo(last.book);
+    if (!firstInfo || !lastInfo) return { book: first.book, chapters: "" };
+    // A no-break space keeps "Samuel II" together, and the range has no spaces, so a narrow cell
+    // wraps between the book and the chapters and nowhere else.
+    var book = (firstInfo[locale] || first.book).replace(/ /g, "\u00a0");
+    var lastBook = (lastInfo[locale] || last.book).replace(/ /g, "\u00a0");
+    var from = dailySpot(firstInfo, { chapter: first.start.chapter });
+    var to = dailySpot(lastInfo, { chapter: last.end.chapter });
+    return {
+      book: book + (lastBook === book ? "" : "–" + lastBook),
+      chapters: from + (from === to && lastBook === book ? "" : "–" + to)
+    };
+  }
+
   function dailyPosition(item) {
     var position = { book: item.book, chapter: item.start.chapter };
     if (item.start.verse) {
@@ -4997,7 +5020,13 @@
     var count = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
     for (var number = 1; number <= count; number += 1) {
       var key = localDateKey(new Date(month.getFullYear(), month.getMonth(), number));
-      var cell = el("button", "daily-cell", String(number));
+      var cell = el("button", "daily-cell");
+      cell.appendChild(el("span", "daily-num", String(number)));
+      if (days[key]) {
+        var parts = dailyCellParts(days[key]);
+        cell.appendChild(el("span", "daily-book", parts.book));
+        cell.appendChild(el("span", "daily-chapters", parts.chapters));
+      }
       cell.type = "button";
       cell.disabled = !days[key];
       cell.setAttribute("aria-pressed", String(key === dailyState.day));
@@ -5055,7 +5084,9 @@
 
   function openDaily(pushHash, wanted) {
     showView("daily");
-    loadDaily().then(function (file) {
+    // The books too: a cell and a reading name their book and chapters from them.
+    Promise.all([loadDaily(), ensureReaderBooks()]).then(function (loaded) {
+      var file = loaded[0];
       var requested = wanted || dailyPositionFromHash();
       var known = file.cycles.map(function (cycle) { return cycle.id; });
       var cycle = requested && known.indexOf(requested.cycle) !== -1 ? requested.cycle
