@@ -1247,6 +1247,26 @@
     if (button) setLocale(button.dataset.lang);
   });
 
+  // The colour theme (static/theme.js): the device's own by default, or light, or dark.
+  var themeSwitch = document.getElementById("theme-switch");
+
+  function syncThemeButtons() {
+    var chosen = window.ThemeChoice.get();
+    Array.prototype.forEach.call(themeSwitch.querySelectorAll(".lang-btn"), function (button) {
+      var isActive = button.dataset.theme === chosen;
+      button.classList.toggle("active", isActive);
+      button.setAttribute("aria-pressed", isActive ? "true" : "false");
+    });
+  }
+
+  themeSwitch.addEventListener("click", function (event) {
+    var button = event.target.closest(".lang-btn");
+    if (!button) return;
+    window.ThemeChoice.set(button.dataset.theme);
+    syncThemeButtons();
+  });
+  syncThemeButtons();
+
   // --- Settings dialog ---------------------------------------------------------
   //
   // Holds the language switcher (moved out of the header banner). Native
@@ -3410,13 +3430,16 @@
     showFindControls();
   }
 
-  // A page turned or redrawn: the marks went with the old text, so what was said about them goes too.
+  // A page turned or redrawn: the marks went with the old text, so the same words are marked again
+  // on the new one (the first match is not scrolled to: the page opens at its top, and the arrows
+  // step to the matches).
   new MutationObserver(function () {
-    if (findState.anchor !== readerData) {
-      findState = { query: "", hits: [], index: -1, anchor: null };
-      showFindControls();
-      showFindStatus("");
-    }
+    if (findState.anchor === readerData) return;
+    var query = findState.query;
+    var hits = query ? markMatches(query) : [];
+    findState = { query: query, hits: hits, index: -1, anchor: query ? readerData : null };
+    showFindControls();
+    showFindStatus(query && !hits.length ? t(locale, "reader.find.none") : "");
   }).observe(readerPageEl, { childList: true });
 
   readerFindPrev.addEventListener("click", function () { stepToHit(-1); });

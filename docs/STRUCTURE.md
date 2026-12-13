@@ -132,6 +132,7 @@ ot-va-ot/
 │   ├── privacy.html
 │   ├── styles.css
 │   ├── sw.js
+│   ├── theme.js
 │   └── weeks.json
 ├── tests/
 │   ├── test_ai.py                    # Tests for app/ai.py and POST /api/chat/prompt: the server only builds the…
