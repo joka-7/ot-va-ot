@@ -4553,7 +4553,8 @@
       citeBar.lang = title.lang;
       citeBar.dir = title.dir;
     }
-    document.documentElement.style.setProperty("--cite-h", shown ? citeBar.offsetHeight + "px" : "0px");
+    if (shown) document.documentElement.style.setProperty("--cite-h", citeBar.offsetHeight + "px");
+    else document.documentElement.style.removeProperty("--cite-h");
   }
 
   citeBar.addEventListener("click", function () {
