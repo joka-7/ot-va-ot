@@ -183,6 +183,10 @@
           reject(SyncError("network", "Google sign-in could not be loaded"));
         };
         root.document.head.appendChild(script);
+      }).then(function () {
+        // Set up the token client now, not inside the tap: a first request made in the same moment as
+        // the setup can open Google's window late, and Chrome then blocks it as a popup.
+        ensureTokenClient();
       });
       return gsiPromise;
     }
