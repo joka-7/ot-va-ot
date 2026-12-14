@@ -1717,3 +1717,5 @@ mark.find-hit.current { background: color-mix(in srgb, var(--accent) 60%, transp
 /* The book and chapter, fixed at the top once the title has scrolled off; the find row sticks below it. */
 .reader-cite-bar { position: fixed; top: 0; inset-inline: 0; z-index: 45; display: block; width: 100%; padding: .45rem 1rem; font: inherit; font-size: .95rem; font-weight: 600; color: var(--accent-text); text-align: start; background: var(--bg); border: 0; border-bottom: 1px solid var(--line); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .reader-cite-bar[hidden] { display: none; }
+.reader-cite-bar::after { content: ""; position: absolute; inset-inline-start: 0; bottom: 0; height: 4px; width: calc(var(--p, 0) * 100%); background: var(--accent); }
+.hide-numbers .reader-cite-bar::after { display: none; }

@@ -4579,6 +4579,7 @@
     // How much of the page has come into view so far: its bottom edge on screen counts as read.
     var fraction = Math.min(1, Math.max(0, (window.innerHeight - rect.top) / rect.height));
     readerProgressEl.style.setProperty("--p", fraction.toFixed(3));
+    citeBar.style.setProperty("--p", fraction.toFixed(3));
   }
 
   window.addEventListener(
