@@ -96,7 +96,7 @@ body {
   text-align: center;
 }
 .header-wrap { display: flex; flex-direction: column; align-items: center; }
-.hide-numbers .reader-position, .hide-numbers .reader-progress { display: none; }
+.hide-numbers .reader-position, .hide-numbers .reader-progress, .hide-numbers #reader-info { display: none; }
 .reader-progress { position: fixed; top: 0; inset-inline-start: 0; width: calc(var(--p, 0) * 100%); height: 3px; background: var(--accent); z-index: 60; pointer-events: none; }
 .settings-check { display: flex; gap: .6rem; align-items: center; cursor: pointer; }
 .settings-check input { width: 1.2rem; height: 1.2rem; flex: none; }
@@ -1298,6 +1298,19 @@ mark.match { background: var(--name-bg);  color: var(--name);  font-weight: 700;
 /* Whether saved pages are synced, always in view: a cloud with a status dot, opposite the apps menu. */
 .sync-chip { inset-inline-end: 44px; }
 .sync-chip[hidden] { display: none; }
+/* Not signed in: the cloud is crossed out. */
+.sync-chip[data-phase="signedOut"]::before,
+.sync-chip[data-phase="needsSignIn"]::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 24px;
+  height: 2px;
+  background: currentColor;
+  transform: translate(-50%, -50%) rotate(45deg);
+  pointer-events: none;
+}
 .sync-chip::after {
   content: "";
   position: absolute;
