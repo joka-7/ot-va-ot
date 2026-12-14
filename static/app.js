@@ -3759,6 +3759,10 @@
     driveButtons.connect.addEventListener("click", function () { drive.connect(); });
     driveButtons.sync.addEventListener("click", function () { drive.syncNow(); });
     driveButtons.disconnect.addEventListener("click", function () { drive.disconnect(); });
+    // Any tap renews a sign-in that has run out or is about to; the sync controls handle their own taps.
+    document.addEventListener("click", function (event) {
+      if (!event.target.closest("#sync-chip, #drive-section")) drive.renewOnGesture();
+    }, true);
     document.addEventListener("visibilitychange", function () {
       if (document.visibilityState === "visible") drive.refreshIfStale();
     });

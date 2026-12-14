@@ -265,12 +265,12 @@ The server never calls a model: the browser sends the prompt to the vendor with 
 
 ## `static/drive-sync.js` — saved items to Google Drive
 
-`DriveSync.create({clientId, prefix, store, validate, onPulled})` returns `{configured, state, onStatus, preload, resume, connect, disconnect, changed, refreshIfStale, syncNow}`. `store` is `{listKept(), put(item), remove(id)}` over the saved-items IndexedDB; `validate(item)` rebuilds a downloaded item or throws.
+`DriveSync.create({clientId, prefix, store, validate, onPulled})` returns `{configured, state, onStatus, preload, resume, renewOnGesture, connect, disconnect, changed, refreshIfStale, syncNow}`. `store` is `{listKept(), put(item), remove(id)}` over the saved-items IndexedDB; `validate(item)` rebuilds a downloaded item or throws.
 
 - One Drive file per saved item in `appDataFolder`, named `item-<first 40 hex of SHA-256(id)>`; appProperties `sa` (the item's `savedAt`) and `del` (`"1"` for a tombstone, an empty file kept for 90 days).
 - `reconcile(local, remote, ledger, now)` is pure: per item the newer `savedAt` wins; an item present only on Drive is pulled unless the ledger (what this device last synced) shows it was deleted here, which writes a tombstone.
 - Downloaded content is untrusted: `validate` failing leaves the item untouched and counts it in `state().skipped`.
-- The access token (valid about an hour, only for the app's hidden Drive folder) lives in memory and in `localStorage` (`<prefix>:drive-token`) with its expiry, so a reload or a new visit within the hour stays connected; after that Google offers no silent renewal in a browser and the visitor signs in again. Google's script loads on `preload()` (settings opened, or the header's cloud pressed) or `resume()` (already connected).
+- The access token (valid about an hour, only for the app's hidden Drive folder) lives in memory and in `localStorage` (`<prefix>:drive-token`) with its expiry, so a reload or a new visit within the hour stays connected; after that Google offers no silent renewal, so `renewOnGesture()` (called from every tap, `static/app.js`) asks for a new token from that tap once the current one has under 5 minutes left; with the account's email remembered (`<prefix>:drive-account`, sent as `login_hint`) Google skips its chooser and the window closes by itself. If the visitor closes that window the app stops asking until they tap the cloud; the status then stays `needsSignIn`. Google's script loads on `preload()` (settings opened, or the header's cloud pressed) or `resume()` (already connected).
 - Errors are `SyncError` with `code` `auth`, `network` or `drive`; the status phase is `off`, `signedOut`, `syncing`, `synced`, `needsSignIn` or `error`.
 
 ## `scripts/build_dataset.py` — corpus build
