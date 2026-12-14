@@ -1719,3 +1719,5 @@ mark.find-hit.current { background: color-mix(in srgb, var(--accent) 60%, transp
 .reader-cite-bar[hidden] { display: none; }
 .reader-cite-bar::after { content: ""; position: absolute; inset-inline-start: 0; bottom: 0; height: 4px; width: calc(var(--p, 0) * 100%); background: var(--accent); }
 .hide-numbers .reader-cite-bar::after { display: none; }
+/* While the fixed title line shows, its underline is the progress line; the one at the screen's edge would cut into it. */
+.reader-cite-bar:not([hidden]) ~ .reader-progress { display: none; }
