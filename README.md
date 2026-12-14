@@ -430,9 +430,10 @@ the one commentary the page sets left to right (`lang: "en"` in `GET /api/books`
 shown shortened with a "show more" button.
 
 **Midrashim.** Twelve midrashim (`kind: "midrash"` in `GET /api/books`) are not in the dropdown or under the
-verses: a closed block under a Torah chapter, "מדרשים על הפרק", opens to a row of them, one picked at a time (the
-last pick is kept in `localStorage`), and shows that midrash's passages as a list of verses, "על פסוק N", each
-opening on tap, long ones shortened. The twelve are: Mekhilta d'Rabbi Yishmael,
+verses as notes of their own. They are one line, "מדרשים", at the end of the commentaries list; when it is ticked,
+each Torah verse gets a closed "מדרשים" note (`midrashNote` in `static/app.js`) that opens to a row of them,
+one picked at a time (the last pick is kept in `localStorage`), and shows that midrash's passages on that verse,
+or says it has none. The twelve are: Mekhilta d'Rabbi Yishmael,
 Midrash Tanchuma (Buber and the usual one), Sifrei Devarim and Bamidbar, Midrash Rabbah (all five
 books), Yalkut Shimoni, Lekach Tov, Sekhel Tov, Midrash Aggadah, Midrash Tannaim and Aggadat
 Bereshit. A midrash is not indexed by verse, so each is lined up through Sefaria's table of links,
