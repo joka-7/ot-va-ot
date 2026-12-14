@@ -30,6 +30,8 @@
   var TOMBSTONE_MS = 90 * 24 * 60 * 60 * 1000;
   var CHANGE_DELAY_MS = 5000;
   var STALE_MS = 60 * 1000;
+  // A tap this close to the end of the hour renews the sign-in already, so a sync never meets an expired one.
+  var RENEW_AHEAD_MS = 5 * 60 * 1000;
   var PARALLEL = 4;
 
   function SyncError(code, message) {
@@ -121,6 +123,7 @@
     var enabledKey = options.prefix + ":drive-on";
     var ledgerKey = options.prefix + ":drive-ledger";
     var tokenKey = options.prefix + ":drive-token";
+    var accountKey = options.prefix + ":drive-account";
 
     var status = { phase: clientId ? "signedOut" : "off", at: 0, detail: "", skipped: 0 };
     var listeners = [];
@@ -130,6 +133,7 @@
     var tokenClient = null;
     var gsiPromise = null;
     var pendingToken = null;
+    var renewalDeclined = false;
     var lastSyncAt = 0;
 
     function setStatus(phase, detail, extra) {
@@ -211,15 +215,39 @@
       return tokenClient;
     }
 
-    // Must be called straight from a click: the sign-in popup is blocked otherwise.
+    function needsRenewal() {
+      try {
+        var stored = JSON.parse(read(session, tokenKey) || "null");
+        if (stored && typeof stored.token === "string") return stored.exp - RENEW_AHEAD_MS <= now();
+      } catch (err) { /* a damaged value is the same as none */ }
+      return true;
+    }
+
+    // Must be called straight from a click: the sign-in popup is blocked otherwise. With the account
+    // known, Google skips its account chooser and the window closes by itself.
     function requestToken() {
       if (!root.google || !root.google.accounts) {
         return Promise.reject(SyncError("network", "Google sign-in is not loaded yet"));
       }
       return new Promise(function (resolve, reject) {
         pendingToken = { resolve: resolve, reject: reject };
-        ensureTokenClient().requestAccessToken({ prompt: "" });
+        var request = { prompt: "" };
+        var hint = read(local, accountKey);
+        if (hint) request.login_hint = hint;
+        ensureTokenClient().requestAccessToken(request);
       });
+    }
+
+    // The signed-in account's email, kept only as a hint for the next sign-in. Best effort: without it
+    // the sign-in still works, it just shows Google's account chooser.
+    function rememberAccount() {
+      if (read(local, accountKey)) return Promise.resolve();
+      return drive(API + "/about?fields=user(emailAddress)").then(function (response) {
+        return response.json();
+      }).then(function (body) {
+        var email = body && body.user && body.user.emailAddress;
+        if (typeof email === "string" && email) write(local, accountKey, email);
+      }).catch(function () { /* the hint is optional */ });
     }
 
     function drive(url, init) {
@@ -353,6 +381,7 @@
       running = runOnce().then(function (outcome) {
         lastSyncAt = now();
         setStatus("synced", "", { skipped: outcome.skipped });
+        rememberAccount();
         if (outcome.changed && options.onPulled) options.onPulled();
       }, function (err) {
         if (err.code === "auth") setStatus("needsSignIn");
@@ -388,9 +417,22 @@
         return loadGsi().catch(function () { /* the button retries */ });
       },
 
+      // Call from every tap while connected: when the hour is (nearly) up, this tap renews the sign-in,
+      // so the visitor rarely sees the crossed-out cloud. After the visitor closes Google's window it
+      // stays quiet until they tap the cloud (connect).
+      renewOnGesture: function () {
+        if (!clientId || read(local, enabledKey) !== "1" || renewalDeclined || pendingToken) return;
+        if (!needsRenewal() || !root.google || !root.google.accounts) return;
+        requestToken().then(function () {
+          if (read(local, enabledKey) !== "1") write(session, tokenKey, null); // disconnected meanwhile
+          return syncNow();
+        }, function () { renewalDeclined = true; });
+      },
+
       // Call straight from a click.
       connect: function () {
         if (!clientId) return Promise.reject(SyncError("auth", "no client id"));
+        renewalDeclined = false;
         return requestToken().then(function () {
           write(local, enabledKey, "1");
           return syncNow();
@@ -405,6 +447,7 @@
         write(session, tokenKey, null);
         write(local, enabledKey, null);
         write(local, ledgerKey, null);
+        write(local, accountKey, null);
         setStatus("signedOut");
       },
 
