@@ -97,7 +97,7 @@ body {
 }
 .header-wrap { display: flex; flex-direction: column; align-items: center; }
 .hide-numbers .reader-position, .hide-numbers .reader-progress, .hide-numbers #reader-info { display: none; }
-.reader-progress { position: fixed; top: 0; inset-inline-start: 0; width: calc(var(--p, 0) * 100%); height: 3px; background: var(--accent); z-index: 60; pointer-events: none; }
+.reader-progress { position: fixed; top: 0; inset-inline-start: 0; width: calc(var(--p, 0) * 100%); height: 6px; background: var(--accent); z-index: 60; pointer-events: none; }
 .settings-check { display: flex; gap: .6rem; align-items: center; cursor: pointer; }
 .settings-check input { width: 1.2rem; height: 1.2rem; flex: none; }
 .reader-position { margin: 0 0 .5rem; color: var(--text-soft); font-size: .85rem; }
@@ -1637,7 +1637,8 @@ mark.match { background: var(--name-bg);  color: var(--name);  font-weight: 700;
 /* The reader's search: the box (the match count and the two arrows appear inside it once a search has
    found something), the button that picks the reach, and the search button, all in one row. */
 /* Sticky: stepping through the matches scrolls the page, and the arrows stay where they were pressed. */
-.reader-search { display: flex; flex-wrap: wrap; gap: .4rem; align-items: stretch; position: sticky; top: 0; z-index: 10; padding-block: .4rem; margin-block: -.4rem .2rem; background: var(--bg); }
+.reader-search { display: flex; flex-wrap: wrap; gap: .4rem; align-items: stretch; padding-block: .4rem; margin-block: -.4rem .2rem; background: var(--bg); }
+.reader-search.is-finding { position: sticky; top: var(--cite-h, 0px); z-index: 10; }
 .reader-search-box { flex: 1 1 8rem; min-width: 0; display: flex; align-items: center; gap: .3rem; padding-inline-end: .3rem; border: 1px solid var(--line); border-radius: var(--radius-sm, 10px); background: var(--surface, #fff); }
 .reader-search-box:focus-within { border-color: var(--accent); outline: 2px solid var(--accent); outline-offset: -1px; }
 .reader-search-box .input { flex: 1 1 auto; min-width: 0; border: 0; background: transparent; outline: 0; box-shadow: none; }
@@ -1712,3 +1713,9 @@ mark.find-hit.current { background: color-mix(in srgb, var(--accent) 60%, transp
 .daily-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .8rem; }
 .daily-actions .copy { margin: 0; }
 .daily-actions .copy[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-text); }
+
+/* The book and chapter, fixed at the top once the title has scrolled off; the find row sticks below it. */
+.reader-cite-bar { position: fixed; top: 0; inset-inline: 0; z-index: 45; display: block; width: 100%; padding: .45rem 1rem; font: inherit; font-size: .95rem; font-weight: 600; color: var(--accent-text); text-align: start; background: var(--bg); border: 0; border-bottom: 1px solid var(--line); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.reader-cite-bar[hidden] { display: none; }
+.reader-cite-bar::after { content: ""; position: absolute; inset-inline-start: 0; bottom: 0; height: 4px; width: calc(var(--p, 0) * 100%); background: var(--accent); }
+.hide-numbers .reader-cite-bar::after { display: none; }

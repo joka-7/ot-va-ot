@@ -3390,6 +3390,7 @@
     readerFindCount.hidden = !found;
     readerFindPrev.hidden = !found;
     readerFindNext.hidden = !found;
+    document.getElementById("reader-search-form").classList.toggle("is-finding", found);
     readerFindCount.textContent = found ? (findState.index + 1) + "/" + findState.hits.length : "";
   }
 
@@ -4535,6 +4536,35 @@
 
   // A thin bar at the top of the screen showing how far down the open page the visitor is. It follows
   // the "show numbers" setting.
+  // The book and chapter stay in view at the top once the title has scrolled away; a tap goes back up.
+  var citeBar = el("button", "reader-cite-bar");
+  citeBar.type = "button";
+  citeBar.hidden = true;
+  document.body.appendChild(citeBar);
+  var citeFrame = 0;
+
+  function updateCiteBar() {
+    citeFrame = 0;
+    var title = document.getElementById("reader-citation");
+    var shown = !!title && title.offsetParent !== null && title.textContent !== "" && title.getBoundingClientRect().bottom < 0;
+    citeBar.hidden = !shown;
+    if (shown) {
+      citeBar.textContent = title.textContent;
+      citeBar.lang = title.lang;
+      citeBar.dir = title.dir;
+    }
+    document.documentElement.style.setProperty("--cite-h", shown ? citeBar.offsetHeight + "px" : "0px");
+  }
+
+  citeBar.addEventListener("click", function () {
+    document.getElementById("reader-citation").scrollIntoView({ block: "start", behavior: "smooth" });
+  });
+  ["scroll", "resize"].forEach(function (name) {
+    window.addEventListener(name, function () {
+      if (!citeFrame) citeFrame = window.requestAnimationFrame(updateCiteBar);
+    }, { passive: true });
+  });
+
   var readerProgressEl = el("div", "reader-progress");
   readerProgressEl.hidden = true;
   document.body.appendChild(readerProgressEl);
@@ -4549,6 +4579,7 @@
     // How much of the page has come into view so far: its bottom edge on screen counts as read.
     var fraction = Math.min(1, Math.max(0, (window.innerHeight - rect.top) / rect.height));
     readerProgressEl.style.setProperty("--p", fraction.toFixed(3));
+    citeBar.style.setProperty("--p", fraction.toFixed(3));
   }
 
   window.addEventListener(
