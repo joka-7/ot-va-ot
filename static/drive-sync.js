@@ -211,15 +211,14 @@
       return tokenClient;
     }
 
-    // The visitor's click is what lets the sign-in window open; a call without one (see resume) asks
-    // with prompt "none", which only succeeds without a window.
-    function requestToken(prompt) {
+    // Must be called straight from a click: the sign-in popup is blocked otherwise.
+    function requestToken() {
       if (!root.google || !root.google.accounts) {
         return Promise.reject(SyncError("network", "Google sign-in is not loaded yet"));
       }
       return new Promise(function (resolve, reject) {
         pendingToken = { resolve: resolve, reject: reject };
-        ensureTokenClient().requestAccessToken({ prompt: prompt || "" });
+        ensureTokenClient().requestAccessToken({ prompt: "" });
       });
     }
 
@@ -386,11 +385,7 @@
         if (!clientId || read(local, enabledKey) !== "1") return Promise.resolve();
         if (cachedToken()) return syncNow();
         setStatus("needsSignIn");
-        // A visitor still signed in to Google, who allowed the app before, gets a new token with no
-        // window. Anything else fails quietly and the crossed-out cloud stays, for a tap to fix.
-        return loadGsi().then(function () {
-          return requestToken("none").then(syncNow, function () { /* the cloud stays crossed out */ });
-        }, function () { /* the button retries */ });
+        return loadGsi().catch(function () { /* the button retries */ });
       },
 
       // Call straight from a click.
