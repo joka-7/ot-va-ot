@@ -427,6 +427,7 @@
       renewOnGesture: function () {
         if (!clientId || read(local, enabledKey) !== "1" || renewalDeclined || pendingToken) return;
         if (!needsRenewal() || !root.google || !root.google.accounts) return;
+        if (options.onRenewing) options.onRenewing();
         requestToken().then(function () {
           if (read(local, enabledKey) !== "1") write(session, tokenKey, null); // disconnected meanwhile
           return syncNow();
