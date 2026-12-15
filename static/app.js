@@ -3056,6 +3056,10 @@
       flashFailed(readerDoneBtn, "reader.saveFailed", syncDoneButton);
       return;
     }
+    // A chapter of the day opened from the calendar: the day is learned once all its chapters are.
+    if (dailyOpened && dailyOpened.keys.indexOf(key) !== -1) {
+      markDailyDay(dailyOpened.cycle, dailyOpened.day, dailyOpened.keys.every(function (chapter) { return done[chapter]; }));
+    }
     syncDoneButton();
   }
 
@@ -4979,6 +4983,7 @@
   var dailyYesterdayBtn = document.getElementById("daily-yesterday");
   var dailyFile = null; // the promise of daily.json
   var dailyState = null; // {cycle, day: "YYYY-MM-DD", anchor: any Date in the month on screen}
+  var dailyOpened = null; // {cycle, day, keys}: the day last opened in the reader, and the chapters it is made of
 
   function loadDaily() {
     if (!dailyFile) {
@@ -5073,6 +5078,25 @@
       position.to = { chapter: item.end.chapter, verse: item.end.verse };
     }
     return position;
+  }
+
+  // The pages (book and chapter) a day's readings are made of, as the reader's "learned" marks name them.
+  function dailyChapterKeys(readings) {
+    var keys = [];
+    readings.forEach(function (item) {
+      var info = readerBookInfo(item.book);
+      if (!info) return;
+      for (var chapter = item.start.chapter; chapter <= item.end.chapter; chapter++) keys.push(info.he + "|" + chapter);
+    });
+    return keys;
+  }
+
+  function markDailyDay(cycle, day, learned) {
+    var done = dailyDone();
+    var key = cycle + "|" + day;
+    if (learned) done[key] = done[key] || new Date().toISOString();
+    else delete done[key];
+    try { localStorage.setItem(DAILY_DONE_KEY, JSON.stringify(done)); } catch (err) { /* the mark shows for now */ }
   }
 
   function dailyDayDone(done, state) {
@@ -5239,7 +5263,10 @@
       row.appendChild(el("span", "daily-label", dailyLabel(item)));
       var open = el("button", "copy", t(locale, "daily.open"));
       open.type = "button";
-      open.addEventListener("click", function () { openLastRead(dailyPosition(item), true); });
+      open.addEventListener("click", function () {
+        dailyOpened = { cycle: dailyState.cycle, day: dailyState.day, keys: dailyChapterKeys(readings) };
+        openLastRead(dailyPosition(item), true);
+      });
       row.appendChild(open);
       dailyListEl.appendChild(row);
     });
@@ -5329,11 +5356,7 @@
     openDaily(true, { cycle: dailyState.cycle, day: localDateKey(onToday ? addDays(today, -1) : today) });
   });
   dailyLearnedBtn.addEventListener("click", function () {
-    var done = dailyDone();
-    var key = dailyState.cycle + "|" + dailyState.day;
-    if (done[key]) delete done[key];
-    else done[key] = new Date().toISOString();
-    try { localStorage.setItem(DAILY_DONE_KEY, JSON.stringify(done)); } catch (err) { /* the mark shows for now */ }
+    markDailyDay(dailyState.cycle, dailyState.day, !dailyDayDone(dailyDone(), dailyState));
     renderDaily();
   });
 
