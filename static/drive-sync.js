@@ -34,7 +34,7 @@
   var RENEW_AHEAD_MS = 5 * 60 * 1000;
   // How long the notice shows before Google's window opens. Well inside the few seconds a browser
   // allows between a tap and a window opened for it.
-  var NOTICE_MS = 1200;
+  var NOTICE_MS = 2500;
   var PARALLEL = 4;
 
   function SyncError(code, message) {
