@@ -138,7 +138,7 @@ var I18N = (function () {
       "search.rule.text.ordered": "כמה מילים: כברירת מחדל הן צריכות להופיע צמודות, באותו סדר שכתבת, בתוך פסוק אחד. כדי לחפש בכל הפסוק, גם אם המילים לא צמודות ובכל סדר, סמנו \"כל המילים בפסוק, בכל סדר, גם אם לא צמודות\".",
       "search.rule.text.niqqud": "עם ניקוד (למשל בְּרֵאשִׁית) מוצאים רק את הצורה הזאת. בלי ניקוד מוצאים את המילה בכל ניקוד.",
 
-      "waking.message": "מעיר את השרת… בפעם הראשונה אחרי זמן מנוחה זה עלול לקחת כדקה.",
+      "waking.message": "טוען… אחרי הפסקה, הפעם הראשונה לוקחת קצת יותר זמן.",
 
       "badge.chapter": "פרק {n}",
       "badge.verse": "פסוק {n}",
@@ -305,7 +305,7 @@ var I18N = (function () {
       "drive.statusSyncing": "מסנכרן…",
       "drive.statusSynced": "סונכרן לאחרונה: {time}.",
       "drive.statusNeedsSignIn": "צריך להתחבר מחדש כדי להמשיך לסנכרן.",
-      "drive.renewing": "מתחבר מחדש ל-Google Drive כדי להמשיך לסנכרן…",
+      "drive.renewing": "מתחבר ל-Google Drive כדי לסנכרן…",
       "drive.statusNetwork": "אין חיבור. הסנכרון יימשך כשיהיה.",
       "drive.statusError": "הסנכרון נכשל. אפשר לנסות שוב.",
       "drive.statusSkipped": "{n} פריטים מהדרייב לא תקינים ודולגו.",
@@ -507,7 +507,7 @@ var I18N = (function () {
       "search.rule.text.ordered": "Several words: by default they must appear right next to each other, in the order you typed, within one verse. To search the whole verse, even if the words are not next to each other and in any order, tick \"All words in the verse, in any order, even if not next to each other\".",
       "search.rule.text.niqqud": "With niqqud (for example בְּרֵאשִׁית) you find only that exact form. Without niqqud you find the word with any vowels.",
 
-      "waking.message": "Waking up the server… the first request after a while can take up to a minute.",
+      "waking.message": "Loading… the first request after a pause takes a little longer.",
 
       "badge.chapter": "Chapter {n}",
       "badge.verse": "Verse {n}",
@@ -674,7 +674,7 @@ var I18N = (function () {
       "drive.statusSyncing": "Syncing…",
       "drive.statusSynced": "Last synced: {time}.",
       "drive.statusNeedsSignIn": "Sign in again to keep syncing.",
-      "drive.renewing": "Signing in to Google Drive again to keep syncing…",
+      "drive.renewing": "Signing in to Google Drive to sync…",
       "drive.statusNetwork": "No connection. Syncing continues when there is one.",
       "drive.statusError": "Sync failed. You can try again.",
       "drive.statusSkipped": "{n} items from Drive were not valid and were skipped.",
@@ -876,7 +876,7 @@ var I18N = (function () {
       "search.rule.text.ordered": "Plusieurs mots : par défaut, ils doivent apparaître côte à côte, dans l'ordre saisi, au sein d'un seul verset. Pour chercher dans tout le verset, même si les mots ne sont pas côte à côte et dans n'importe quel ordre, cochez « Tous les mots dans le verset, dans n'importe quel ordre, même s'ils ne sont pas côte à côte ».",
       "search.rule.text.niqqud": "Avec les voyelles (par exemple בְּרֵאשִׁית), vous ne trouvez que cette forme exacte. Sans voyelles, vous trouvez le mot avec toutes les voyelles.",
 
-      "waking.message": "Réveil du serveur… la première requête après une pause peut prendre jusqu'à une minute.",
+      "waking.message": "Chargement… la première requête après une pause prend un peu plus de temps.",
 
       "badge.chapter": "Chapitre {n}",
       "badge.verse": "Verset {n}",
@@ -1043,7 +1043,7 @@ var I18N = (function () {
       "drive.statusSyncing": "Synchronisation…",
       "drive.statusSynced": "Dernière synchronisation : {time}.",
       "drive.statusNeedsSignIn": "Reconnectez-vous pour continuer à synchroniser.",
-      "drive.renewing": "Reconnexion à Google Drive pour continuer à synchroniser…",
+      "drive.renewing": "Connexion à Google Drive pour synchroniser…",
       "drive.statusNetwork": "Pas de connexion. La synchronisation reprendra dès qu’il y en a une.",
       "drive.statusError": "La synchronisation a échoué. Vous pouvez réessayer.",
       "drive.statusSkipped": "{n} éléments de Drive n’étaient pas valides et ont été ignorés.",
