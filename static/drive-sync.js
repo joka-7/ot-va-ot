@@ -434,10 +434,11 @@
         }, function () { renewalDeclined = true; });
       },
 
-      // Call straight from a click.
+      // Call straight from a click; the notice (onRenewing) tells the visitor why Google's window opens.
       connect: function () {
         if (!clientId) return Promise.reject(SyncError("auth", "no client id"));
         renewalDeclined = false;
+        if (options.onRenewing) options.onRenewing();
         return requestToken().then(function () {
           write(local, enabledKey, "1");
           return syncNow();
