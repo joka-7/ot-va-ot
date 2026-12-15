@@ -265,7 +265,7 @@ The server never calls a model: the browser sends the prompt to the vendor with 
 
 ## `static/drive-sync.js` — saved items to Google Drive
 
-`DriveSync.create({clientId, prefix, store, validate, onPulled, onRenewing})` returns `{configured, state, onStatus, preload, resume, renewOnGesture, connect, disconnect, changed, refreshIfStale, syncNow}`. `store` is `{listKept(), put(item), remove(id)}` over the saved-items IndexedDB; `validate(item)` rebuilds a downloaded item or throws. `onRenewing()` is called right before Google's sign-in window opens (renewal or connect), so the app can say why.
+`DriveSync.create({clientId, prefix, store, validate, onPulled, onRenewing})` returns `{configured, state, onStatus, preload, resume, renewOnGesture, connect, disconnect, changed, refreshIfStale, syncNow}`. `store` is `{listKept(), put(item), remove(id)}` over the saved-items IndexedDB; `validate(item)` rebuilds a downloaded item or throws. `onRenewing()` is called when a renewal or connect starts, and Google's sign-in window opens 1.2 s later (`NOTICE_MS`, inside the few seconds a browser allows after a tap), so the app can say why first.
 
 - One Drive file per saved item in `appDataFolder`, named `item-<first 40 hex of SHA-256(id)>`; appProperties `sa` (the item's `savedAt`) and `del` (`"1"` for a tombstone, an empty file kept for 90 days).
 - `reconcile(local, remote, ledger, now)` is pure: per item the newer `savedAt` wins; an item present only on Drive is pulled unless the ledger (what this device last synced) shows it was deleted here, which writes a tombstone.

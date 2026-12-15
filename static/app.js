@@ -4976,6 +4976,7 @@
   var dailyHeadingEl = document.getElementById("daily-heading");
   var dailyListEl = document.getElementById("daily-list");
   var dailyLearnedBtn = document.getElementById("daily-learned");
+  var dailyYesterdayBtn = document.getElementById("daily-yesterday");
   var dailyFile = null; // the promise of daily.json
   var dailyState = null; // {cycle, day: "YYYY-MM-DD", anchor: any Date in the month on screen}
 
@@ -5246,6 +5247,8 @@
     dailyLearnedBtn.hidden = !readings.length;
     dailyLearnedBtn.setAttribute("aria-pressed", String(marked));
     dailyLearnedBtn.textContent = t(locale, marked ? "daily.learnedYes" : "daily.markLearned");
+    // On today it offers yesterday's study; on any other day, the way back to today's.
+    dailyYesterdayBtn.textContent = t(locale, dailyState.day === localDateKey(new Date()) ? "daily.yesterday" : "daily.backToday");
     renderDailyStats();
   }
 
@@ -5319,6 +5322,11 @@
     dailyState.day = cell.dataset.day;
     if (location.hash !== dailyHash(dailyState)) history.replaceState(null, "", dailyHash(dailyState));
     renderDaily();
+  });
+  dailyYesterdayBtn.addEventListener("click", function () {
+    var today = new Date();
+    var onToday = dailyState.day === localDateKey(today);
+    openDaily(true, { cycle: dailyState.cycle, day: localDateKey(onToday ? addDays(today, -1) : today) });
   });
   dailyLearnedBtn.addEventListener("click", function () {
     var done = dailyDone();
