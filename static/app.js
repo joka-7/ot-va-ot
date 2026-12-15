@@ -275,13 +275,13 @@
     };
   }
 
-  function toast(message) {
+  function toast(message, duration) {
     toastEl.textContent = message;
     toastEl.classList.add("show");
     clearTimeout(toast.timer);
     toast.timer = setTimeout(function () {
       toastEl.classList.remove("show");
-    }, 1900);
+    }, duration || 1900);
   }
 
   // --- Talking to the API ------------------------------------------------------
@@ -1499,7 +1499,7 @@
       if (question) {
         link.addEventListener("click", function () {
           copyToClipboard(question);
-          toast(t(locale, "external.copiedToast"));
+          toast(t(locale, "external.copiedToast"), 7000);
         });
       }
       wrap.appendChild(link);
@@ -1535,7 +1535,7 @@
       askBtn.type = "button";
       askBtn.addEventListener("click", function () {
         copyToClipboard(question);
-        toast(t(locale, "external.copiedToast"));
+        toast(t(locale, "external.copiedToast"), 7000);
         window.open(favorite.buildUrl ? favorite.buildUrl(question) : favorite.homeUrl, "_blank", "noopener,noreferrer");
       });
       actions.appendChild(askBtn);
@@ -3556,7 +3556,7 @@
   }
 
   // Show a kept chapter from the device, whether or not there is a connection.
-  function openSaved(item, keepAddress) {
+  function openSaved(item, keepAddress, stayPut) {
     // The commentary list is not there when the server cannot be reached: use the saved one.
     if (!readerCommentaries.length) {
       readerCommentaries = (item.commentaryList || []).filter(function (commentary) { return commentary.id !== "rashi"; });
@@ -3574,7 +3574,7 @@
     readerPageEl.setAttribute("aria-busy", "false");
     if (!keepAddress) history.pushState(null, "", readerHash(readerPosition));
     readerSavedEl.open = false;
-    readerEl.scrollIntoView({ block: "start" });
+    if (!stayPut) readerEl.scrollIntoView({ block: "start" });
   }
 
   // An icon button has no text of its own: its label is for screen readers and a tooltip.
@@ -3705,6 +3705,7 @@
     if (state.phase === "error") key = state.detail === "network" ? "drive.statusNetwork" : "drive.statusError";
     var text = t(locale, key, { time: new Date(state.at).toLocaleString(locale, { dateStyle: "short", timeStyle: "short" }) });
     var chip = document.getElementById("sync-chip");
+    document.getElementById("sync-renew").hidden = state.phase !== "needsSignIn";
     chip.dataset.phase = state.phase;
     chip.setAttribute("aria-label", text);
     chip.title = text;
@@ -3732,7 +3733,7 @@
       remove: function (id) { return savedRequest("readwrite", function (store) { return store["delete"](id); }); },
     },
     validate: validSyncedItem,
-    onRenewing: function () { toast(t(locale, "drive.renewing")); },
+    onRenewing: function () { toast(t(locale, "drive.renewing"), 3500); },
     onPulled: function () {
       renderSavedList();
       renderSearchSavedList();
@@ -3758,6 +3759,9 @@
         openSettings();
         driveSectionEl.scrollIntoView({ block: "start" });
       }
+    });
+    document.getElementById("sync-renew").addEventListener("click", function () {
+      drive.preload().then(function () { return drive.connect(); });
     });
     drive.onStatus(renderDrive);
     renderDrive(drive.state());
@@ -4708,7 +4712,7 @@
   // The chapter drawn from the device at start (openLastRead), kept on screen until its live version arrives.
   var deviceCopyKey = null;
 
-  function showReaderChapter(position, pushHash) {
+  function showReaderChapter(position, pushHash, stayPut) {
     var request = ++readerRequest;
     var keepCopy = deviceCopyKey === position.book + "|" + position.chapter;
     deviceCopyKey = null;
@@ -4757,7 +4761,7 @@
         renderReaderChapter(data);
         rememberRecent(data);
         syncSaveButton();
-        if (!(position.verse && showReaderTarget(position.verse))) readerEl.scrollIntoView({ block: "start" });
+        if (!(position.verse && showReaderTarget(position.verse)) && !stayPut) readerEl.scrollIntoView({ block: "start" });
       })
       .catch(function (error) {
         if (request !== readerRequest || keepCopy) return; // the device copy stays if the server cannot answer
@@ -4795,7 +4799,7 @@
 
   // `position` is where to open; without one, where the visitor left off, or the
   // first chapter of the first book.
-  function openReader(position, pushHash, replaceCopy) {
+  function openReader(position, pushHash, replaceCopy, stayPut) {
     showView("read");
     syncReaderTools();
     ensureReaderBooks()
@@ -4809,7 +4813,7 @@
         // The device copy drawn at the start (openLastRead) is replaced by the live one.
         if (readerShowingSaved && !replaceCopy) return;
         readerShowingSaved = false;
-        showReaderChapter(start, pushHash);
+        showReaderChapter(start, pushHash, stayPut);
       })
       .catch(function () {
         // Without the server the saved chapters are still there to open.
@@ -4835,12 +4839,12 @@
           readerRange = wanted && wanted.verse && wanted.to
             ? { book: wanted.book, from: { chapter: wanted.chapter, verse: wanted.verse }, to: wanted.to }
             : null;
-          openSaved(kept, true);
+          openSaved(kept, true, !pushHash); // the page loading is not a jump to the reader
           deviceCopyKey = key;
           // The address is set now, not once the server answers, so back and reload work without it.
           if (pushHash && wanted && location.hash !== readerHash(wanted)) history.pushState(null, "", readerHash(wanted));
         }
-        openReader(wanted || null, !!pushHash, true);
+        openReader(wanted || null, !!pushHash, true, !pushHash);
       });
   }
 
@@ -4852,7 +4856,7 @@
     var tab = event.target.closest(".view-tab");
     if (!tab) return;
     if (tab.dataset.view === "read") {
-      openReader(null, true);
+      openReader(null, true, false, true);
     } else if (tab.dataset.view === "week") {
       openWeek(true);
     } else if (tab.dataset.view === "daily") {
