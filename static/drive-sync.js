@@ -32,6 +32,9 @@
   var STALE_MS = 60 * 1000;
   // A tap this close to the end of the hour renews the sign-in already, so a sync never meets an expired one.
   var RENEW_AHEAD_MS = 5 * 60 * 1000;
+  // How long the notice shows before Google's window opens. Well inside the few seconds a browser
+  // allows between a tap and a window opened for it.
+  var NOTICE_MS = 1200;
   var PARALLEL = 4;
 
   function SyncError(code, message) {
@@ -134,6 +137,7 @@
     var gsiPromise = null;
     var pendingToken = null;
     var renewalDeclined = false;
+    var asking = false;
     var lastSyncAt = 0;
 
     function setStatus(phase, detail, extra) {
@@ -239,6 +243,20 @@
         var hint = read(local, accountKey);
         if (hint) request.login_hint = hint;
         ensureTokenClient().requestAccessToken(request);
+      });
+    }
+
+    // Says why Google's window is about to open (onRenewing), then opens it. Call straight from a tap.
+    function requestAfterNotice() {
+      if (!options.onRenewing) return requestToken();
+      asking = true;
+      options.onRenewing();
+      return new Promise(function (resolve) { setTimeout(resolve, NOTICE_MS); }).then(requestToken).then(function (token) {
+        asking = false;
+        return token;
+      }, function (err) {
+        asking = false;
+        throw err;
       });
     }
 
@@ -425,10 +443,9 @@
       // so the visitor rarely sees the crossed-out cloud. After the visitor closes Google's window it
       // stays quiet until they tap the cloud (connect).
       renewOnGesture: function () {
-        if (!clientId || read(local, enabledKey) !== "1" || renewalDeclined || pendingToken) return;
+        if (!clientId || read(local, enabledKey) !== "1" || renewalDeclined || pendingToken || asking) return;
         if (!needsRenewal() || !root.google || !root.google.accounts) return;
-        if (options.onRenewing) options.onRenewing();
-        requestToken().then(function () {
+        requestAfterNotice().then(function () {
           if (read(local, enabledKey) !== "1") write(session, tokenKey, null); // disconnected meanwhile
           return syncNow();
         }, function () { renewalDeclined = true; });
@@ -437,9 +454,9 @@
       // Call straight from a click; the notice (onRenewing) tells the visitor why Google's window opens.
       connect: function () {
         if (!clientId) return Promise.reject(SyncError("auth", "no client id"));
+        if (asking) return Promise.resolve();
         renewalDeclined = false;
-        if (options.onRenewing) options.onRenewing();
-        return requestToken().then(function () {
+        return requestAfterNotice().then(function () {
           write(local, enabledKey, "1");
           return syncNow();
         }, function (err) {
