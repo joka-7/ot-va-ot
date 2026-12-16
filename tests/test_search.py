@@ -507,8 +507,11 @@ class TestValidationExceptionHandler:
             "code": None,
         }
 
-    def test_a_submitted_value_is_not_echoed_back(self, client):
-        response = client.post("/api/analyze/prompt", json={"groups": "do-not-echo-me"})
+    @pytest.mark.parametrize(
+        "body", [{"groups": "do-not-echo-me"}, {"groups": [], "do-not-echo-me": 1}]
+    )
+    def test_a_submitted_value_or_key_is_not_echoed_back(self, client, body):
+        response = client.post("/api/analyze/prompt", json=body)
 
         assert response.status_code == 422
         assert "do-not-echo-me" not in response.json()["error"]

@@ -608,6 +608,12 @@ def http_exception_handler(request: Request, exc: HTTPException) -> JSONResponse
     return JSONResponse(status_code=exc.status_code, content=content)
 
 
+def _known_location(error: Any) -> tuple[object, ...]:
+    """Where a validation error is, without the key name a client made up for an unknown field."""
+    location: tuple[object, ...] = tuple(error["loc"])
+    return location[:-1] if error["type"] == "extra_forbidden" else location
+
+
 @app.exception_handler(RequestValidationError)
 def validation_exception_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
     """Return FastAPI's own 422s in the ``{error, code}`` shape every other error uses.
@@ -617,7 +623,8 @@ def validation_exception_handler(request: Request, exc: RequestValidationError) 
     are left out: they are the caller's input, not ours to echo.
     """
     problems = "; ".join(
-        f"{'.'.join(str(part) for part in error['loc'])}: {error['msg']}" for error in exc.errors()
+        f"{'.'.join(str(part) for part in _known_location(error))}: {error['msg']}"
+        for error in exc.errors()
     )
     return JSONResponse(
         status_code=422, content={"error": f"Invalid request: {problems}", "code": None}
