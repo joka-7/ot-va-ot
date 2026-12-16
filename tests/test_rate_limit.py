@@ -30,9 +30,9 @@ class TestRateLimitConfig:
     @pytest.mark.parametrize(
         ("environ", "expected"),
         [
-            ({}, RateLimitConfig(120, 60)),
+            ({}, RateLimitConfig(600, 200)),
             ({"RATE_LIMIT_PER_MINUTE": "30", "RATE_LIMIT_BURST": "5"}, RateLimitConfig(30, 5)),
-            ({"RATE_LIMIT_PER_MINUTE": "0"}, RateLimitConfig(0, 60)),
+            ({"RATE_LIMIT_PER_MINUTE": "0"}, RateLimitConfig(0, 200)),
         ],
     )
     def test_from_environ_reads_the_limits(
@@ -95,17 +95,25 @@ class TestRateLimiter:
 @pytest.mark.parametrize(
     ("forwarded_for", "peer", "expected"),
     [
-        ("203.0.113.7, 76.76.21.9", "10.0.0.1", "203.0.113.7"),
-        ("203.0.113.7", None, "203.0.113.7"),
+        ("203.0.113.7, 76.76.21.9", "10.0.0.1", "203.0.113.7 via 76.76.21.9"),
+        ("203.0.113.7, 10.1.1.1, 76.76.21.9", None, "203.0.113.7 via 76.76.21.9"),
+        ("203.0.113.7", "10.0.0.1", "203.0.113.7"),
         (None, "10.0.0.1", "10.0.0.1"),
         ("  , 76.76.21.9", "10.0.0.1", "10.0.0.1"),
         (None, None, "unknown"),
     ],
 )
-def test_client_address_takes_the_leftmost_forwarded_address(
+def test_client_address_pairs_the_visitor_with_the_last_proxy(
     forwarded_for: str | None, peer: str | None, expected: str
 ) -> None:
     assert client_address(forwarded_for, peer) == expected
+
+
+def test_client_address_keeps_a_forged_visitor_apart_from_the_real_one() -> None:
+    real = client_address("203.0.113.7, 76.76.21.9", None)
+    forged = client_address("203.0.113.7, 198.51.100.66", None)
+
+    assert real != forged
 
 
 @pytest.mark.parametrize(

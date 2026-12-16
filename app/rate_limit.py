@@ -1,11 +1,14 @@
 """Per-client request limits for the API: a token bucket per client address.
 
 The API has no accounts, so the only handle on a client is its address. Behind
-Vercel's rewrite, Vercel overwrites X-Forwarded-For with the visitor's own
-address and Render appends Vercel's, so the leftmost entry is the visitor.
-A client that calls Render directly can put anything there; that lets it dodge
-its own limit, never use up anyone else's, and the table of buckets is capped
-so made-up addresses can't grow it without bound.
+Vercel's rewrite, Vercel overwrites X-Forwarded-For with the visitor's address
+and the proxies in front of Render append theirs, so a request arrives as
+"visitor, ..., last proxy". A client is the pair of the first and the last entry:
+the first alone could be forged by calling Render directly, but the last is
+written by a proxy, not the caller, so a forged visitor gets a bucket of its own
+and cannot use up the real one's. If the last proxy's address varies between
+requests, a client gets several buckets: the limit loosens, it never wrongly
+throttles. The table of buckets is capped so made-up addresses can't grow it.
 """
 
 import math
@@ -13,8 +16,8 @@ from collections import OrderedDict
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
-DEFAULT_PER_MINUTE = 120
-DEFAULT_BURST = 60
+DEFAULT_PER_MINUTE = 600
+DEFAULT_BURST = 200
 DEFAULT_MAX_CLIENTS = 10_000
 
 
@@ -110,14 +113,21 @@ class RateLimiter:
 
 
 def client_address(forwarded_for: str | None, peer: str | None) -> str:
-    """The address a request's limit is kept under.
+    """The key a request's limit is kept under.
 
     Args:
         forwarded_for: The X-Forwarded-For header, if any.
         peer: The address of the connection itself, if known.
+
+    Returns:
+        "<first> via <last>" for a header with several entries, the single entry for one,
+        else the peer, else "unknown".
     """
-    first = (forwarded_for or "").split(",")[0].strip()
-    return first or peer or "unknown"
+    entries = [entry.strip() for entry in (forwarded_for or "").split(",")]
+    first, last = entries[0], entries[-1]
+    if not first:
+        return peer or "unknown"
+    return first if len(entries) == 1 else f"{first} via {last}"
 
 
 def retry_after_header(seconds: float) -> str:
