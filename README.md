@@ -623,12 +623,18 @@ longer on the path the frontend uses and is not needed for these deployments;
 it only keeps the API usable directly from another origin.
 
 **Docker** — the corpus is baked into the image, so the container needs no
-network access:
+network access, and it runs as an unprivileged user (`app`, uid 10001) that writes only
+its search index, under `/tmp`:
 
 ```bash
-docker build -t pasuk-leshem .
-docker run -p 8000:8000 pasuk-leshem
+docker build -t ot-va-ot .
+docker run -p 8000:8000 ot-va-ot
 ```
+
+**The old name.** The Render service and the browser storage keys keep the app's first name,
+`pasuk-leshem`. The service's name is its address (`pasuk-leshem.onrender.com`, which
+`vercel.json` points at), and renaming the keys would lose the notes and progress visitors have
+stored.
 
 **Anywhere else** — it is one ASGI app with two dependencies:
 `uvicorn app.main:app --host 0.0.0.0 --port $PORT`. Fly.io, Railway and
