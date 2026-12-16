@@ -13,7 +13,8 @@ ot-va-ot/
 │   │   └── feature.yml
 │   ├── workflows/
 │   │   ├── ci.yml
-│   │   └── security.yml
+│   │   ├── security.yml
+│   │   └── shared-files.yml
 │   ├── copilot-instructions.md       # AGENTS.md
 │   └── dependabot.yml
 ├── app/
@@ -98,7 +99,8 @@ ot-va-ot/
 │   ├── build_midrashim.py            # Build the midrashim the reader shows under a verse of the Torah but never…
 │   ├── build_parashot.py             # Build `data/parashot.json`: where each of the 54 weekly portions starts and…
 │   ├── build_tanakh_english.py       # Build the English translation of the Tanakh, `data/tanakh.en.zip`.
-│   └── build_weeks.py                # Write `static/weeks.json`: the weekly portion's plan for every week the page…
+│   ├── build_weeks.py                # Write `static/weeks.json`: the weekly portion's plan for every week the page…
+│   └── check_shared_files.py         # Check the files these sibling apps copy from one another for drift.
 ├── static/
 │   ├── chapters/
 │   │   ├── Deuteronomy.json
@@ -145,6 +147,7 @@ ot-va-ot/
 │   ├── test_build_midrashim.py       # Tests for scripts/build_midrashim.py, on synthetic data (no network).
 │   ├── test_build_tanakh_english.py  # Tests for scripts/build_tanakh_english.py: cleaning and lining up the…
 │   ├── test_build_weeks.py           # Tests for scripts/build_weeks.py: the weeks of the parasha plan shipped with…
+│   ├── test_check_shared_files.py    # Tests for scripts/check_shared_files.py: drift between the files the sibling…
 │   ├── test_commentary.py            # Tests for app/commentary.py and /api/commentary, on the real archives.
 │   ├── test_english_search.py        # Tests for app/english_search.py and /api/phrase?lang=en, on a small archive…
 │   ├── test_hebrew.py                # Tests for the Hebrew normalization primitives.
@@ -172,6 +175,7 @@ ot-va-ot/
 ├── render.yaml
 ├── requirements-dev.txt
 ├── requirements.txt
+├── shared-files.sha256
 └── vercel.json
 ```
 <!-- END GENERATED TREE -->
