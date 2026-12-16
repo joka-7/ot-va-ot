@@ -78,7 +78,9 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     first — on a cold-starting host, that is the user.
     """
     corpus = load_corpus()
-    print(f"Loaded {len(corpus):,} verses from {len(corpus.books)} books.")
+    # uvicorn configures only its own loggers; without this the app's INFO lines are dropped.
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s:     %(name)s: %(message)s")
+    logger.info("Loaded %s verses from %d books.", f"{len(corpus):,}", len(corpus.books))
     yield
 
 
