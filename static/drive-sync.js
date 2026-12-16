@@ -137,6 +137,7 @@
     var pendingToken = null;
     var renewalDeclined = false;
     var asking = false;
+    var expiryTimer = null;
     var lastSyncAt = 0;
 
     function setStatus(phase, detail, extra) {
@@ -211,6 +212,7 @@
             token: response.access_token,
             exp: now() + Number(response.expires_in || 3600) * 1000,
           }));
+          armExpiry();
           pending.resolve(response.access_token);
         },
         error_callback: function (failure) {
@@ -220,6 +222,19 @@
         },
       });
       return tokenClient;
+    }
+
+    // A page left open past the hour: when the sign-in is nearly up, say so (the strip at the top) without
+    // waiting for a failed sync, so the next tap renews it and no reload is needed.
+    function armExpiry() {
+      clearTimeout(expiryTimer);
+      var stored = null;
+      try { stored = JSON.parse(read(session, tokenKey) || "null"); } catch (err) { return; }
+      if (!stored || typeof stored.exp !== "number") return;
+      var wait = Math.min(Math.max(stored.exp - RENEW_AHEAD_MS - now(), 0), 2147483647);
+      expiryTimer = setTimeout(function () {
+        if (read(local, enabledKey) === "1" && needsRenewal() && status.phase !== "syncing") setStatus("needsSignIn");
+      }, wait);
     }
 
     function needsRenewal() {
@@ -433,7 +448,12 @@
       // Start from the page load: a connected visitor with a live token syncs without asking.
       resume: function () {
         if (!clientId || read(local, enabledKey) !== "1") return Promise.resolve();
-        if (cachedToken()) return syncNow();
+        if (cachedToken()) {
+          // Loaded now so a tap after the hour can renew the sign-in without a reload.
+          loadGsi().catch(function () { /* the next tap retries */ });
+          armExpiry();
+          return syncNow();
+        }
         setStatus("needsSignIn");
         return loadGsi().catch(function () { /* the button retries */ });
       },
