@@ -22,6 +22,7 @@
   <meta name="apple-mobile-web-app-title" content="אות ואות">
 </head>
 <body>
+  <a class="skip-link" href="#main" data-i18n="a11y.skipToMain">דילוג לתוכן הראשי</a>
   <button class="sync-renew" id="sync-renew" type="button" data-i18n="drive.renewHint" hidden>לסנכרון עם Drive — לחצו כאן או בכל מקום</button>
   <header class="header">
     <div class="wrap header-wrap">
@@ -58,7 +59,7 @@
     </div>
   </header>
 
-  <main class="wrap" id="main">
+  <main class="wrap" id="main" tabindex="-1">
     <form class="search" id="search-form" autocomplete="off">
       <div class="mode-switch" id="mode-switch" role="group" data-i18n-aria-label="search.modeAriaLabel" aria-label="סוג החיפוש">
         <button type="button" class="mode-btn active" data-mode="name" aria-pressed="true" data-i18n="search.mode.name">שם</button>
