@@ -1,4 +1,4 @@
-# Keep Dependabot PRs flowing for the two ecosystems this repo uses. Group
+# Keep Dependabot PRs flowing for the ecosystems this repo uses. Group
 # weekly so we don't get one PR per tiny bump.
 version: 2
 updates:
@@ -25,6 +25,20 @@ updates:
       dev:
         patterns:
           - "*"
+        update-types:
+          - minor
+          - patch
+
+  # The model picker's build tools: nothing here ships to the server, but a
+  # vulnerable vite or babel still runs in CI and on every developer machine.
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    groups:
+      frontend:
         update-types:
           - minor
           - patch
