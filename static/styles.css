@@ -1745,3 +1745,20 @@ mark.find-hit.current { background: color-mix(in srgb, var(--accent) 60%, transp
   cursor: pointer;
 }
 .sync-renew[hidden] { display: none; }
+
+/* Hidden until a keyboard user tabs to it: the first stop on the page, it jumps past the header to <main>. */
+.skip-link {
+  position: absolute;
+  inset-inline-start: 8px;
+  top: -100px;
+  z-index: 1000;
+  padding: 10px 16px;
+  border: 2px solid var(--accent);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 600;
+  text-decoration: none;
+}
+.skip-link:focus { top: 8px; }
+#main:focus { outline: none; }

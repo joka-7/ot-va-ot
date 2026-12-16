@@ -436,6 +436,16 @@ class TestApi:
         response = client.get(path)
         assert {name: response.headers.get(name) for name in SECURITY_HEADERS} == SECURITY_HEADERS
 
+    def test_page_opens_with_a_link_that_skips_to_the_main_content(self, client):
+        """The first Tab stop jumps past the header to <main>, named in every language."""
+        page = client.get("/").text
+        body = page[page.index("<body>") + len("<body>") :].lstrip()
+        i18n = (Path(__file__).resolve().parent.parent / "static" / "i18n.js").read_text()
+
+        assert body.startswith('<a class="skip-link" href="#main" data-i18n="a11y.skipToMain">')
+        assert 'id="main" tabindex="-1"' in page
+        assert i18n.count('"a11y.skipToMain":') == 3
+
     def test_vercel_sends_the_same_security_headers_as_the_server(self):
         config = json.loads((Path(__file__).parent.parent / "vercel.json").read_text())
         rules = [rule for rule in config["headers"] if rule["source"] == "/(.*)"]
