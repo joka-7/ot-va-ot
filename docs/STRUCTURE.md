@@ -25,6 +25,7 @@ ot-va-ot/
 │   ├── main.py                       # FastAPI application.
 │   ├── parasha.py                    # The weekly portion split into seven days, for reading it twice with Targum.
 │   ├── phrase.py                     # Free-text search: a word or phrase anywhere in the Tanakh.
+│   ├── rate_limit.py                 # Per-client request limits for the API: a token bucket per client address.
 │   ├── reader.py                     # Reading one chapter of the Tanakh: its verses, and the chapters on either…
 │   ├── search.py                     # Verse matching.
 │   ├── source_search.py              # Word and phrase search inside Rashi and the commentaries.
@@ -135,6 +136,7 @@ ot-va-ot/
 │   ├── theme.js
 │   └── weeks.json
 ├── tests/
+│   ├── conftest.py                   # Test configuration, set before app.main is imported (it reads the environment…
 │   ├── test_ai.py                    # Tests for app/ai.py and POST /api/chat/prompt: the server only builds the…
 │   ├── test_build_chapters.py        # Tests for scripts/build_chapters.py: the Torah chapters shipped with the page.
 │   ├── test_build_commentaries.py    # Tests for scripts/build_commentaries.py, on synthetic data (no network).
@@ -149,6 +151,7 @@ ot-va-ot/
 │   ├── test_parasha.py               # Tests for app/parasha.py and /api/parasha: the weekly portion cut into seven…
 │   ├── test_phrase.py                # Tests for free-text word and phrase search.
 │   ├── test_privacy_page.py          # Tests for static/privacy.html: it names every kind of data the app keeps in…
+│   ├── test_rate_limit.py            # Tests for app/rate_limit.py: per-client token buckets for the API.
 │   ├── test_reader.py                # Tests for app/reader.py: reading one chapter of the Tanakh, on the real data.
 │   ├── test_search.py                # Tests for the corpus, the matching logic, and the HTTP API.
 │   ├── test_source_search.py         # Tests for app/source_search.py and /api/phrase?sources=, on the real data.
