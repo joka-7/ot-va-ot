@@ -623,7 +623,8 @@ longer on the path the frontend uses and is not needed for these deployments;
 it only keeps the API usable directly from another origin.
 
 **Docker** — the corpus is baked into the image, so the container needs no
-network access:
+network access, and it runs as an unprivileged user (`app`, uid 10001) that writes only
+its search index, under `/tmp`:
 
 ```bash
 docker build -t pasuk-leshem .
