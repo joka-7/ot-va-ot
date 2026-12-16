@@ -660,6 +660,7 @@ ot-va-ot/
 ├── static/
 ├── tests/
 ├── .ai
+├── .ai-sync-state.json
 ├── .gitignore
 ├── .gitmodules
 ├── AGENTS.md    # AGENTS.md

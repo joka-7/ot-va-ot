@@ -63,8 +63,8 @@ jobs:
       # summary in the README. Checking only one lets the other rot.
       - name: Check the generated trees against the repository
         run: |
-          python .ai/skills/repo_tree/gen_tree.py --project . --output docs/STRUCTURE.md --check
-          python .ai/skills/repo_tree/gen_tree.py --project . --output README.md --max-depth 1 --check
+          python .ai/skills/repo-tree/gen_tree.py --project . --output docs/STRUCTURE.md --check
+          python .ai/skills/repo-tree/gen_tree.py --project . --output README.md --max-depth 1 --check
 
   # Some files are copied byte for byte between shas-radar, helech-va-ruach and ot-va-ot
   # and listed with their hashes in shared-files.sha256. A change to one of them fails
