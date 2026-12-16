@@ -18,6 +18,9 @@
   --accent-soft: #e4f0ea;
   --accent-text: #14503f;
   --on-accent: #fff; /* text on a filled accent button */
+  /* The AI connections button and the chosen AI model, shared with the other apps' CSS. */
+  --gold: #ad5009;
+  --gold-soft: var(--first-bg);
 
   --first: #b45309;      /* opening letter  */
   --first-bg: #fdecd3;
@@ -54,6 +57,8 @@
     --accent-soft: #17332c;
     --accent-text: #7fd4bb;
     --on-accent: #0f2a22;
+    --gold: var(--first);
+    --gold-soft: var(--first-bg);
 
     --first: #f0b055; --first-bg: #40300f;
     --last:  #b794f6; --last-bg:  #2e2450;
