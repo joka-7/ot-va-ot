@@ -4,15 +4,17 @@ These assert against the real committed corpus rather than a fixture: the point
 of most of them is that the *actual* Tanakh gives the answer we expect.
 """
 
+import json
 import re
 from itertools import pairwise
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 
 from app.corpus import ScopeError, load_corpus
 from app.hebrew import MARKS, normalize
-from app.main import app
+from app.main import SECURITY_HEADERS, app
 from app.search import Name, search
 
 
@@ -428,6 +430,18 @@ class TestApi:
         response = client.get("/api/random", params={"name": "גג"})
         assert response.status_code == 404
         assert response.json()["code"] == "not_found"
+
+    @pytest.mark.parametrize("path", ["/", "/app.js", "/api/books"])
+    def test_every_response_carries_the_security_headers(self, client, path):
+        response = client.get(path)
+        assert {name: response.headers.get(name) for name in SECURITY_HEADERS} == SECURITY_HEADERS
+
+    def test_vercel_sends_the_same_security_headers_as_the_server(self):
+        config = json.loads((Path(__file__).parent.parent / "vercel.json").read_text())
+        rules = [rule for rule in config["headers"] if rule["source"] == "/(.*)"]
+        assert [{h["key"]: h["value"] for h in rule["headers"]} for rule in rules] == [
+            SECURITY_HEADERS
+        ]
 
     def test_spa_is_served_at_the_root(self, client):
         response = client.get("/")

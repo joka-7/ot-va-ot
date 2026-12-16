@@ -142,6 +142,50 @@ async def no_cache_static_assets(
     return response
 
 
+# The page keeps the visitor's AI keys and Google Drive token in localStorage, so no
+# script but ours may run on it: scripts come only from this origin and Google's
+# sign-in. Styles may be inline because the page injects <style> (the HTML exports,
+# and the vendored daf renderer in shas-radar). connect-src stays open to any https
+# origin and to localhost, because the AI settings take any provider's address,
+# Ollama on this machine included. vercel.json sends the same headers for the copy
+# on Vercel; a test keeps the two equal.
+CONTENT_SECURITY_POLICY = "; ".join(
+    [
+        "default-src 'self'",
+        "script-src 'self' https://accounts.google.com/gsi/client",
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com"
+        " https://accounts.google.com/gsi/style",
+        "font-src 'self' https://fonts.gstatic.com",
+        "img-src 'self' data: blob: https:",
+        "connect-src 'self' https: http://localhost:* http://127.0.0.1:*",
+        "frame-src https://accounts.google.com/gsi/",
+        "worker-src 'self'",
+        "manifest-src 'self'",
+        "object-src 'none'",
+        "base-uri 'self'",
+        "form-action 'self'",
+        "frame-ancestors 'none'",
+    ]
+)
+
+SECURITY_HEADERS = {
+    "Content-Security-Policy": CONTENT_SECURITY_POLICY,
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
+}
+
+
+@app.middleware("http")
+async def security_headers(
+    request: Request, call_next: Callable[[Request], Awaitable[Response]]
+) -> Response:
+    """Send ``SECURITY_HEADERS`` with every response, the API's included."""
+    response = await call_next(request)
+    response.headers.update(SECURITY_HEADERS)
+    return response
+
+
 def error(code: str, message: str) -> Payload:
     """An HTTPException detail carrying both a Hebrew message, for a direct API
     caller, and a stable machine-readable code the frontend can localize into
