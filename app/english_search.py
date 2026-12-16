@@ -116,7 +116,10 @@ class EnglishSearchIndex:
         if not self._path.is_file():
             return False
         try:
-            with sqlite3.connect(f"file:{self._path}?mode=ro", uri=True) as db:
+            with (
+                contextlib.closing(sqlite3.connect(f"file:{self._path}?mode=ro", uri=True)) as db,
+                db,
+            ):
                 row = db.execute("SELECT value FROM meta WHERE key = 'stamp'").fetchone()
         except sqlite3.Error:
             return False
@@ -127,7 +130,7 @@ class EnglishSearchIndex:
         try:
             self._path.parent.mkdir(parents=True, exist_ok=True)
             partial.unlink(missing_ok=True)
-            with sqlite3.connect(partial) as db:
+            with contextlib.closing(sqlite3.connect(partial)) as db, db:
                 db.execute("CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
                 db.execute(
                     "CREATE TABLE verse (id INTEGER PRIMARY KEY, book_index INTEGER NOT NULL)"
@@ -194,7 +197,10 @@ class EnglishSearchIndex:
             args += chosen
         join = "FROM fts JOIN verse ON verse.id = fts.rowid"
         try:
-            with sqlite3.connect(f"file:{self._path}?mode=ro", uri=True) as db:
+            with (
+                contextlib.closing(sqlite3.connect(f"file:{self._path}?mode=ro", uri=True)) as db,
+                db,
+            ):
                 db.execute("PRAGMA cache_size = -2000")
                 total = db.execute(f"SELECT count(*) {join} WHERE {where}", args).fetchone()[0]
                 rows = db.execute(
