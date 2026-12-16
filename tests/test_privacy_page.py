@@ -52,6 +52,7 @@ COVERED_BY = {
     "pasuk-leshem:locale-changed": MARKS,
     "pasuk-leshem:recent-limit": MARKS,
     "ot-va-ot:tour-seen": MARKS,
+    "pasuk-leshem:installed": MARKS,
     "pasuk-leshem": SAVED,
     "pasuk-leshem-shell-v1": OFFLINE,
     "kavanu-return": RETURN,
