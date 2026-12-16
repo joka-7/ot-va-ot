@@ -148,6 +148,7 @@ ot-va-ot/
 │   ├── test_hebrew.py                # Tests for the Hebrew normalization primitives.
 │   ├── test_parasha.py               # Tests for app/parasha.py and /api/parasha: the weekly portion cut into seven…
 │   ├── test_phrase.py                # Tests for free-text word and phrase search.
+│   ├── test_privacy_page.py          # Tests for static/privacy.html: it names every kind of data the app keeps in…
 │   ├── test_reader.py                # Tests for app/reader.py: reading one chapter of the Tanakh, on the real data.
 │   ├── test_search.py                # Tests for the corpus, the matching logic, and the HTTP API.
 │   ├── test_source_search.py         # Tests for app/source_search.py and /api/phrase?sources=, on the real data.
