@@ -1,6 +1,8 @@
 """Tests for app/english_search.py and /api/phrase?lang=en, on a small archive and the real one."""
 
+import gc
 import json
+import warnings
 import zipfile
 from pathlib import Path
 from types import SimpleNamespace
@@ -136,6 +138,22 @@ class TestEnglishSearchIndex:
             out.writestr("extra.txt", "changes the archive's size")
         make().search(CORPUS, ("god",), True, None, 1)
         assert (cache / "ot-va-ot-en.sqlite").stat().st_mtime_ns != built
+
+    def test_closes_every_database_connection_it_opens(self, archive, tmp_path):
+        # Arrange: a cache the second index finds already built, so building, checking and
+        # searching all open a connection.
+        cache = tmp_path / "cache"
+        make = lambda: EnglishSearchIndex(TanakhTranslation(archive), archive, cache)  # noqa: E731
+
+        # Act
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always", ResourceWarning)
+            make().search(CORPUS, ("god",), True, None, 1)
+            make().search(CORPUS, ("god",), True, None, 1)
+            gc.collect()
+
+        # Assert
+        assert [w for w in caught if issubclass(w.category, ResourceWarning)] == []
 
     def test_raises_when_the_index_cannot_be_written(self, archive, tmp_path):
         blocked = tmp_path / "blocked"
