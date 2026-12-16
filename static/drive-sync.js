@@ -229,7 +229,7 @@
     function armExpiry() {
       clearTimeout(expiryTimer);
       var stored = null;
-      try { stored = JSON.parse(read(session, tokenKey) || "null"); } catch (err) { return; }
+      try { stored = JSON.parse(read(local, tokenKey) || "null"); } catch (err) { return; }
       if (!stored || typeof stored.exp !== "number") return;
       var wait = Math.min(Math.max(stored.exp - RENEW_AHEAD_MS - now(), 0), 2147483647);
       expiryTimer = setTimeout(function () {
