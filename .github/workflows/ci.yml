@@ -37,8 +37,8 @@ jobs:
       - name: Mypy (strict)
         run: mypy app
 
-      # The floor is set just under the measured 97% rather than at a round
-      # aspirational number: a gate that fails the day it lands gets disabled.
+      # The floor sits a little under the coverage the suite measures rather than at a
+      # round aspirational number: a gate that fails the day it lands gets disabled.
       - name: Tests with a coverage gate
         run: pytest --cov=app --cov-report=term-missing --cov-fail-under=95
 
