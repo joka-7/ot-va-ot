@@ -114,14 +114,13 @@
 
   // options: clientId, prefix (storage keys), store {listKept, put, remove}, validate(item) -> item
   // (throws on a bad one), onPulled() after the local store changed, and for tests fetch, subtle,
-  // local, session, now.
+  // local, now.
   function create(options) {
     var clientId = options.clientId || "";
     var store = options.store;
     var fetchFn = options.fetch || function () { return root.fetch.apply(root, arguments); };
     var subtle = options.subtle || (root.crypto && root.crypto.subtle);
     var local = options.local || root.localStorage;
-    var session = options.session || root.localStorage;
     var now = options.now || Date.now;
     var enabledKey = options.prefix + ":drive-on";
     var ledgerKey = options.prefix + ":drive-ledger";
@@ -165,7 +164,7 @@
 
     function cachedToken() {
       try {
-        var stored = JSON.parse(read(session, tokenKey) || "null");
+        var stored = JSON.parse(read(local, tokenKey) || "null");
         if (stored && typeof stored.token === "string" && stored.exp - 60000 > now()) return stored.token;
       } catch (err) { /* a damaged value is the same as none */ }
       return null;
@@ -208,7 +207,7 @@
             pending.reject(SyncError("auth", response.error || "no token"));
             return;
           }
-          write(session, tokenKey, JSON.stringify({
+          write(local, tokenKey, JSON.stringify({
             token: response.access_token,
             exp: now() + Number(response.expires_in || 3600) * 1000,
           }));
@@ -225,7 +224,7 @@
 
     function needsRenewal() {
       try {
-        var stored = JSON.parse(read(session, tokenKey) || "null");
+        var stored = JSON.parse(read(local, tokenKey) || "null");
         if (stored && typeof stored.token === "string") return stored.exp - RENEW_AHEAD_MS <= now();
       } catch (err) { /* a damaged value is the same as none */ }
       return true;
@@ -279,7 +278,7 @@
       request.headers = Object.assign({ Authorization: "Bearer " + token }, init && init.headers);
       return fetchFn(url, request).then(function (response) {
         if (response.status === 401) {
-          write(session, tokenKey, null);
+          write(local, tokenKey, null);
           throw SyncError("auth", "token rejected");
         }
         if (!response.ok) throw SyncError("drive", "Drive answered " + response.status);
@@ -446,7 +445,7 @@
         if (!clientId || read(local, enabledKey) !== "1" || renewalDeclined || pendingToken || asking) return;
         if (!needsRenewal() || !root.google || !root.google.accounts) return;
         requestAfterNotice().then(function () {
-          if (read(local, enabledKey) !== "1") write(session, tokenKey, null); // disconnected meanwhile
+          if (read(local, enabledKey) !== "1") write(local, tokenKey, null); // disconnected meanwhile
           return syncNow();
         }, function () { renewalDeclined = true; });
       },
@@ -467,7 +466,7 @@
       disconnect: function () {
         var token = cachedToken();
         if (token && root.google && root.google.accounts) root.google.accounts.oauth2.revoke(token);
-        write(session, tokenKey, null);
+        write(local, tokenKey, null);
         write(local, enabledKey, null);
         write(local, ledgerKey, null);
         write(local, accountKey, null);
