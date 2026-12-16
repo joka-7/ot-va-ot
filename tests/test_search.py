@@ -495,3 +495,20 @@ class TestApi:
         """The no-cache override is scoped to static assets, not the API."""
         response = client.get("/api/health")
         assert "cache-control" not in {k.lower() for k in response.headers}
+
+
+class TestValidationExceptionHandler:
+    def test_a_missing_field_gets_the_error_envelope_naming_it(self, client):
+        response = client.get("/api/search")
+
+        assert response.status_code == 422
+        assert response.json() == {
+            "error": "Invalid request: query.names: Field required",
+            "code": None,
+        }
+
+    def test_a_submitted_value_is_not_echoed_back(self, client):
+        response = client.post("/api/analyze/prompt", json={"groups": "do-not-echo-me"})
+
+        assert response.status_code == 422
+        assert "do-not-echo-me" not in response.json()["error"]
