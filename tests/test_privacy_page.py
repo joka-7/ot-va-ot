@@ -15,6 +15,8 @@ SAVED = "פרקים וחיפושים ששמרתם"
 AI = "מפתחות API"
 DRIVE = "אישור הגישה של Google"
 ACCOUNT = "כתובת הדוא״ל של החשבון"
+DEVICE = "מזהה אקראי של המכשיר"
+OTHER_DEVICES = "האחרונים שהגיעו ממכשירים אחרים"
 MARKS = "סימונים טכניים"
 OFFLINE = "עותק של קבצי האפליקציה"
 RETURN = "אז קבענו"
@@ -48,6 +50,10 @@ COVERED_BY = {
     "pasuk-leshem:drive-token": DRIVE,
     "pasuk-leshem:drive-ledger": DRIVE,
     "pasuk-leshem:drive-account": ACCOUNT,
+    "pasuk-leshem:drive-device": DEVICE,
+    "pasuk-leshem:drive-recent-sig": DEVICE,
+    "pasuk-leshem:recent-remote": OTHER_DEVICES,
+    "pasuk-leshem:recent-hidden": OTHER_DEVICES,
     "pasuk-leshem:storage-persist-asked": MARKS,
     "pasuk-leshem:locale-changed": MARKS,
     "pasuk-leshem:recent-limit": MARKS,

@@ -3,8 +3,8 @@
  *
  * The visitor signs in with Google in the browser; this page then reads and writes files in the
  * app's own hidden Drive folder (scope drive.appdata), which only this Google client can see.
- * Only what the visitor saved (`kept`) travels. Recent items, settings, AI keys and the access token
- * never do. The access token (valid about an hour, only for this app's hidden Drive folder) is kept in
+ * What the visitor saved (`kept`) travels, and the recent list as titles and places only (below). Settings,
+ * AI keys and the access token never do. The access token (valid about an hour, only for this app's hidden Drive folder) is kept in
  * localStorage with its expiry, so a reload or a new visit within the hour stays connected without a
  * tap; after that Google offers no silent renewal in a browser, so the visitor signs in again.
  *
@@ -13,6 +13,11 @@
  * a deleted item stays behind as an empty file marked `del`, so a delete on one device is not undone
  * by another that still holds the item. The newer `savedAt` wins, per item (clocks are the devices'
  * own, so two edits in the same few seconds can resolve either way).
+ *
+ * The recently read list travels too, but not as saved items: each device writes one small file of its
+ * own (`recent-<device>`, titles and places only, never page text) and never touches another device's,
+ * so two devices cannot overwrite each other. Each device shows the union of all the files, newest
+ * first. A device whose file has not changed for 90 days is forgotten.
  *
  * Drive content is untrusted input: every downloaded item goes through the app's `validate` before
  * it reaches the store, and one that fails is left alone, never overwritten.
@@ -27,6 +32,8 @@
   var UPLOAD = "https://www.googleapis.com/upload/drive/v3";
   var GSI_SRC = "https://accounts.google.com/gsi/client";
   var NAME_PATTERN = /^item-[0-9a-f]{40}$/;
+  var RECENT_NAME = /^recent-[0-9a-f]{16}$/;
+  var RECENT_MAX = 120;
   var TOMBSTONE_MS = 90 * 24 * 60 * 60 * 1000;
   var CHANGE_DELAY_MS = 5000;
   var STALE_MS = 60 * 1000;
@@ -112,7 +119,8 @@
     return { body: body, type: "multipart/related; boundary=" + boundary };
   }
 
-  // options: clientId, prefix (storage keys), store {listKept, put, remove}, validate(item) -> item
+  // options: clientId, prefix (storage keys), store {listKept, put, remove}, recents {own() -> {entries, hidden},
+  // receive({entries, hidden}) -> changed} for the recent list, validate(item) -> item
   // (throws on a bad one), onPulled() after the local store changed, and for tests fetch, subtle,
   // local, now.
   function create(options) {
@@ -126,6 +134,8 @@
     var ledgerKey = options.prefix + ":drive-ledger";
     var tokenKey = options.prefix + ":drive-token";
     var accountKey = options.prefix + ":drive-account";
+    var deviceKey = options.prefix + ":drive-device";
+    var recentSigKey = options.prefix + ":drive-recent-sig";
 
     var status = { phase: clientId ? "signedOut" : "off", at: 0, detail: "", skipped: 0 };
     var listeners = [];
@@ -133,6 +143,7 @@
     var again = false;
     var changeTimer = null;
     var tokenClient = null;
+    var recentFiles = {};
     var gsiPromise = null;
     var pendingToken = null;
     var renewalDeclined = false;
@@ -305,6 +316,7 @@
 
     function listRemote() {
       var remote = {};
+      recentFiles = {};
       function page(token) {
         var url = API + "/files?spaces=appDataFolder&pageSize=1000&fields=" +
           encodeURIComponent("nextPageToken,files(id,name,appProperties)") +
@@ -315,6 +327,8 @@
             var sa = Number(props.sa);
             if (NAME_PATTERN.test(file.name) && isFinite(sa)) {
               remote[file.name] = { fileId: file.id, sa: sa, del: props.del === "1" };
+            } else if (RECENT_NAME.test(file.name) && isFinite(sa)) {
+              recentFiles[file.name] = { fileId: file.id, sa: sa };
             }
           });
           return body.nextPageToken ? page(body.nextPageToken) : remote;
@@ -381,6 +395,84 @@
       }
     }
 
+    function deviceName() {
+      var id = read(local, deviceKey);
+      if (!id || !/^[0-9a-f]{16}$/.test(id)) {
+        var bytes = new Uint8Array(8);
+        (options.random || function (array) { return root.crypto.getRandomValues(array); })(bytes);
+        id = hex(bytes.buffer);
+        write(local, deviceKey, id);
+      }
+      return "recent-" + id;
+    }
+
+    // One recent entry from another device's file: only well-formed ones are taken, and the app's own
+    // `receive` checks the rest (the place or the search it points at).
+    function cleanEntry(entry) {
+      var at = entry && Number(entry.at);
+      if (!entry || typeof entry.id !== "string" || entry.id.length > 1200 || !isFinite(at)) return null;
+      if (typeof entry.kind !== "string" || !entry.kind || entry.kind.length > 20) return null;
+      if (typeof entry.title !== "string" || entry.title.length > 400) return null;
+      return Object.assign({}, entry, { at: at });
+    }
+
+    function readRecentFile(text) {
+      var parsed = JSON.parse(text);
+      var entries = parsed && Array.isArray(parsed.entries) ? parsed.entries.slice(0, RECENT_MAX).map(cleanEntry).filter(Boolean) : [];
+      var hidden = {};
+      var list = parsed && Array.isArray(parsed.hidden) ? parsed.hidden.slice(0, RECENT_MAX * 2) : [];
+      list.forEach(function (mark) {
+        var at = mark && Number(mark.at);
+        if (mark && typeof mark.id === "string" && isFinite(at)) hidden[mark.id] = at;
+      });
+      return { entries: entries, hidden: hidden };
+    }
+
+    // The recent list: read the other devices' files, hand the union to the app, then write this
+    // device's own file if it changed.
+    function syncRecents(outcome) {
+      var handler = options.recents;
+      if (!handler) return Promise.resolve();
+      var mine = deviceName();
+      var others = Object.keys(recentFiles).filter(function (name) { return name !== mine; });
+      return Promise.all(others.map(function (name) {
+        return download(recentFiles[name].fileId).then(readRecentFile).catch(function (err) {
+          if (err && err.name === "SyncError") throw err;
+          return null; // a damaged file is left alone
+        });
+      })).then(function (files) {
+        var best = {};
+        var hidden = {};
+        files.filter(Boolean).forEach(function (file) {
+          file.entries.forEach(function (entry) {
+            if (!best[entry.id] || best[entry.id].at < entry.at) best[entry.id] = entry;
+          });
+          Object.keys(file.hidden).forEach(function (id) { hidden[id] = Math.max(hidden[id] || 0, file.hidden[id]); });
+        });
+        return Promise.resolve(handler.receive({ entries: Object.keys(best).map(function (id) { return best[id]; }), hidden: hidden }))
+          .then(function (changed) { if (changed) outcome.changed = true; });
+      }).then(function () {
+        return Promise.resolve(handler.own());
+      }).then(function (own) {
+        var entries = (own.entries || []).slice(0, RECENT_MAX);
+        var hiddenList = Object.keys(own.hidden || {}).map(function (id) { return { id: id, at: own.hidden[id] }; })
+          .sort(function (a, b) { return b.at - a.at; }).slice(0, RECENT_MAX * 2);
+        var content = JSON.stringify({ v: 1, entries: entries, hidden: hiddenList });
+        var known = recentFiles[mine];
+        if (known && read(local, recentSigKey) === content) return undefined;
+        return upload(mine, known && known.fileId, now(), false, content).then(function () {
+          write(local, recentSigKey, content);
+        });
+      }).then(function () {
+        var stale = Object.keys(recentFiles).filter(function (name) {
+          return name !== mine && now() - recentFiles[name].sa > TOMBSTONE_MS;
+        });
+        return Promise.all(stale.map(function (name) {
+          return drive(API + "/files/" + encodeURIComponent(recentFiles[name].fileId), { method: "DELETE" });
+        }));
+      });
+    }
+
     function runOnce() {
       var outcome = { changed: false, skipped: 0 };
       var ledger = readLedger();
@@ -396,7 +488,7 @@
         });
       }).then(function () {
         write(local, ledgerKey, JSON.stringify(ledger));
-        return outcome;
+        return syncRecents(outcome).then(function () { return outcome; });
       }, function (err) {
         write(local, ledgerKey, JSON.stringify(ledger)); // what did finish is not redone
         throw err;
