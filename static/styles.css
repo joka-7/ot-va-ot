@@ -199,7 +199,7 @@ html:not([lang="he"]) .title { font-size: clamp(1.05rem, 4.6vw, 2.2rem); white-s
 .mode-btn:hover { color: var(--text); }
 .mode-btn.active {
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   font-weight: 700;
 }
 .any-order {
@@ -411,7 +411,7 @@ html:not([lang="he"]) .title { font-size: clamp(1.05rem, 4.6vw, 2.2rem); white-s
 .settings-dialog .lang-switch { background: var(--surface-2); }
 .settings-dialog .lang-btn { color: var(--text-soft); }
 .settings-dialog .lang-btn:hover { opacity: 1; color: var(--text); }
-.settings-dialog .lang-btn.active { background: var(--accent); color: #fff; }
+.settings-dialog .lang-btn.active { background: var(--accent); color: var(--on-accent); }
 
 /* --- Search --- */
 
@@ -499,7 +499,7 @@ html:not([lang="he"]) .title { font-size: clamp(1.05rem, 4.6vw, 2.2rem); white-s
   min-height: 48px;
   padding-inline: 1.35rem;
   font: 700 1rem var(--font);
-  color: #fff;
+  color: var(--on-accent);
   background: var(--accent);
   border: 0;
   border-radius: var(--radius-sm);
@@ -1498,7 +1498,7 @@ mark.match { background: var(--name-bg);  color: var(--name);  font-weight: 700;
 
 .text-lang-switch { display: inline-flex; margin: 0 0 .6rem; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
 .text-lang-btn { font: 500 .8rem var(--font); padding: .3rem .8rem; background: transparent; color: var(--text-soft); border: 0; cursor: pointer; }
-.text-lang-btn.active { background: var(--accent); color: #fff; }
+.text-lang-btn.active { background: var(--accent); color: var(--on-accent); }
 .card-translation { margin: .5rem 0 0; font-size: .92rem; line-height: 1.5; color: var(--text-soft); text-align: start; }
 .card-translation-credit { display: block; margin-top: .2rem; font-size: .72rem; color: var(--text-faint); }
 
@@ -1675,7 +1675,7 @@ mark.find-hit.current { background: color-mix(in srgb, var(--accent) 60%, transp
   cursor: pointer;
 }
 .seg button + button { border-inline-start: 1.5px solid var(--line); }
-.seg button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
 @media (prefers-color-scheme: dark) { .seg button[aria-pressed="true"] { color: #0f1a17; } }
 .seg button:not([aria-pressed="true"]):hover { background: var(--surface-2); }
 .seg button:focus-visible { outline: 2.5px solid var(--accent); outline-offset: -3px; }
