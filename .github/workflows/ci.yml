@@ -66,6 +66,19 @@ jobs:
           python .ai/skills/repo_tree/gen_tree.py --project . --output docs/STRUCTURE.md --check
           python .ai/skills/repo_tree/gen_tree.py --project . --output README.md --max-depth 1 --check
 
+  # Some files are copied byte for byte between shas-radar, helech-va-ruach and ot-va-ot
+  # and listed with their hashes in shared-files.sha256. A change to one of them fails
+  # here until the list is updated (scripts/check_shared_files.py --write), so it can't
+  # land in one app unnoticed; .github/workflows/shared-files.yml compares the three lists.
+  shared-files:
+    name: Shared files match their list
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Check the shared files against shared-files.sha256
+        run: python3 scripts/check_shared_files.py
+
   frontend-drift:
     name: Frontend bundle is current
     runs-on: ubuntu-latest

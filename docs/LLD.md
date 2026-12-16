@@ -219,6 +219,19 @@ styles allowed, `connect-src` open to https and localhost for the AI providers, 
 framing) and `nosniff`, `Referrer-Policy`, `Permissions-Policy`. `vercel.json` repeats
 them for the copy on Vercel; `tests/test_search.py` fails if the two differ.
 
+**Rate limit.** The `limit_api_rate` middleware (`app/rate_limit.py`) gives each client
+a token bucket: `RATE_LIMIT_BURST` requests at once (default 200), refilled at
+`RATE_LIMIT_PER_MINUTE` (default 600; `0` turns the limit off), generous because a school
+behind one address is one client. Past it, an `/api/` request
+gets 429 with `Retry-After` and `{"error", "code": "rate_limited"}`; the page and its assets
+are never limited. The client is the first and the last `X-Forwarded-For` entry together:
+Vercel overwrites that header with the visitor's address and the proxies in front of Render
+append theirs. A caller that reaches Render directly can forge the first entry but not the
+last, so it gets a bucket of its own rather than using up the visitor's; if the last proxy's
+address varies, a visitor gets several buckets, which loosens the limit and never wrongly
+throttles. At most 10,000 clients are tracked, least recently seen dropped first. The buckets live in the process, so
+a restart or a second instance starts them afresh. A bad value stops startup.
+
 **CORS.** `ALLOWED_ORIGINS` is an explicit allowlist (default:
 `ot-va-ot.vercel.app` plus localhost), overridable via the environment
 without a code change when the frontend moves to a custom domain. The

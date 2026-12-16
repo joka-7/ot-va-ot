@@ -12,9 +12,11 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
+from app import main
 from app.corpus import ScopeError, load_corpus
 from app.hebrew import MARKS, normalize
 from app.main import SECURITY_HEADERS, app
+from app.rate_limit import RateLimitConfig, RateLimiter
 from app.search import Name, search
 
 
@@ -435,6 +437,38 @@ class TestApi:
     def test_every_response_carries_the_security_headers(self, client, path):
         response = client.get(path)
         assert {name: response.headers.get(name) for name in SECURITY_HEADERS} == SECURITY_HEADERS
+
+    def test_a_client_over_its_limit_gets_429_and_others_do_not(self, client, monkeypatch):
+        monkeypatch.setattr(
+            main, "rate_limiter", RateLimiter(RateLimitConfig(per_minute=60, burst=1), lambda: 0.0)
+        )
+        visitor = {"X-Forwarded-For": "203.0.113.7, 76.76.21.9"}
+
+        first = client.get("/api/health", headers=visitor)
+        refused = client.get("/api/health", headers=visitor)
+        other = client.get("/api/health", headers={"X-Forwarded-For": "198.51.100.2"})
+        page = client.get("/", headers=visitor)
+
+        assert first.status_code == 200
+        assert refused.status_code == 429
+        assert refused.json()["code"] == "rate_limited"
+        assert refused.headers["Retry-After"] == "1"
+        assert (
+            refused.headers["Content-Security-Policy"]
+            == SECURITY_HEADERS["Content-Security-Policy"]
+        )
+        assert other.status_code == 200
+        assert page.status_code == 200
+
+    def test_page_opens_with_a_link_that_skips_to_the_main_content(self, client):
+        """The first Tab stop jumps past the header to <main>, named in every language."""
+        page = client.get("/").text
+        body = page[page.index("<body>") + len("<body>") :].lstrip()
+        i18n = (Path(__file__).resolve().parent.parent / "static" / "i18n.js").read_text()
+
+        assert body.startswith('<a class="skip-link" href="#main" data-i18n="a11y.skipToMain">')
+        assert 'id="main" tabindex="-1"' in page
+        assert i18n.count('"a11y.skipToMain":') == 3
 
     def test_vercel_sends_the_same_security_headers_as_the_server(self):
         config = json.loads((Path(__file__).parent.parent / "vercel.json").read_text())

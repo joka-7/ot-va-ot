@@ -1,0 +1,32 @@
+name: Shared files across the apps
+
+# shas-radar, helech-va-ruach and ot-va-ot each list the files they copy from one
+# another in shared-files.sha256. This compares the three lists as they stand on each
+# repository's default branch and fails when one file has two hashes: a shared change
+# that has reached some of the apps and not the others. It cannot gate pull requests,
+# since such a change always lands in one repository first; a failure here after a
+# merge is the reminder to finish it in the others.
+
+on:
+  push:
+    branches: [main, dev]
+  schedule:
+    - cron: "23 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    name: The apps' shared-file lists agree
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Compare the three lists
+        run: >-
+          python3 scripts/check_shared_files.py --against
+          https://raw.githubusercontent.com/joka-7/shas-radar/main/shared-files.sha256
+          https://raw.githubusercontent.com/joka-7/helech-va-ruach/main/shared-files.sha256
+          https://raw.githubusercontent.com/joka-7/ot-va-ot/dev/shared-files.sha256

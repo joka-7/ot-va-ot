@@ -13,7 +13,8 @@ ot-va-ot/
 │   │   └── feature.yml
 │   ├── workflows/
 │   │   ├── ci.yml
-│   │   └── security.yml
+│   │   ├── security.yml
+│   │   └── shared-files.yml
 │   ├── copilot-instructions.md       # AGENTS.md
 │   └── dependabot.yml
 ├── app/
@@ -25,6 +26,7 @@ ot-va-ot/
 │   ├── main.py                       # FastAPI application.
 │   ├── parasha.py                    # The weekly portion split into seven days, for reading it twice with Targum.
 │   ├── phrase.py                     # Free-text search: a word or phrase anywhere in the Tanakh.
+│   ├── rate_limit.py                 # Per-client request limits for the API: a token bucket per client address.
 │   ├── reader.py                     # Reading one chapter of the Tanakh: its verses, and the chapters on either…
 │   ├── search.py                     # Verse matching.
 │   ├── source_search.py              # Word and phrase search inside Rashi and the commentaries.
@@ -97,7 +99,8 @@ ot-va-ot/
 │   ├── build_midrashim.py            # Build the midrashim the reader shows under a verse of the Torah but never…
 │   ├── build_parashot.py             # Build `data/parashot.json`: where each of the 54 weekly portions starts and…
 │   ├── build_tanakh_english.py       # Build the English translation of the Tanakh, `data/tanakh.en.zip`.
-│   └── build_weeks.py                # Write `static/weeks.json`: the weekly portion's plan for every week the page…
+│   ├── build_weeks.py                # Write `static/weeks.json`: the weekly portion's plan for every week the page…
+│   └── check_shared_files.py         # Check the files these sibling apps copy from one another for drift.
 ├── static/
 │   ├── chapters/
 │   │   ├── Deuteronomy.json
@@ -135,6 +138,7 @@ ot-va-ot/
 │   ├── theme.js
 │   └── weeks.json
 ├── tests/
+│   ├── conftest.py                   # Test configuration, set before app.main is imported (it reads the environment…
 │   ├── test_ai.py                    # Tests for app/ai.py and POST /api/chat/prompt: the server only builds the…
 │   ├── test_build_chapters.py        # Tests for scripts/build_chapters.py: the Torah chapters shipped with the page.
 │   ├── test_build_commentaries.py    # Tests for scripts/build_commentaries.py, on synthetic data (no network).
@@ -143,11 +147,14 @@ ot-va-ot/
 │   ├── test_build_midrashim.py       # Tests for scripts/build_midrashim.py, on synthetic data (no network).
 │   ├── test_build_tanakh_english.py  # Tests for scripts/build_tanakh_english.py: cleaning and lining up the…
 │   ├── test_build_weeks.py           # Tests for scripts/build_weeks.py: the weeks of the parasha plan shipped with…
+│   ├── test_check_shared_files.py    # Tests for scripts/check_shared_files.py: drift between the files the sibling…
 │   ├── test_commentary.py            # Tests for app/commentary.py and /api/commentary, on the real archives.
 │   ├── test_english_search.py        # Tests for app/english_search.py and /api/phrase?lang=en, on a small archive…
 │   ├── test_hebrew.py                # Tests for the Hebrew normalization primitives.
 │   ├── test_parasha.py               # Tests for app/parasha.py and /api/parasha: the weekly portion cut into seven…
 │   ├── test_phrase.py                # Tests for free-text word and phrase search.
+│   ├── test_privacy_page.py          # Tests for static/privacy.html: it names every kind of data the app keeps in…
+│   ├── test_rate_limit.py            # Tests for app/rate_limit.py: per-client token buckets for the API.
 │   ├── test_reader.py                # Tests for app/reader.py: reading one chapter of the Tanakh, on the real data.
 │   ├── test_search.py                # Tests for the corpus, the matching logic, and the HTTP API.
 │   ├── test_source_search.py         # Tests for app/source_search.py and /api/phrase?sources=, on the real data.
@@ -168,6 +175,7 @@ ot-va-ot/
 ├── render.yaml
 ├── requirements-dev.txt
 ├── requirements.txt
+├── shared-files.sha256
 └── vercel.json
 ```
 <!-- END GENERATED TREE -->
