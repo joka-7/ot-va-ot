@@ -255,6 +255,7 @@ rather than a stricter per-request check.
 | `GET /api/parasha` | `day` (`YYYY-MM-DD`, required: any date in the week, in the reader's own zone), `israel` (default `true`) | `weekStart`, `readOn`, `portions[]` of `he`, `en`, and `days[]` of `day` (1 = Saturday .. 7 = Friday), `date`, `book`, `start`/`end` (`chapter`, `verse`, `chapterHe`, `verseHe`), `words`, `hebrew` (`day`, `dayHe`, `monthHe`, `monthEn`, `year`, `yearHe`) — see `app/parasha.py`; 404 `no_portion` |
 | `POST /api/analyze/prompt` | JSON: `groups[]` (1..5) of `query` and `results[]` (≤ 15) of `citation`, `text`; `history[]` (≤ 20 turns, optional), `locale` | `system`, `messages[]`; unknown fields rejected with 422 — `build_analysis_prompt` in `app/ai.py` |
 | `POST /api/chat/prompt` | JSON: `history[]` of `role` (`user`/`assistant`) and `content` (1..20 turns, required), `locale` (default `he`), `page` (`citation`, `text`; optional), `selection` (≤ 4000 characters) | `system`, `messages[]` — the prompt for the browser to send; unknown fields (a key, say) are rejected with 422 — see `app/ai.py` |
+| `POST /api/feedback` | `{kind: bug\|idea\|question, message (5–2000 chars), contact?, website?}` (unknown fields → 422); files a GitHub issue through `app/feedback.py` and answers 201 `{ok}`; 501 `feedback_unavailable` with no token, 500 `feedback_failed`, 429 after 3 reports in a row (one a minute after); a filled `website` (the hidden field) is answered 201 and dropped |
 | `GET /api/commentary` | `book`, `chapter` (1..999), `commentary` (an id from `/api/books`), all required; `lang` (`he` default, or `en`) | `commentary`, `license`, `verses[]` of `verse` and `text` (only verses it has text on), and `lang: "en"` when the English translation answered (a book without one is answered in Hebrew); `commentary=rashi` is only his English translation (`RashiTranslation`), with no verses where it has none; 404 with `unknown_book`, `chapter_not_found` or `unknown_commentary` |
 | `GET /` + `/static/*` | — | The frontend, same origin |
 
@@ -290,6 +291,16 @@ every day (`RRULE:FREQ=DAILY`), with an alarm at the start and a link back to th
 The file is built in the browser and downloaded as `daily-reminder.ics`; the device's
 own calendar app opens it, so no server, account or stored setting is involved. The
 time is written without a time zone, so the reminder follows the phone's zone.
+
+## `app/feedback.py` — feedback as a GitHub issue
+
+`FeedbackReport` is the validated form; `FeedbackConfig.from_environ` reads
+`FEEDBACK_GITHUB_TOKEN` (a token that can only create issues; unset = feedback off) and
+`FEEDBACK_GITHUB_REPO` (default: this app's repository). `file_feedback` posts the issue with
+`urllib` in a thread and raises `FeedbackNotConfiguredError` or `FeedbackDeliveryError`;
+`main.py` turns those into 503 and 502, and never returns the token or GitHub's answer. The
+visitor's text and contact go inside code fences (`issue_payload`), so links and `@mentions`
+in them do nothing. `feedback_limiter` in `main.py` is separate from the API-wide limit.
 
 ## `static/drive-sync.js` — saved items to Google Drive
 
