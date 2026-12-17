@@ -313,6 +313,31 @@
     Holds the language switcher, moved here out of the header banner so the
     header stays a plain icon + title (matching KanDOne's app-shell header).
   -->
+  <dialog id="feedback-dialog" class="settings-dialog feedback-dialog">
+    <form id="feedback-form" class="settings-form" novalidate>
+      <div class="settings-head">
+        <h2 data-i18n="feedback.heading">משוב</h2>
+        <button type="button" class="dialog-close" id="feedback-close" data-i18n-aria-label="settings.close" aria-label="סגירה">✕</button>
+      </div>
+      <label class="feedback-field"><span data-i18n="feedback.kind">על מה?</span>
+        <select class="select" id="feedback-kind">
+          <option value="idea" data-i18n="feedback.kindIdea">רעיון</option>
+          <option value="bug" data-i18n="feedback.kindBug">תקלה</option>
+          <option value="question" data-i18n="feedback.kindQuestion">שאלה</option>
+        </select>
+      </label>
+      <label class="feedback-field"><span data-i18n="feedback.message">ההודעה</span>
+        <textarea class="select" id="feedback-message" rows="5" maxlength="2000" required></textarea>
+      </label>
+      <label class="feedback-field"><span data-i18n="feedback.contact">מייל לתשובה (לא חובה)</span>
+        <input type="email" class="select" id="feedback-contact" maxlength="200" autocomplete="email">
+      </label>
+      <input type="text" id="feedback-website" class="feedback-trap" tabindex="-1" autocomplete="off" aria-hidden="true">
+      <p class="feedback-status" id="feedback-status" role="status" aria-live="polite"></p>
+      <button type="submit" class="copy" id="feedback-send" data-i18n="feedback.send">שליחה</button>
+    </form>
+  </dialog>
+
   <dialog id="settings-dialog" class="settings-dialog">
     <form method="dialog" class="settings-form">
       <div class="settings-head">
@@ -458,7 +483,7 @@
             </svg>
             <span class="footer-link-label" data-i18n="footer.link.email">אימייל</span>
           </a>
-          <a href="https://github.com/joka-7/ot-va-ot/issues/new" rel="noopener noreferrer" target="_blank" aria-label="Report an issue" title="Report an issue">
+          <a href="https://github.com/joka-7/ot-va-ot/issues/new" id="feedback-link" rel="noopener noreferrer" target="_blank" aria-label="Report an issue" title="Report an issue">
             <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor" aria-hidden="true">
               <path d="M2 2h12a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H6l-3 3v-3H2a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1z"/>
             </svg>

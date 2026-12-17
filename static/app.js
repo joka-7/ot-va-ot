@@ -305,6 +305,57 @@
   var WAKE_RETRY_STEPS_MS = [1000, 2000, 3000, 5000, 5000, 8000];
   var GATEWAY_STATUSES = [502, 503, 504];
 
+  // --- Feedback ---------------------------------------------------------------
+  // The form files an issue through the server (POST /api/feedback), so a visitor needs no GitHub
+  // account. Without script the footer link still goes to GitHub's own new-issue page.
+  var feedbackDialog = document.getElementById("feedback-dialog");
+  var feedbackForm = document.getElementById("feedback-form");
+  var feedbackStatus = document.getElementById("feedback-status");
+  var feedbackSend = document.getElementById("feedback-send");
+  var FEEDBACK_ERRORS = { 429: "feedback.rateLimited", 501: "feedback.unavailable" };
+
+  document.getElementById("feedback-link").addEventListener("click", function (event) {
+    event.preventDefault();
+    feedbackStatus.textContent = "";
+    if (typeof feedbackDialog.showModal === "function") feedbackDialog.showModal();
+    else feedbackDialog.setAttribute("open", "");
+  });
+  document.getElementById("feedback-close").addEventListener("click", function () {
+    if (typeof feedbackDialog.close === "function") feedbackDialog.close();
+    else feedbackDialog.removeAttribute("open");
+  });
+
+  feedbackForm.addEventListener("submit", function (event) {
+    event.preventDefault();
+    var message = document.getElementById("feedback-message").value.trim();
+    if (message.length < 5) {
+      feedbackStatus.textContent = t(locale, "feedback.tooShort");
+      return;
+    }
+    feedbackSend.disabled = true;
+    feedbackStatus.textContent = t(locale, "feedback.sending");
+    apiFetch("/api/feedback", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        kind: document.getElementById("feedback-kind").value,
+        message: message,
+        contact: document.getElementById("feedback-contact").value.trim(),
+        website: document.getElementById("feedback-website").value,
+      }),
+    })
+      .then(function (response) {
+        if (!response.ok) {
+          feedbackStatus.textContent = t(locale, FEEDBACK_ERRORS[response.status] || "feedback.failed");
+          return;
+        }
+        feedbackForm.reset();
+        feedbackStatus.textContent = t(locale, "feedback.thanks");
+      })
+      .catch(function () { feedbackStatus.textContent = t(locale, "feedback.failed"); })
+      .then(function () { feedbackSend.disabled = false; });
+  });
+
   function apiFetch(path, options) {
     options = options || {};
     // With no connection at all there is no server to wake: fail now rather than retry.

@@ -184,8 +184,10 @@ The service takes no configuration beyond `$PORT` (supplied by the
 platform) and `ALLOWED_ORIGINS` (the CORS allowlist for the Vercel-proxied
 path — a plain list of hostnames, not a secret), plus `RATE_LIMIT_PER_MINUTE` and
 `RATE_LIMIT_BURST` (defaults 600 and 200; `0` turns the limit off), how many `/api/`
-requests one client may make before getting a 429 (see [`LLD.md`](LLD.md)). It holds no credentials:
-there is no database, no third-party API key, nothing to rotate. If that
+requests one client may make before getting a 429 (see [`LLD.md`](LLD.md)). Its one credential
+is the optional `FEEDBACK_GITHUB_TOKEN` (a token that can only create issues; with
+`FEEDBACK_GITHUB_REPO`, default this repository) behind the in-app feedback form; unset, the form says so
+and points to the email address. There is no database and no third-party API key. If that
 ever changes, the rule to keep is the standard one: fail fast at startup on
 a missing value rather than defaulting a secret.
 
