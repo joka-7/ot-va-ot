@@ -12,6 +12,7 @@ the CORS allowlist a cross-origin caller has to pass.
 
 from __future__ import annotations
 
+import logging
 import os
 import random
 import time
@@ -22,6 +23,7 @@ from pathlib import Path
 from typing import Annotated, Any, Literal
 
 from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
@@ -65,6 +67,9 @@ STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 SEPARATORS = ",،;"
 
 
+logger = logging.getLogger(__name__)
+
+
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     """Load and index the corpus at boot, rather than on the first request.
@@ -73,7 +78,9 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     first — on a cold-starting host, that is the user.
     """
     corpus = load_corpus()
-    print(f"Loaded {len(corpus):,} verses from {len(corpus.books)} books.")
+    # uvicorn configures only its own loggers; without this the app's INFO lines are dropped.
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s:     %(name)s: %(message)s")
+    logger.info("Loaded %s verses from %d books.", f"{len(corpus):,}", len(corpus.books))
     yield
 
 
@@ -599,6 +606,29 @@ def http_exception_handler(request: Request, exc: HTTPException) -> JSONResponse
     else:
         content = {"error": detail, "code": None}
     return JSONResponse(status_code=exc.status_code, content=content)
+
+
+def _known_location(error: Any) -> tuple[object, ...]:
+    """Where a validation error is, without the key name a client made up for an unknown field."""
+    location: tuple[object, ...] = tuple(error["loc"])
+    return location[:-1] if error["type"] == "extra_forbidden" else location
+
+
+@app.exception_handler(RequestValidationError)
+def validation_exception_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
+    """Return FastAPI's own 422s in the ``{error, code}`` shape every other error uses.
+
+    ``code`` is null, as for any error without a stable code, so the page shows its generic
+    message; ``error`` names each invalid field for a direct API caller. The submitted values
+    are left out: they are the caller's input, not ours to echo.
+    """
+    problems = "; ".join(
+        f"{'.'.join(str(part) for part in _known_location(error))}: {error['msg']}"
+        for error in exc.errors()
+    )
+    return JSONResponse(
+        status_code=422, content={"error": f"Invalid request: {problems}", "code": None}
+    )
 
 
 # Mounted last so that /api/* routes win; html=True serves index.html at "/".

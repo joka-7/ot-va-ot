@@ -164,7 +164,8 @@ DAILY = Path(__file__).resolve().parent.parent / "static" / "daily.json"
 
 class TestShippedFile:
     @pytest.fixture(scope="class")
-    def shipped(self):
+    @classmethod
+    def shipped(cls):
         return json.loads(DAILY.read_text(encoding="utf-8"))
 
     def test_every_cycle_has_days_and_every_reading_is_a_real_chapter(self, shipped):

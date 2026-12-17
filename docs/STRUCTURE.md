@@ -1,7 +1,7 @@
 # Repository structure
 
 Every file in this repo and what is inside it. The tree below is **generated** —
-run `python .ai/skills/repo_tree/gen_tree.py --project . --output docs/STRUCTURE.md`
+run `python .ai/skills/repo-tree/gen_tree.py --project . --output docs/STRUCTURE.md`
 to refresh it, and never edit between the markers by hand.
 
 <!-- BEGIN GENERATED TREE (depth=all entries=all) -->
@@ -160,6 +160,7 @@ ot-va-ot/
 │   ├── test_source_search.py         # Tests for app/source_search.py and /api/phrase?sources=, on the real data.
 │   └── test_tanakh_translation.py    # Tests for app/tanakh_translation.py and GET /api/chapter/translation.
 ├── .ai
+├── .ai-sync-state.json
 ├── .gitignore
 ├── .gitmodules
 ├── AGENTS.md                         # AGENTS.md
