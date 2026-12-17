@@ -345,6 +345,10 @@ html:not([lang="he"]) .title { font-size: clamp(1.05rem, 4.6vw, 2.2rem); white-s
 }
 .settings-dialog::backdrop { background: rgba(20, 16, 8, .5); }
 .settings-form { padding: 1.25rem; overflow-y: auto; }
+.feedback-field { display: flex; flex-direction: column; gap: .3rem; margin-bottom: .75rem; font-weight: 600; }
+.feedback-field .select { font-weight: 500; width: 100%; box-sizing: border-box; }
+.feedback-trap { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+.feedback-status { min-height: 1.4em; margin: 0 0 .6rem; }
 .settings-head {
   display: flex;
   align-items: center;
