@@ -1,7 +1,7 @@
 """Tests for scripts/build_daily.py: the daily Tanakh cycles shipped with the page."""
 
 import json
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 from typing import ClassVar
 
@@ -180,3 +180,18 @@ class TestShippedFile:
                     assert item["book"] in chapters
                     assert 1 <= item["start"]["chapter"] <= item["end"]["chapter"]
                     assert item["end"]["chapter"] <= chapters[item["book"]]
+
+    def test_the_psalms_cycle_reads_the_whole_book_in_a_hebrew_month(self, shipped):
+        """Tevet 5787 (11 Dec 2026 to 8 Jan 2027, 29 days) starts at Psalms 1 and ends at 150."""
+        days = shipped["days"]["psalms"]
+        first = date(2026, 12, 11)
+        chapters = {
+            chapter
+            for offset in range(29)
+            for item in days[(first + timedelta(days=offset)).isoformat()]
+            for chapter in range(item["start"]["chapter"], item["end"]["chapter"] + 1)
+        }
+
+        assert days["2026-12-11"][0]["start"] == {"chapter": 1}
+        assert chapters == set(range(1, 151))
+        assert days["2027-01-09"][0]["start"] == {"chapter": 1}

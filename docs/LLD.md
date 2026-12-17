@@ -282,6 +282,15 @@ phrase codes' Hebrew messages live in `PHRASE_ERRORS`.
 
 The server never calls a model: the browser sends the prompt to the vendor with the visitor's own key (`frontend/src/browserAi.ts`, built to `static/vendor/model-picker/browser-ai.js`; the picker for the key is `main.js` there, mounted at `#ai-model-picker-root` in the settings). The header's chat button opens `#ai-chat-dialog`; with no key the chat lends the picker to the failed message so the key can be added in place.
 
+## Daily reminder — `dailyReminderIcs` in `static/app.js`
+
+The calendar view's "Daily reminder in calendar" button asks for a time and hands the
+device an `.ics` file: one event starting today at that local clock time, repeating
+every day (`RRULE:FREQ=DAILY`), with an alarm at the start and a link back to the app.
+The file is built in the browser and downloaded as `daily-reminder.ics`; the device's
+own calendar app opens it, so no server, account or stored setting is involved. The
+time is written without a time zone, so the reminder follows the phone's zone.
+
 ## `static/drive-sync.js` — saved items to Google Drive
 
 `DriveSync.create({clientId, prefix, store, validate, recents, onPulled, onRenewing})` returns `{configured, state, onStatus, preload, resume, renewOnGesture, connect, disconnect, changed, refreshIfStale, syncNow}`. `store` is `{listKept(), put(item), remove(id)}` over the saved-items IndexedDB; `validate(item)` rebuilds a downloaded item or throws. `onRenewing()` is called when a renewal or connect starts, and Google's sign-in window opens 2.5 s later (`NOTICE_MS`, inside the few seconds a browser allows after a tap), so the app can say why first. While the phase is `needsSignIn`, a strip at the top of the page (`#sync-renew`) says that a tap anywhere syncs again, and tapping the strip itself connects. A connected page loads Google's script at `resume()` even with a live token, and `armExpiry()` sets the phase to `needsSignIn` once the token is within `RENEW_AHEAD_MS` of expiring, so a page left open past the hour renews on the next tap without a reload.

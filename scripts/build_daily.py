@@ -1,13 +1,15 @@
 """Write ``static/daily.json``: what each daily Tanakh cycle reads on each date.
 
-Three cycles are shipped, so the daily tab needs no server:
+Four cycles are shipped, so the daily tab needs no server:
 
 * ``tanakhYomi``: the "Tanakh Yomi" of the Daf HaBayit site (Prophets and Writings by sedarim, on
   weekdays), as Hebcal lists it;
 * ``nachYomi``: the "Nach Yomi" app (nachyomi.app): two chapters a day of the Prophets and Writings,
   from 6 Sivan for a Hebrew year, read from ``data/nach_yomi.json``;
 * ``929``: one chapter a day, Sunday to Thursday, worked out from a fixed anchor (see
-  ``nine29_readings``) and checked against Sefaria's calendar.
+  ``nine29_readings``) and checked against Sefaria's calendar;
+* ``psalms``: the whole Book of Psalms each Hebrew month (30 days; a 29-day month joins the last
+  two readings), as Hebcal lists it.
 
 Hebcal is read once here, at build time, and the result is committed; the page never
 calls them. Refs are mapped to this app's Hebrew book names.
@@ -53,6 +55,7 @@ CYCLES = [
     {"id": "tanakhYomi", "he": "תנ״ך יומי", "en": "Tanakh Yomi", "fr": "Tanakh Yomi"},
     {"id": "nachYomi", "he": "נ״ך יומי", "en": "Nach Yomi", "fr": "Nach Yomi"},
     {"id": "929", "he": "תנ״ך 929", "en": "929", "fr": "929"},
+    {"id": "psalms", "he": "תהילים חודשי", "en": "Monthly Psalms", "fr": "Psaumes du mois"},
 ]
 
 REF = re.compile(
@@ -311,6 +314,7 @@ def main() -> int:
             [(book["en"], number) for book in books for number in range(1, book["chapters"] + 1)],
             names,
         ),
+        "psalms": hebcal_readings(hebcal_feed("dps"), names),
     }
     body = {
         "firstDay": FIRST_DAY.isoformat(),
