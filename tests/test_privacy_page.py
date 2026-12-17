@@ -27,6 +27,7 @@ RETURN = "אז קבענו"
 # page still says what stays on the device.
 COVERED_BY = {
     "pasuk-leshem:locale": SETTINGS,
+    "pasuk-leshem:reminder-time": MARKS,
     "pasuk-leshem:search-lang": SETTINGS,
     "pasuk-leshem:text-lang": SETTINGS,
     "pasuk-leshem:show-numbers": SETTINGS,

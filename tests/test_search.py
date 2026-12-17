@@ -475,10 +475,36 @@ class TestApi:
         page = client.get("/").text
         i18n = (Path(__file__).resolve().parent.parent / "static" / "i18n.js").read_text()
 
-        for element_id in ("daily-reminder", "daily-reminder-row", "daily-reminder-time"):
+        for element_id in (
+            "daily-reminder-card",
+            "daily-reminder-hour",
+            "daily-reminder-minute",
+            "daily-reminder-app",
+            "daily-reminder-save",
+        ):
             assert f'id="{element_id}"' in page
-        for key in ("reminder", "reminderTime", "reminderSave", "reminderTitle", "reminderToast"):
+        for key in (
+            "reminderHeading",
+            "reminderTime",
+            "reminderSave",
+            "reminderTitle",
+            "reminderToast",
+            "reminderApp",
+            "reminderAppOff",
+            "reminderAppOn",
+            "reminderAppTitle",
+            "reminderNote",
+        ):
             assert i18n.count(f'"daily.{key}":') == 3
+
+    def test_reader_offers_the_day_before_in_every_language(self, client):
+        """A day opened from the calendar can switch to the day before in the reader."""
+        page = client.get("/").text
+        i18n = (Path(__file__).resolve().parent.parent / "static" / "i18n.js").read_text()
+
+        assert 'id="reader-day-switch"' in page
+        for key in ("dayPrev", "dayPrevOther", "dayBack", "dayBackOther"):
+            assert i18n.count(f'"reader.{key}":') == 3
 
     def test_vercel_sends_the_same_security_headers_as_the_server(self):
         config = json.loads((Path(__file__).parent.parent / "vercel.json").read_text())
