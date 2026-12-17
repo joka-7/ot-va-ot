@@ -470,6 +470,16 @@ class TestApi:
         assert 'id="main" tabindex="-1"' in page
         assert i18n.count('"a11y.skipToMain":') == 3
 
+    def test_daily_reminder_is_offered_in_every_language(self, client):
+        """The daily view carries the reminder controls, and each language has their words."""
+        page = client.get("/").text
+        i18n = (Path(__file__).resolve().parent.parent / "static" / "i18n.js").read_text()
+
+        for element_id in ("daily-reminder", "daily-reminder-row", "daily-reminder-time"):
+            assert f'id="{element_id}"' in page
+        for key in ("reminder", "reminderTime", "reminderSave", "reminderTitle", "reminderToast"):
+            assert i18n.count(f'"daily.{key}":') == 3
+
     def test_vercel_sends_the_same_security_headers_as_the_server(self):
         config = json.loads((Path(__file__).parent.parent / "vercel.json").read_text())
         rules = [rule for rule in config["headers"] if rule["source"] == "/(.*)"]

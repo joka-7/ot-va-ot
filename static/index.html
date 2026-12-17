@@ -195,9 +195,15 @@
         <div class="daily-actions">
           <button type="button" class="copy" id="daily-learned" aria-pressed="false" data-i18n="daily.markLearned">סיימתי ללמוד</button>
           <button type="button" class="copy" id="daily-yesterday"></button>
+          <button type="button" class="copy" id="daily-reminder" aria-expanded="false" data-i18n="daily.reminder">תזכורת יומית ביומן</button>
+        </div>
+        <div class="daily-reminder" id="daily-reminder-row" hidden>
+          <label for="daily-reminder-time" data-i18n="daily.reminderTime">שעה</label>
+          <input type="time" class="select" id="daily-reminder-time" value="08:00" required>
+          <button type="button" class="copy" id="daily-reminder-save" data-i18n="daily.reminderSave">שמירה ביומן</button>
         </div>
       </div>
-      <p class="attribution" data-i18n="daily.credit">הלוחות: Hebcal (תנ״ך יומי), הנ״ך היומי (nachyomi.app) ו-929.</p>
+      <p class="attribution" data-i18n="daily.credit">הלוחות: Hebcal (תנ״ך יומי, תהילים חודשי), הנ״ך היומי (nachyomi.app) ו-929.</p>
     </section>
     <section class="week" id="week" hidden>
       <div class="cal-nav">
