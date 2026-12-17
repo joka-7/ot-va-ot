@@ -190,7 +190,8 @@ class TestBuildAnalysisPrompt:
 
 class TestAnalyzePromptEndpoint:
     @pytest.fixture(scope="class")
-    def client(self):
+    @classmethod
+    def client(cls):
         return TestClient(app)
 
     def test_returns_the_prompt_for_the_ticked_verses(self, client):

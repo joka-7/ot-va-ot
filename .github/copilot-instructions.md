@@ -42,7 +42,11 @@
 - Async: don't mix blocking I/O into `async` code paths. No `time.sleep` in coroutines; use `asyncio.sleep`. Don't create fire-and-forget tasks without holding a reference.
 - Prefer comprehensions and generators over manual accumulation loops; prefer generators for large/streamed data.
 - Structure: keep business logic out of I/O/framework layers. Pure functions where feasible for testability.
+- Logging: stdlib `logging` only — never `print` in library/service code. One `logger = logging.getLogger(__name__)` per module; libraries attach only a `NullHandler`, and only the application entry point configures handlers/levels (`logging.config.dictConfig`). F-strings in log calls are fine (`logger.info(f"x {x}")`) — enforce with ruff `T20` (no `print`) and `LOG`, keep `G004` off; just don't build expensive strings in hot `DEBUG` paths. `logger.exception(...)` inside `except` to keep the traceback; pass context via `extra=` / `contextvars` + a `Filter`, and emit JSON in production (`python-json-logger` or `structlog` wrapping stdlib). Never log secrets or PII.
 - Tooling baseline: `ruff` (lint + format), `mypy`/`pyright`, `pytest`. Assume these run in CI; write code that passes them.
+- Idioms: `enumerate()`/`zip()`/`.items()` over index loops; truthiness (`if not items:`) never `== True`; context managers for anything needing cleanup; `@functools.wraps` on decorators; `@dataclass(frozen=True)` for events/DTOs; properties for validated/computed attributes. No `import *`; imports stdlib → third-party → local. Don't shadow builtins (`list`, `str`, `type`) or use `l`/`O`/`I` as names. Naming: `snake_case` functions/variables, `CapWords` classes and exceptions, `UPPER_SNAKE_CASE` constants.
+- Concurrency model: `asyncio` for I/O-bound with async-native libraries (`httpx`, `asyncpg`); `ThreadPoolExecutor` for I/O-bound with sync-only libraries; `ProcessPoolExecutor` or a background worker for CPU-bound. One blocking call (`requests`, a sync DB driver) inside `async def` stalls every coroutine. Run independent awaitables with `asyncio.gather`.
+- Config: validated at startup with `pydantic.BaseSettings` (secrets manager > env > `.env` > defaults); fail fast on a missing value.
 
 ## JavaScript
 
@@ -54,6 +58,7 @@
 - Equality: `===`/`!==` always. Guard against `null`/`undefined` explicitly (`??`, optional chaining `?.`).
 - No implicit globals; keep modules side-effect-free at import time where possible.
 - If the project has any surface area for it, recommend migrating to TypeScript — but respect the existing setup.
+- Logging: a structured logger (`pino` or `winston`) — no `console.log` left in service/library code. Log objects rather than interpolated strings, pass errors as `err` so the stack serializes, child loggers for request context, redact secrets. Never log secrets or PII.
 - Baseline tooling: ESLint, Prettier.
 
 ## Testing
@@ -66,6 +71,14 @@
 - Prefer real objects over mocks; mock only at true I/O boundaries. Over-mocked tests test the mocks.
 - Every bug fix starts with a failing test that reproduces it.
 - Keep fixtures minimal and local; a reader should understand a test without scrolling elsewhere.
+- Isolation is by design, not tooling: take dependencies as constructor/parameter arguments so a test passes a fake with no patching. Runtime patching (`unittest.mock.patch`, `vi.mock`) is an escape hatch for code you can't inject into — patch where the name is *used*, not where it's defined.
+- Hard to test means badly designed: needing a real DB/network → inject it; one huge test → split the unit (SRP); can't observe the result → return values instead of hidden side-effects.
+- Know the doubles: dummy (placeholder), stub (canned answers), fake (working simplified implementation), mock (records and verifies calls), spy (real implementation that records). Prefer fakes and stubs; assert on mock calls only at true I/O boundaries.
+- Floats compare with an explicit tolerance (`pytest.approx`, `toBeCloseTo`, `EXPECT_NEAR`), never raw equality. Exception tests assert the type and message.
+- Fixtures set up and tear down even on failure; default scope is per-test, widen only for genuinely expensive setup.
+- Pyramid: many fast unit tests → fewer integration tests against a real, disposable DB (Testcontainers) → sparse end-to-end tests on critical paths, run against staging and never prod, on a slower CI schedule. Don't test concurrency with sleeps; wait on a real synchronization primitive with a bounded timeout.
+- Coverage measures how much ran, not how well it was checked. Target roughly 85–95%, not a fragile 100%.
+- New features go RED (failing test against the contract) → GREEN (implement) → refactor.
 
 ## Commits & PRs
 
@@ -83,6 +96,10 @@
 - Don't roll your own crypto or auth. Use vetted libraries; use the platform's password hashing (argon2/bcrypt), not fast hashes.
 - Fail closed: on an auth/permission check error, deny.
 - Keep dependencies patched; flag known-vulnerable versions rather than pinning to them.
+- Authentication (who are you: session or JWT) and authorization (what may you do: RBAC/ABAC) are separate checks, both enforced at the boundary — never trusted from the client. TLS everywhere; rate-limit public and auth endpoints.
+- Treat the OWASP Top 10 as a design checklist, not a post-hoc audit. Scan dependencies in CI (`npm audit`, `pip-audit`, Trivy, or the ecosystem equivalent).
+- In memory-unsafe languages, memory safety is part of the security surface: RAII/smart pointers and sanitizers in CI are not optional.
+- Plaintext secrets (passwords) are hashed in the service layer and the plaintext discarded; only the hash is persisted.
 
 ## Architecture (HLD/LLD)
 
@@ -110,6 +127,13 @@
 - Offload slow or non-request-critical work to a background queue; the handler returns
   immediately. Background tasks: pass IDs not objects, idempotent by design, retries with
   backoff and a dead-letter path.
+- Apply the six principles at system scale: *Beautiful* (declarative registration — a new handler is one entry), *Explicit* (one composition root; no auto-wiring magic to trace), *Readable* (domain-driven names and typed schemas, not untyped maps), *Simple* (start as a monolith, split only on real need — YAGNI), *Scalable* (slow work leaves the request path), *Consistent* (one path style, one response envelope, one error shape everywhere).
+- Integration patterns: **Adapter** wraps every third-party SDK behind your own interface — only the adapter imports the vendor library. **Facade** hides a multi-service subsystem behind one method. **Immutable events** (`frozen`/`readonly`/`const`) cross boundaries.
+- Anti-patterns to refuse: God Object, Spaghetti Code, Lava Flow (dead code nobody dares remove), Boat Anchor (code kept "in case").
+- Log levels: `DEBUG` (dev only) → `INFO` (routine) → `WARNING` (recoverable) → `ERROR` (alertable failure). Logs go to stdout and an aggregator. Logging alone isn't observability: add RED-method metrics (rate, errors, duration), tracing (OpenTelemetry), and separate liveness and readiness health checks.
+- CI/CD order: lint/type-check → unit tests → build → integration tests → staging → smoke/E2E → promote. Containers run non-root from pinned base images. Schema changes use expand–contract for zero-downtime deploys.
+- Design for testability up front: DI + separation of concerns + adapters make code testable by construction. Data crossing the edge is validated by schema before the service layer sees it.
+- Full explanations, per-language detail (Python, TypeScript, C++) and worked code: the `engineering-guides` skill.
 
 ## Documentation
 
