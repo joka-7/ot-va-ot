@@ -286,17 +286,16 @@ The server never calls a model: the browser sends the prompt to the vendor with 
 ## Daily reminder — `dailyReminderIcs`, `googleReminderUrl` and `armAppReminder` in `static/app.js`
 
 A collapsed "Daily reminder" row below the calendar opens a card that is set up as in the Az Kavanu
-app: one to six times of day (two lists each, 24-hour, steps of five minutes), the weekdays (none
-chosen: every day) and, under "More options", a title, the first date, an end (never, a date, after a
+app: up to six reminders, each with a time of day (hour and minutes typed or picked with the phone's clock, 24-hour) and its own days ("every day", or chosen weekdays) and, under "More options", a title, the first date, an end (never, a date, after a
 number of times), the calendar alert and details. It can then be used three ways:
 
-- **Add to calendar** downloads `daily-reminder.ics`: one repeating event per time (`RRULE`
+- **Add to calendar** downloads `daily-reminder.ics`: one repeating event per reminder (`RRULE`
   `FREQ=DAILY`, or `FREQ=WEEKLY;BYDAY=…` when days are chosen; `UNTIL` or `COUNT` when it ends), with
   an alarm as chosen and a link back to the app. The times have no time zone, so they follow the phone's.
-- **Open in Google Calendar** is a link per time (`googleReminderUrl`) that opens Google Calendar's
+- **Open in Google Calendar** is a link per reminder (`googleReminderUrl`) that opens Google Calendar's
   new-event screen with the same settings and no file.
-- **Remind me in the app** asks for notification permission, stores `{times, days}` under
-  `pasuk-leshem:reminder-time` and sets a timer per time (`armAppReminder`) that shows a notification through
+- **Remind me in the app** asks for notification permission, stores `{items: [{time, days}]}` under
+  `pasuk-leshem:reminder-time` and sets a timer per reminder (`armAppReminder`) that shows a notification through
   the service worker (`notificationclick` in `static/sw.js` brings the app forward). It only fires
   while the app is open in a browser; nothing runs on a server.
 
