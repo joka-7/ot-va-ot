@@ -5661,82 +5661,294 @@
     return String(value).replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
   }
 
-  // A daily repeating event at a local clock time ("floating", so it follows the phone's time zone).
-  function dailyReminderIcs(title, time, url, now) {
-    var parts = /^(\d{2}):(\d{2})$/.exec(time);
-    if (!parts) throw new Error("reminder time must look like HH:MM");
-    var pad = function (n) { return String(n).padStart(2, "0"); };
-    var day = now.getFullYear() + pad(now.getMonth() + 1) + pad(now.getDate());
-    var stamp = now.toISOString().replace(/[-:]/g, "").replace(/\.\d+Z$/, "Z");
-    return [
-      "BEGIN:VCALENDAR",
-      "VERSION:2.0",
-      "PRODID:-//ot-va-ot//daily//EN",
-      "BEGIN:VEVENT",
-      "UID:daily-" + day + parts[1] + parts[2] + "@" + location.host,
-      "DTSTAMP:" + stamp,
-      "DTSTART:" + day + "T" + parts[1] + parts[2] + "00",
-      "DURATION:PT15M",
-      "RRULE:FREQ=DAILY",
-      "SUMMARY:" + icsText(title),
-      "URL:" + url,
-      "DESCRIPTION:" + icsText(url),
-      "BEGIN:VALARM",
-      "ACTION:DISPLAY",
-      "DESCRIPTION:" + icsText(title),
-      "TRIGGER:PT0M",
-      "END:VALARM",
-      "END:VEVENT",
-      "END:VCALENDAR",
-      ""
-    ].join("\r\n");
-  }
-
-
   function dailyCycleName() {
     var picked = dailyCycleSelect.options[dailyCycleSelect.selectedIndex];
     return picked ? picked.textContent : "";
   }
 
-  var dailyReminderHour = document.getElementById("daily-reminder-hour");
-  var dailyReminderMinute = document.getElementById("daily-reminder-minute");
+  // --- The daily reminder: times, days and how to be reminded ------------------------------------
+  // The reminder is set in a card below the calendar: one or more times of day, the weekdays (none: every
+  // day) and a few more options. It can be added to the device's calendar (a file, or a Google Calendar
+  // link) or shown by this app as a notification while it is open.
+  var REMINDER_STORAGE_KEY = "pasuk-leshem:reminder-time";
+  var MAX_REMINDER_TIMES = 6;
+  var REMINDER_STEP_MINUTES = 5;
+  var REMINDER_EVENT_MINUTES = 15;
+  var REMINDER_ALARMS = [0, 10, 15, 30, 60];
+  var RRULE_DAYS = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
+
   var dailyReminderAppBtn = document.getElementById("daily-reminder-app");
   var dailyReminderState = document.getElementById("daily-reminder-state");
-  var REMINDER_STORAGE_KEY = "pasuk-leshem:reminder-time";
-  var REMINDER_STEP_MINUTES = 5;
-  var reminderTimer = null;
+  var reminderTimesEl = document.getElementById("reminder-times");
+  var reminderDaysEl = document.getElementById("reminder-days");
+  var reminderGoogleEl = document.getElementById("reminder-google");
+  var reminderTitleInput = document.getElementById("reminder-title");
+  var reminderFirstInput = document.getElementById("reminder-first");
+  var reminderEndType = document.getElementById("reminder-end-type");
+  var reminderUntilInput = document.getElementById("reminder-until");
+  var reminderCountInput = document.getElementById("reminder-count");
+  var reminderAlarmSelect = document.getElementById("reminder-alarm");
+  var reminderDetailsInput = document.getElementById("reminder-details");
+  var reminderTimers = [];
 
-  // Two plain selects instead of <input type="time">, which shows "8:00 PM" on a phone set to 12 hours.
-  (function fillReminderClock() {
-    var pad = function (n) { return String(n).padStart(2, "0"); };
-    for (var h = 0; h < 24; h++) dailyReminderHour.appendChild(new Option(pad(h), pad(h)));
-    for (var m = 0; m < 60; m += REMINDER_STEP_MINUTES) dailyReminderMinute.appendChild(new Option(pad(m), pad(m)));
-    dailyReminderHour.value = "08";
-    dailyReminderMinute.value = "00";
-  })();
+  function pad2(n) {
+    return String(n).padStart(2, "0");
+  }
 
-  function reminderTime() {
-    return dailyReminderHour.value + ":" + dailyReminderMinute.value;
+  function dayStamp(date) {
+    return date.getFullYear() + pad2(date.getMonth() + 1) + pad2(date.getDate());
+  }
+
+  function localStamp(date) {
+    return dayStamp(date) + "T" + pad2(date.getHours()) + pad2(date.getMinutes()) + "00";
+  }
+
+  function dateFromInput(value) {
+    var parts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+    return parts ? new Date(Number(parts[1]), Number(parts[2]) - 1, Number(parts[3])) : null;
+  }
+
+  function timeParts(time) {
+    var parts = /^(\d{2}):(\d{2})$/.exec(time);
+    if (!parts) throw new Error("reminder time must look like HH:MM");
+    return [Number(parts[1]), Number(parts[2])];
+  }
+
+  // The first day on or after `from` that is one of `days` (every day when none are chosen).
+  function firstReminderDay(from, days) {
+    var day = new Date(from.getFullYear(), from.getMonth(), from.getDate());
+    for (var step = 0; step < 7 && days.length && days.indexOf(day.getDay()) === -1; step++) day.setDate(day.getDate() + 1);
+    return day;
+  }
+
+  function reminderRule(options) {
+    var rule = options.days.length
+      ? "FREQ=WEEKLY;BYDAY=" + options.days.map(function (day) { return RRULE_DAYS[day]; }).join(",")
+      : "FREQ=DAILY";
+    if (options.endType === "until") rule += ";UNTIL=" + dayStamp(options.until) + "T235959";
+    else if (options.endType === "count") rule += ";COUNT=" + options.count;
+    return rule;
+  }
+
+  function reminderDescription(options) {
+    return options.details ? options.details + "\n" + options.url : options.url;
+  }
+
+  // One repeating event per time of day, at a local clock time ("floating", so it follows the phone's zone).
+  function dailyReminderIcs(options, now) {
+    var start = firstReminderDay(options.first, options.days);
+    var stamp = now.toISOString().replace(/[-:]/g, "").replace(/\.\d+Z$/, "Z");
+    var lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//pasuk-leshem//daily//EN"];
+    options.times.forEach(function (time) {
+      var clock = timeParts(time);
+      lines.push(
+        "BEGIN:VEVENT",
+        "UID:daily-" + dayStamp(start) + pad2(clock[0]) + pad2(clock[1]) + "@" + location.host,
+        "DTSTAMP:" + stamp,
+        "DTSTART:" + dayStamp(start) + "T" + pad2(clock[0]) + pad2(clock[1]) + "00",
+        "DURATION:PT" + REMINDER_EVENT_MINUTES + "M",
+        "RRULE:" + reminderRule(options),
+        "SUMMARY:" + icsText(options.title),
+        "URL:" + options.url,
+        "DESCRIPTION:" + icsText(reminderDescription(options))
+      );
+      if (options.alarm !== null) {
+        lines.push("BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:" + icsText(options.title), "TRIGGER:" + (options.alarm ? "-PT" + options.alarm + "M" : "PT0M"), "END:VALARM");
+      }
+      lines.push("END:VEVENT");
+    });
+    lines.push("END:VCALENDAR", "");
+    return lines.join("\r\n");
+  }
+
+  // A Google Calendar link carries one event, so each time of day gets its own.
+  function googleReminderUrl(options, time) {
+    var clock = timeParts(time);
+    var begin = firstReminderDay(options.first, options.days);
+    begin.setHours(clock[0], clock[1], 0, 0);
+    var end = new Date(begin.getTime() + REMINDER_EVENT_MINUTES * 60 * 1000);
+    var params = new URLSearchParams({
+      action: "TEMPLATE",
+      text: options.title,
+      dates: localStamp(begin) + "/" + localStamp(end),
+      details: reminderDescription(options),
+      recur: "RRULE:" + reminderRule(options)
+    });
+    return "https://calendar.google.com/calendar/render?" + params.toString();
+  }
+
+  function defaultReminderTitle() {
+    return t(locale, "daily.reminderTitle", { cycle: dailyCycleName() });
+  }
+
+  function chosenReminderDays() {
+    return Array.prototype.filter.call(reminderDaysEl.children, function (button) {
+      return button.getAttribute("aria-pressed") === "true";
+    }).map(function (button) { return Number(button.dataset.day); });
+  }
+
+  function chosenReminderTimes() {
+    var times = Array.prototype.map.call(reminderTimesEl.children, function (row) {
+      var selects = row.querySelectorAll("select");
+      return selects[0].value + ":" + selects[1].value;
+    });
+    return times.filter(function (time, index) { return times.indexOf(time) === index; });
+  }
+
+  function readReminderOptions() {
+    var first = dateFromInput(reminderFirstInput.value) || new Date();
+    return {
+      title: reminderTitleInput.value.trim() || defaultReminderTitle(),
+      details: reminderDetailsInput.value.trim(),
+      url: pageUrl(""),
+      times: chosenReminderTimes(),
+      days: chosenReminderDays(),
+      first: first,
+      endType: reminderEndType.value,
+      until: dateFromInput(reminderUntilInput.value) || first,
+      count: Math.max(1, Math.floor(Number(reminderCountInput.value)) || 1),
+      alarm: reminderAlarmSelect.value === "none" ? null : Number(reminderAlarmSelect.value)
+    };
+  }
+
+  function appendOptions(select, values) {
+    values.forEach(function (value) { select.appendChild(new Option(value, value)); });
+  }
+
+  function addReminderTimeRow(time) {
+    var parts = time.split(":");
+    var row = el("div", "reminder-time-row");
+    var clock = el("span", "reminder-clock");
+    clock.dir = "ltr";
+    var hour = el("select", "select");
+    var minute = el("select", "select");
+    var hours = [];
+    for (var h = 0; h < 24; h++) hours.push(pad2(h));
+    var minutes = [];
+    for (var m = 0; m < 60; m += REMINDER_STEP_MINUTES) minutes.push(pad2(m));
+    if (minutes.indexOf(parts[1]) === -1) minutes.push(parts[1]);
+    appendOptions(hour, hours);
+    appendOptions(minute, minutes);
+    hour.value = parts[0];
+    minute.value = parts[1];
+    hour.setAttribute("aria-label", t(locale, "daily.reminderHour"));
+    minute.setAttribute("aria-label", t(locale, "daily.reminderMinute"));
+    clock.appendChild(hour);
+    clock.appendChild(el("span", "", ":"));
+    clock.appendChild(minute);
+    row.appendChild(clock);
+    reminderTimesEl.appendChild(row);
+    return row;
+  }
+
+  // Row 0 keeps the ids the page and its tests know the first time by; the others can be removed.
+  function renderReminderTimes(times) {
+    reminderTimesEl.textContent = "";
+    times.forEach(function (time, index) {
+      var row = addReminderTimeRow(time);
+      var selects = row.querySelectorAll("select");
+      if (index === 0) {
+        selects[0].id = "daily-reminder-hour";
+        selects[1].id = "daily-reminder-minute";
+      } else {
+        var remove = el("button", "copy reminder-remove", t(locale, "daily.reminderRemove"));
+        remove.type = "button";
+        remove.addEventListener("click", function () {
+          row.remove();
+          refreshReminder();
+        });
+        row.appendChild(remove);
+      }
+    });
+    document.getElementById("reminder-add-time").hidden = times.length >= MAX_REMINDER_TIMES;
+  }
+
+  // A new time starts an hour after the last one, wrapping past midnight.
+  function hourAfter(time) {
+    var clock = timeParts(time);
+    return pad2((clock[0] + 1) % 24) + ":" + pad2(clock[1]);
+  }
+
+  function weekdayName(day) {
+    // Hebrew's short form is "יום א׳"; the one-letter form lets all seven days fit on a phone line.
+    return new Date(2023, 0, 1 + day).toLocaleDateString(locale, { weekday: locale === "he" ? "narrow" : "short" });
+  }
+
+  function renderReminderTexts() {
+    var selected = chosenReminderDays();
+    reminderDaysEl.textContent = "";
+    for (var day = 0; day < 7; day++) {
+      var button = el("button", "day-toggle", weekdayName(day));
+      button.type = "button";
+      button.dataset.day = String(day);
+      button.setAttribute("aria-pressed", String(selected.indexOf(day) !== -1));
+      reminderDaysEl.appendChild(button);
+    }
+    var chosen = reminderAlarmSelect.value || "0";
+    reminderAlarmSelect.textContent = "";
+    reminderAlarmSelect.appendChild(new Option(t(locale, "daily.reminderAlarmNone"), "none"));
+    reminderAlarmSelect.appendChild(new Option(t(locale, "daily.reminderAlarmStart"), "0"));
+    REMINDER_ALARMS.slice(1).forEach(function (minutes) {
+      reminderAlarmSelect.appendChild(new Option(t(locale, "daily.reminderAlarmMinutes", { n: minutes }), String(minutes)));
+    });
+    reminderAlarmSelect.value = chosen;
+    reminderTitleInput.placeholder = defaultReminderTitle();
+    refreshReminder();
+  }
+
+  function syncReminderEnd() {
+    reminderUntilInput.hidden = reminderEndType.value !== "until";
+    reminderCountInput.hidden = reminderEndType.value !== "count";
   }
 
   function readStoredReminder() {
-    try { return localStorage.getItem(REMINDER_STORAGE_KEY) || ""; } catch (err) { return ""; }
+    try {
+      var raw = localStorage.getItem(REMINDER_STORAGE_KEY);
+      if (!raw) return null;
+      if (/^\d{2}:\d{2}$/.test(raw)) return { times: [raw], days: [] }; // how an earlier version kept it
+      var stored = JSON.parse(raw);
+      var valid = stored && Array.isArray(stored.times) && stored.times.length && stored.times.every(function (time) { return /^\d{2}:\d{2}$/.test(time); });
+      return valid ? { times: stored.times.slice(0, MAX_REMINDER_TIMES), days: Array.isArray(stored.days) ? stored.days.filter(function (day) { return day >= 0 && day <= 6; }) : [] } : null;
+    } catch (err) {
+      return null;
+    }
   }
 
-  function msUntilReminder(time, now) {
-    var parts = /^(\d{2}):(\d{2})$/.exec(time);
-    if (!parts) throw new Error("reminder time must look like HH:MM");
-    var next = new Date(now.getTime());
-    next.setHours(Number(parts[1]), Number(parts[2]), 0, 0);
-    if (next.getTime() <= now.getTime()) next.setDate(next.getDate() + 1);
-    return next.getTime() - now.getTime();
+  function describeReminder(reminder) {
+    var days = reminder.days.length
+      ? reminder.days.map(weekdayName).join(" ")
+      : t(locale, "daily.reminderEveryDay");
+    return reminder.times.join(", ") + " · " + days;
   }
 
   function renderReminderState() {
     var stored = readStoredReminder();
     dailyReminderAppBtn.setAttribute("aria-pressed", String(Boolean(stored)));
     dailyReminderAppBtn.textContent = t(locale, stored ? "daily.reminderAppOff" : "daily.reminderApp");
-    dailyReminderState.textContent = stored ? t(locale, "daily.reminderAppOn", { time: stored }) : "";
+    dailyReminderState.textContent = stored ? t(locale, "daily.reminderAppOn", { when: describeReminder(stored) }) : "";
+  }
+
+  // The Google Calendar links follow the form, so a tap opens the event as it is set now.
+  function refreshReminder() {
+    var options = readReminderOptions();
+    reminderGoogleEl.textContent = "";
+    options.times.forEach(function (time) {
+      var label = t(locale, "daily.reminderGoogle") + (options.times.length > 1 ? " · " + time : "");
+      var link = el("a", "copy reminder-google-link", label);
+      link.href = googleReminderUrl(options, time);
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      reminderGoogleEl.appendChild(link);
+    });
+  }
+
+  function msUntilReminder(time, days, now) {
+    var clock = timeParts(time);
+    for (var step = 0; step <= 7; step++) {
+      var candidate = new Date(now.getFullYear(), now.getMonth(), now.getDate() + step, clock[0], clock[1], 0, 0);
+      if (candidate.getTime() > now.getTime() && (!days.length || days.indexOf(candidate.getDay()) !== -1)) return candidate.getTime() - now.getTime();
+    }
+    throw new Error("no day to remind on");
   }
 
   function showReminderNotification() {
@@ -5752,14 +5964,16 @@
   }
 
   function armAppReminder() {
-    clearTimeout(reminderTimer);
-    reminderTimer = null;
+    reminderTimers.forEach(clearTimeout);
+    reminderTimers = [];
     var stored = readStoredReminder();
     if (!stored || !("Notification" in window) || Notification.permission !== "granted") return;
-    reminderTimer = setTimeout(function () {
-      showReminderNotification().catch(function () {});
-      armAppReminder();
-    }, msUntilReminder(stored, new Date()));
+    stored.times.forEach(function (time) {
+      reminderTimers.push(setTimeout(function () {
+        showReminderNotification().catch(function () {});
+        armAppReminder();
+      }, msUntilReminder(time, stored.days, new Date())));
+    });
   }
 
   dailyReminderAppBtn.addEventListener("click", function () {
@@ -5778,28 +5992,18 @@
         toast(t(locale, "daily.reminderAppDenied"), 5000);
         return;
       }
-      try { localStorage.setItem(REMINDER_STORAGE_KEY, reminderTime()); } catch (err) {
+      var reminder = { times: chosenReminderTimes(), days: chosenReminderDays() };
+      try { localStorage.setItem(REMINDER_STORAGE_KEY, JSON.stringify(reminder)); } catch (err) {
         toast(t(locale, "daily.reminderAppUnsupported"), 5000);
         return;
       }
       armAppReminder();
       renderReminderState();
-      toast(t(locale, "daily.reminderAppSet", { time: reminderTime() }), 4000);
+      toast(t(locale, "daily.reminderAppSet", { when: describeReminder(reminder) }), 4000);
     });
   });
 
-  (function restoreAppReminder() {
-    var stored = readStoredReminder();
-    if (stored) {
-      dailyReminderHour.value = stored.slice(0, 2);
-      dailyReminderMinute.value = stored.slice(3);
-    }
-    renderReminderState();
-    armAppReminder();
-  })();
-  window.addEventListener(LOCALE_CHANGED_EVENT, renderReminderState);
-
-  // The same file download the other apps use; the link is attached so every browser keeps the name.
+  // The file is saved the way the Az Kavanu app does; the link is attached so every browser keeps its name.
   function saveReminderFile(text) {
     var link = document.createElement("a");
     link.href = URL.createObjectURL(new Blob([text], { type: "text/calendar;charset=utf-8" }));
@@ -5811,59 +6015,49 @@
     setTimeout(function () { URL.revokeObjectURL(link.href); }, 5000);
   }
 
-  // Android's calendar can open a new-event screen from a link (an "intent"), with the title, the first
-  // start and the daily repeat filled in, so there is no file to find. Where nothing answers, the file
-  // is saved instead.
-  var ANDROID_CALENDAR_WAIT_MS = 1500;
-
-  function reminderIntentUrl(title, time, url, now) {
-    var parts = /^(\d{2}):(\d{2})$/.exec(time);
-    if (!parts) throw new Error("reminder time must look like HH:MM");
-    var start = new Date(now.getTime());
-    start.setHours(Number(parts[1]), Number(parts[2]), 0, 0);
-    if (start.getTime() <= now.getTime()) start.setDate(start.getDate() + 1);
-    var extras = [
-      "S.title=" + encodeURIComponent(title),
-      "S.description=" + encodeURIComponent(url),
-      "l.beginTime=" + start.getTime(),
-      "l.endTime=" + (start.getTime() + 15 * 60 * 1000),
-      "S.rrule=" + encodeURIComponent("FREQ=DAILY"),
-      "B.hasAlarm=true"
-    ];
-    return "intent:#Intent;action=android.intent.action.INSERT;type=vnd.android.cursor.dir/event;" + extras.join(";") + ";end";
-  }
-
-  function openAndroidCalendar(href, fallback) {
-    var left = false;
-    var onLeave = function () { left = true; };
-    window.addEventListener("pagehide", onLeave);
-    document.addEventListener("visibilitychange", onLeave);
-    window.addEventListener("blur", onLeave);
-    var link = document.createElement("a");
-    link.href = href;
-    link.style.display = "none";
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    setTimeout(function () {
-      window.removeEventListener("pagehide", onLeave);
-      document.removeEventListener("visibilitychange", onLeave);
-      window.removeEventListener("blur", onLeave);
-      if (!left) fallback();
-    }, ANDROID_CALENDAR_WAIT_MS);
-  }
-
   document.getElementById("daily-reminder-save").addEventListener("click", function () {
-    var title = t(locale, "daily.reminderTitle", { cycle: dailyCycleName() });
-    var url = pageUrl("");
-    var save = function () { saveReminderFile(dailyReminderIcs(title, reminderTime(), url, new Date())); };
-    if (/Android/i.test(navigator.userAgent)) {
-      openAndroidCalendar(reminderIntentUrl(title, reminderTime(), url, new Date()), save);
-      return;
-    }
-    save();
+    saveReminderFile(dailyReminderIcs(readReminderOptions(), new Date()));
     toast(t(locale, "daily.reminderToast"), 4000);
   });
+
+  document.getElementById("reminder-add-time").addEventListener("click", function () {
+    var times = chosenReminderTimes();
+    renderReminderTimes(times.concat(hourAfter(times[times.length - 1])));
+    refreshReminder();
+  });
+  reminderDaysEl.addEventListener("click", function (event) {
+    var button = event.target.closest("button");
+    if (!button) return;
+    button.setAttribute("aria-pressed", String(button.getAttribute("aria-pressed") !== "true"));
+    refreshReminder();
+  });
+  document.getElementById("daily-reminder-card").addEventListener("change", function () {
+    syncReminderEnd();
+    refreshReminder();
+  });
+  document.getElementById("daily-reminder-card").addEventListener("input", function (event) {
+    if (event.target.matches("input, textarea")) refreshReminder();
+  });
+
+  (function restoreReminder() {
+    var stored = readStoredReminder();
+    renderReminderTimes(stored ? stored.times : ["08:00"]);
+    renderReminderTexts();
+    if (stored) {
+      stored.days.forEach(function (day) { reminderDaysEl.children[day].setAttribute("aria-pressed", "true"); });
+    }
+    var today = new Date();
+    reminderFirstInput.value = today.getFullYear() + "-" + pad2(today.getMonth() + 1) + "-" + pad2(today.getDate());
+    syncReminderEnd();
+    refreshReminder();
+    renderReminderState();
+    armAppReminder();
+    window.addEventListener(LOCALE_CHANGED_EVENT, function () {
+      renderReminderTimes(chosenReminderTimes());
+      renderReminderTexts();
+      renderReminderState();
+    });
+  })();
 
   dailyCycleSelect.addEventListener("change", function () {
     openDaily(true, { cycle: dailyCycleSelect.value, day: dailyState.day });
