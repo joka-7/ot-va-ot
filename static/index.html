@@ -198,18 +198,37 @@
       </div>
       <details class="reminder-card" id="daily-reminder-card">
         <summary class="reminder-toggle"><svg class="reminder-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span class="reminder-label" data-i18n="daily.reminderHeading">תזכורת יומית</span><svg class="reminder-chev" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15 6l-6 6 6 6"/></svg></summary>
-        <div class="daily-reminder">
-          <label for="daily-reminder-hour" data-i18n="daily.reminderTime">שעה</label>
-          <span class="reminder-clock" dir="ltr">
-            <select class="select" id="daily-reminder-hour" data-i18n-aria-label="daily.reminderHour" aria-label="שעות"></select>
-            <span aria-hidden="true">:</span>
-            <select class="select" id="daily-reminder-minute" data-i18n-aria-label="daily.reminderMinute" aria-label="דקות"></select>
-          </span>
+        <div class="reminder-field">
+          <span class="reminder-field-label" data-i18n="daily.reminderTime">שעה</span>
+          <div class="reminder-times" id="reminder-times"></div>
+          <button type="button" class="copy" id="reminder-add-time" data-i18n="daily.reminderAddTime">+ הוספת שעה</button>
         </div>
+        <div class="reminder-field">
+          <span class="reminder-field-label" data-i18n="daily.reminderDays">ימים (בלי בחירה: כל יום)</span>
+          <div class="reminder-days" id="reminder-days" role="group" data-i18n-aria-label="daily.reminderDays" aria-label="ימים"></div>
+        </div>
+        <details class="reminder-more">
+          <summary data-i18n="daily.reminderMore">אפשרויות נוספות</summary>
+          <label class="reminder-field"><span class="reminder-field-label" data-i18n="daily.reminderTitleField">כותרת</span><input class="select" type="text" id="reminder-title" maxlength="120"></label>
+          <label class="reminder-field"><span class="reminder-field-label" data-i18n="daily.reminderFirst">מתחיל בתאריך</span><input class="select" type="date" id="reminder-first"></label>
+          <div class="reminder-field">
+            <label class="reminder-field-label" for="reminder-end-type" data-i18n="daily.reminderEnds">סיום</label>
+            <select class="select" id="reminder-end-type">
+              <option value="never" data-i18n="daily.reminderEndNever">לעולם לא</option>
+              <option value="until" data-i18n="daily.reminderEndOn">בתאריך</option>
+              <option value="count" data-i18n="daily.reminderEndAfter">אחרי מספר פעמים</option>
+            </select>
+            <input class="select" type="date" id="reminder-until" data-i18n-aria-label="daily.reminderEndOn" aria-label="בתאריך" hidden>
+            <input class="select" type="number" id="reminder-count" min="1" max="999" value="10" data-i18n-aria-label="daily.reminderEndAfter" aria-label="אחרי מספר פעמים" hidden>
+          </div>
+          <label class="reminder-field"><span class="reminder-field-label" data-i18n="daily.reminderAlarm">התראה ביומן</span><select class="select" id="reminder-alarm"></select></label>
+          <label class="reminder-field"><span class="reminder-field-label" data-i18n="daily.reminderDetails">פרטים</span><textarea class="select" id="reminder-details" rows="2" maxlength="500"></textarea></label>
+        </details>
         <div class="daily-actions">
           <button type="button" class="copy reminder-app" id="daily-reminder-app" aria-pressed="false">תזכיר לי באפליקציה</button>
           <button type="button" class="copy reminder-calendar" id="daily-reminder-save" data-i18n="daily.reminderSave">הוספה ליומן</button>
         </div>
+        <div class="daily-actions reminder-google" id="reminder-google"></div>
         <p class="reminder-note" id="daily-reminder-state" aria-live="polite"></p>
         <p class="reminder-note" data-i18n="daily.reminderNote">התזכורת באפליקציה מופיעה רק כשהאפליקציה פתוחה בדפדפן. ביומן היא מופיעה תמיד.</p>
       </details>

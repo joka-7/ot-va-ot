@@ -1806,3 +1806,18 @@ mark.find-hit.current { background: color-mix(in srgb, var(--accent) 60%, transp
 .done-times[hidden] { display: none; }
 .done-times .abtn { min-width: 2.4rem; justify-content: center; font-size: 1.15rem; line-height: 1; }
 #reader-times-label { font-size: .9rem; white-space: nowrap; }
+
+.reminder-field { display: flex; flex-direction: column; align-items: flex-start; gap: .4rem; margin-bottom: .8rem; }
+.reminder-field-label { font-size: .9rem; color: var(--text-faint, inherit); }
+.reminder-times { display: grid; gap: .4rem; }
+.reminder-time-row { display: flex; align-items: center; gap: .5rem; }
+.reminder-days { display: flex; gap: .3rem; width: 100%; }
+.day-toggle { flex: 1 1 0; min-width: 0; padding: .45rem 0; border: 1px solid var(--line); border-radius: 10px; background: var(--surface, transparent); color: inherit; font: inherit; font-size: .9rem; cursor: pointer; }
+.day-toggle[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+.reminder-more { margin-bottom: .8rem; }
+.reminder-more > summary { cursor: pointer; margin-bottom: .6rem; color: var(--accent-text); }
+.reminder-more .select { width: 100%; box-sizing: border-box; }
+.reminder-more textarea { font: inherit; }
+.reminder-google { margin-top: .5rem; }
+.reminder-google-link { text-decoration: none; display: inline-flex; align-items: center; }
+@media (prefers-color-scheme: dark) { .day-toggle[aria-pressed="true"] { color: #10131a; } }
