@@ -283,14 +283,28 @@ phrase codes' Hebrew messages live in `PHRASE_ERRORS`.
 
 The server never calls a model: the browser sends the prompt to the vendor with the visitor's own key (`frontend/src/browserAi.ts`, built to `static/vendor/model-picker/browser-ai.js`; the picker for the key is `main.js` there, mounted at `#ai-model-picker-root` in the settings). The header's chat button opens `#ai-chat-dialog`; with no key the chat lends the picker to the failed message so the key can be added in place.
 
-## Daily reminder — `dailyReminderIcs` in `static/app.js`
+## Daily reminder — `dailyReminderIcs` and `armAppReminder` in `static/app.js`
 
-The calendar view's "Daily reminder in calendar" button asks for a time and hands the
-device an `.ics` file: one event starting today at that local clock time, repeating
-every day (`RRULE:FREQ=DAILY`), with an alarm at the start and a link back to the app.
-The file is built in the browser and downloaded as `daily-reminder.ics`; the device's
-own calendar app opens it, so no server, account or stored setting is involved. The
-time is written without a time zone, so the reminder follows the phone's zone.
+A collapsed "Daily reminder" row below the calendar opens a card that takes a 24-hour time from two selects
+(hours, minutes in steps of five) and offers two ways to be reminded:
+
+- **Add to calendar** builds an `.ics` file in the browser: one event starting today at
+  that local clock time, repeating every day (`RRULE:FREQ=DAILY`), with an alarm at the
+  start and a link back to the app. It is downloaded as `daily-reminder.ics` (the same way
+  azkavanu does) and the device's calendar app opens it. The time has no time zone, so it
+  follows the phone's zone.
+- **Remind me in the app** asks for notification permission, stores the time under
+  `<prefix>:reminder-time` and sets a timer (`armAppReminder`) that shows a notification
+  through the service worker (`notificationclick` in `static/sw.js` brings the app
+  forward). It only fires while the app is open in a browser; nothing runs on a server.
+
+## Times learned — `adjustDoneTimes` in `static/app.js`
+
+Beside the reader's "learned" mark, a plus and a minus count how many times a page was
+learned. The count is kept in `pasuk-leshem:done-times` (key → count, only for 2 or more), next
+to the done mark in `pasuk-leshem:done`: a page that is marked and has no count was learned once.
+The buttons show only while the page is marked; minus stops at one (the mark itself
+removes it), and marking a page again starts from one. Nothing is sent to a server.
 
 ## `app/feedback.py` — feedback as a GitHub issue
 

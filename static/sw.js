@@ -100,3 +100,14 @@ self.addEventListener("fetch", function (event) {
       })
   );
 });
+
+// A tap on the daily reminder brings the app forward, or opens it.
+self.addEventListener("notificationclick", function (event) {
+  event.notification.close();
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(function (windows) {
+      if (windows.length) return windows[0].focus();
+      return self.clients.openWindow("/");
+    })
+  );
+});
