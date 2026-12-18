@@ -290,8 +290,10 @@ A collapsed "Daily reminder" row below the calendar opens a card that takes a 24
 
 - **Add to calendar** builds an `.ics` file in the browser: one event starting today at
   that local clock time, repeating every day (`RRULE:FREQ=DAILY`), with an alarm at the
-  start and a link back to the app. It is downloaded as `daily-reminder.ics` (the same way
-  azkavanu does) and the device's calendar app opens it. The time has no time zone, so it
+  start and a link back to the app. On Android a calendar "intent" link (`reminderIntentUrl`)
+  opens the new-event screen with the time and the daily repeat filled in; if the page is not left
+  within 1.5 seconds, or anywhere else, the file is downloaded as `daily-reminder.ics` (the same
+  way azkavanu does) and the device's calendar app opens it. The time has no time zone, so it
   follows the phone's zone.
 - **Remind me in the app** asks for notification permission, stores the time under
   `<prefix>:reminder-time` and sets a timer (`armAppReminder`) that shows a notification
