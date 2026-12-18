@@ -3045,12 +3045,75 @@
     }
   }
 
+  // How many times a page was learned: a map key -> count for 2 or more, kept next to the done mark; a
+  // page that is done and has no count was learned once.
+  var DONE_TIMES_KEY = "pasuk-leshem:done-times";
+  var MAX_DONE_TIMES = 99;
+  var readerTimesEl = document.getElementById("reader-done-times");
+  var readerTimesLabel = document.getElementById("reader-times-label");
+  var readerTimesMinus = document.getElementById("reader-times-minus");
+  var readerTimesPlus = document.getElementById("reader-times-plus");
+
+  function readDoneTimes() {
+    try {
+      var stored = JSON.parse(localStorage.getItem(DONE_TIMES_KEY));
+      return stored && typeof stored === "object" && !Array.isArray(stored) ? stored : {};
+    } catch (err) {
+      return {};
+    }
+  }
+
+  function writeDoneTimes(times) {
+    try {
+      localStorage.setItem(DONE_TIMES_KEY, JSON.stringify(times));
+      return true;
+    } catch (err) {
+      return false;
+    }
+  }
+
+  // Marking a page learned again starts from once, whatever an earlier mark left behind.
+  function forgetDoneTimes(key) {
+    var times = readDoneTimes();
+    if (times[key] === undefined) return;
+    delete times[key];
+    writeDoneTimes(times);
+  }
+
+  function doneTimesOf(key) {
+    var count = readDoneTimes()[key];
+    return Number.isInteger(count) && count > 1 ? Math.min(count, MAX_DONE_TIMES) : 1;
+  }
+
+  function adjustDoneTimes(step) {
+    if (!readerData || !readDone()[savedKey(readerData)]) return;
+    var key = savedKey(readerData);
+    var next = Math.max(1, Math.min(MAX_DONE_TIMES, doneTimesOf(key) + step));
+    var times = readDoneTimes();
+    if (next === 1) delete times[key]; else times[key] = next;
+    if (!writeDoneTimes(times)) toast(t(locale, "reader.saveFailed"));
+    syncDoneButton();
+  }
+
+  readerTimesMinus.addEventListener("click", function () { adjustDoneTimes(-1); });
+  readerTimesPlus.addEventListener("click", function () { adjustDoneTimes(1); });
+
+  function syncDoneTimes(learned) {
+    readerTimesEl.hidden = !learned;
+    if (!learned) return;
+    var count = doneTimesOf(savedKey(readerData));
+    readerTimesLabel.textContent = count === 1 ? t(locale, "reader.doneOnce") : t(locale, "reader.doneTimes", { n: count });
+    readerTimesMinus.disabled = count <= 1;
+    readerTimesPlus.disabled = count >= MAX_DONE_TIMES;
+  }
+
   function syncDoneButton() {
     refreshPositionNote();
     readerDoneBtn.disabled = !readerData;
     var done = !!readerData && !!readDone()[savedKey(readerData)];
     readerDoneBtn.setAttribute("aria-pressed", done ? "true" : "false");
     readerDoneLabel.textContent = t(locale, done ? "reader.doneMarked" : "reader.done");
+    syncDoneTimes(done);
     readerKavanuBtn.hidden = !readKavanuContext() || !readerData;
     readerKavanuBtn.title = t(locale, "reader.kavanuDone");
     syncReaderDayButton();
@@ -3115,7 +3178,12 @@
     if (!readerData) return;
     var key = savedKey(readerData);
     var done = readDone();
-    if (done[key]) delete done[key]; else done[key] = new Date().toISOString();
+    if (done[key]) {
+      delete done[key];
+    } else {
+      done[key] = new Date().toISOString();
+      forgetDoneTimes(key);
+    }
     try {
       localStorage.setItem(DONE_STORAGE_KEY, JSON.stringify(done));
     } catch (err) {

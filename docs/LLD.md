@@ -298,6 +298,14 @@ A collapsed "Daily reminder" row below the calendar opens a card that takes a 24
   through the service worker (`notificationclick` in `static/sw.js` brings the app
   forward). It only fires while the app is open in a browser; nothing runs on a server.
 
+## Times learned — `adjustDoneTimes` in `static/app.js`
+
+Beside the reader's "learned" mark, a plus and a minus count how many times a page was
+learned. The count is kept in `pasuk-leshem:done-times` (key → count, only for 2 or more), next
+to the done mark in `pasuk-leshem:done`: a page that is marked and has no count was learned once.
+The buttons show only while the page is marked; minus stops at one (the mark itself
+removes it), and marking a page again starts from one. Nothing is sent to a server.
+
 ## `app/feedback.py` — feedback as a GitHub issue
 
 `FeedbackReport` is the validated form; `FeedbackConfig.from_environ` reads

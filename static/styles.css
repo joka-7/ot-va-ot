@@ -1795,3 +1795,8 @@ mark.find-hit.current { background: color-mix(in srgb, var(--accent) 60%, transp
 }
 
 .reader-actions #reader-day-switch { order: 5; }
+
+.done-times { display: inline-flex; align-items: center; gap: .35rem; }
+.done-times[hidden] { display: none; }
+.done-times .abtn { min-width: 2.4rem; justify-content: center; font-size: 1.15rem; line-height: 1; }
+#reader-times-label { font-size: .9rem; white-space: nowrap; }

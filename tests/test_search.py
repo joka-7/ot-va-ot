@@ -506,6 +506,16 @@ class TestApi:
         for key in ("dayPrev", "dayPrevOther", "dayBack", "dayBackOther"):
             assert i18n.count(f'"reader.{key}":') == 3
 
+    def test_reader_can_count_how_many_times_a_page_was_learned(self, client):
+        """The reader has a plus and a minus beside the learned mark, in every language."""
+        page = client.get("/").text
+        i18n = (Path(__file__).resolve().parent.parent / "static" / "i18n.js").read_text()
+
+        for element_id in ("reader-done-times", "reader-times-minus", "reader-times-plus"):
+            assert f'id="{element_id}"' in page
+        for key in ("doneOnce", "doneTimes", "timesMore", "timesLess"):
+            assert i18n.count(f'"reader.{key}":') == 3
+
     def test_vercel_sends_the_same_security_headers_as_the_server(self):
         config = json.loads((Path(__file__).parent.parent / "vercel.json").read_text())
         rules = [rule for rule in config["headers"] if rule["source"] == "/(.*)"]

@@ -41,6 +41,7 @@ COVERED_BY = {
     "pasuk-leshem:daily": SETTINGS,
     "pasuk-leshem:notes": STUDY,
     "pasuk-leshem:done": STUDY,
+    "pasuk-leshem:done-times": STUDY,
     "pasuk-leshem:daily-done": STUDY,
     "pasuk-leshem:reader-position": STUDY,
     "pasuk-leshem:week-plans": STUDY,
