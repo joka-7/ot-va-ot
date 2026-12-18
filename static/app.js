@@ -5811,9 +5811,57 @@
     setTimeout(function () { URL.revokeObjectURL(link.href); }, 5000);
   }
 
+  // Android's calendar can open a new-event screen from a link (an "intent"), with the title, the first
+  // start and the daily repeat filled in, so there is no file to find. Where nothing answers, the file
+  // is saved instead.
+  var ANDROID_CALENDAR_WAIT_MS = 1500;
+
+  function reminderIntentUrl(title, time, url, now) {
+    var parts = /^(\d{2}):(\d{2})$/.exec(time);
+    if (!parts) throw new Error("reminder time must look like HH:MM");
+    var start = new Date(now.getTime());
+    start.setHours(Number(parts[1]), Number(parts[2]), 0, 0);
+    if (start.getTime() <= now.getTime()) start.setDate(start.getDate() + 1);
+    var extras = [
+      "S.title=" + encodeURIComponent(title),
+      "S.description=" + encodeURIComponent(url),
+      "l.beginTime=" + start.getTime(),
+      "l.endTime=" + (start.getTime() + 15 * 60 * 1000),
+      "S.rrule=" + encodeURIComponent("FREQ=DAILY"),
+      "B.hasAlarm=true"
+    ];
+    return "intent:#Intent;action=android.intent.action.INSERT;type=vnd.android.cursor.dir/event;" + extras.join(";") + ";end";
+  }
+
+  function openAndroidCalendar(href, fallback) {
+    var left = false;
+    var onLeave = function () { left = true; };
+    window.addEventListener("pagehide", onLeave);
+    document.addEventListener("visibilitychange", onLeave);
+    window.addEventListener("blur", onLeave);
+    var link = document.createElement("a");
+    link.href = href;
+    link.style.display = "none";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(function () {
+      window.removeEventListener("pagehide", onLeave);
+      document.removeEventListener("visibilitychange", onLeave);
+      window.removeEventListener("blur", onLeave);
+      if (!left) fallback();
+    }, ANDROID_CALENDAR_WAIT_MS);
+  }
+
   document.getElementById("daily-reminder-save").addEventListener("click", function () {
     var title = t(locale, "daily.reminderTitle", { cycle: dailyCycleName() });
-    saveReminderFile(dailyReminderIcs(title, reminderTime(), pageUrl(""), new Date()));
+    var url = pageUrl("");
+    var save = function () { saveReminderFile(dailyReminderIcs(title, reminderTime(), url, new Date())); };
+    if (/Android/i.test(navigator.userAgent)) {
+      openAndroidCalendar(reminderIntentUrl(title, reminderTime(), url, new Date()), save);
+      return;
+    }
+    save();
     toast(t(locale, "daily.reminderToast"), 4000);
   });
 
