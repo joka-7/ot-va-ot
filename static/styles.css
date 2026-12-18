@@ -1725,8 +1725,7 @@ mark.find-hit.current { background: color-mix(in srgb, var(--accent) 60%, transp
 .daily-label { flex: 1 1 12rem; font-family: var(--font-verse); font-size: 1.1rem; }
 .daily-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .8rem; }
 .daily-actions .copy { margin: 0; }
-.daily-reminder { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-top: .6rem; }
-.daily-reminder[hidden] { display: none; }
+.daily-reminder { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-bottom: .6rem; }
 .daily-actions .copy[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-text); }
 
 /* The book and chapter, fixed at the top once the title has scrolled off; the find row sticks below it. */
@@ -1768,3 +1767,36 @@ mark.find-hit.current { background: color-mix(in srgb, var(--accent) 60%, transp
 }
 .skip-link:focus { top: 8px; }
 #main:focus { outline: none; }
+
+/* The daily reminder: its own card below the calendar, the same in every app. */
+.reminder-card { margin-top: 1rem; padding: .9rem 1rem; border: 1px solid var(--line); border-radius: 14px; background: var(--surface, transparent); }
+.reminder-toggle { cursor: pointer; list-style: none; display: inline-block; margin: 0 0 .6rem; }
+.reminder-toggle::-webkit-details-marker { display: none; }
+.reminder-card:not([open]) { padding: .5rem; border: 0; margin-top: .6rem; }
+.reminder-card:not([open]) .reminder-toggle { margin: 0; }
+.reminder-clock { display: inline-flex; align-items: center; gap: .3rem; }
+.reminder-clock .select { width: auto; min-width: 4.2rem; }
+.reminder-note { margin: .5rem 0 0; font-size: .85rem; color: var(--muted, inherit); }
+.reminder-note:empty { display: none; }
+/* Each action in the day card has its own tint, so they are told apart at a glance. */
+.copy.copy-open, .copy#calendar-day-open { background: var(--accent); border-color: var(--accent); color: #fff; }
+#calendar-day-done, #daily-learned { background: #e2f1e6; border-color: #6aa078; color: #1f5a33; }
+#calendar-day-done[aria-pressed="true"], #daily-learned[aria-pressed="true"] { background: #2f7a49; border-color: #2f7a49; color: #fff; }
+.reminder-app { background: #e6eaf7; border-color: #7f8fc4; color: #27346b; }
+.reminder-app[aria-pressed="true"] { background: #3d4f9b; border-color: #3d4f9b; color: #fff; }
+.reminder-calendar { background: #efe4f4; border-color: #a57db5; color: #522a63; }
+@media (prefers-color-scheme: dark) {
+  .copy.copy-open, .copy#calendar-day-open { color: #10131a; }
+  #calendar-day-done, #daily-learned { background: #1d3325; border-color: #4f8a64; color: #a9dcb9; }
+  #calendar-day-done[aria-pressed="true"], #daily-learned[aria-pressed="true"] { background: #4f9a69; color: #0d1a12; }
+  .reminder-app { background: #1f2644; border-color: #5a6aa8; color: #b9c4f0; }
+  .reminder-app[aria-pressed="true"] { background: #7f90d8; border-color: #7f90d8; color: #0f1430; }
+  .reminder-calendar { background: #2c2033; border-color: #85609a; color: #dcc2e8; }
+}
+
+.reader-actions #reader-day-switch { order: 5; }
+
+.done-times { display: inline-flex; align-items: center; gap: .35rem; }
+.done-times[hidden] { display: none; }
+.done-times .abtn { min-width: 2.4rem; justify-content: center; font-size: 1.15rem; line-height: 1; }
+#reader-times-label { font-size: .9rem; white-space: nowrap; }
