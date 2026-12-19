@@ -120,7 +120,16 @@ class TestParashaEndpoint:
     def test_json_shape(self):
         body = TestClient(app).get("/api/parasha", params={"day": "2026-11-26"}).json()
         assert body.keys() == {"weekStart", "readOn", "portions", "days", "verses", "bookVerses"}
-        assert body["days"][0].keys() == {"day", "date", "book", "start", "end", "words", "hebrew"}
+        assert body["days"][0].keys() == {
+            "day",
+            "date",
+            "book",
+            "start",
+            "end",
+            "words",
+            "verses",
+            "hebrew",
+        }
         assert body["days"][0]["start"].keys() == {"chapter", "verse", "chapterHe", "verseHe"}
 
     def test_gives_each_day_its_hebrew_date(self):
@@ -153,3 +162,7 @@ class TestParashaEndpoint:
         body = TestClient(app).get("/api/parasha", params={"day": "2026-12-19"}).json()
         assert body["portions"][0]["en"] == "Vayechi"
         assert (body["verses"], body["bookVerses"]) == (85, 1533)
+
+    def test_the_days_verses_add_up_to_the_portions(self):
+        body = TestClient(app).get("/api/parasha", params={"day": "2026-12-19"}).json()
+        assert sum(day["verses"] for day in body["days"]) == body["verses"] == 85

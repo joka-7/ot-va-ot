@@ -4804,11 +4804,18 @@
 
   function populateReaderBooks() {
     readerBookSelect.textContent = "";
+    // Each book under its section (Torah, Prophets, Writings), as in the search scope.
+    var groups = {};
     readerBooks.forEach(function (book) {
+      if (!groups[book.section]) {
+        groups[book.section] = document.createElement("optgroup");
+        groups[book.section].label = sectionName(book.section);
+        readerBookSelect.appendChild(groups[book.section]);
+      }
       var option = document.createElement("option");
       option.value = book.he;
       option.textContent = book[locale] || book.he;
-      readerBookSelect.appendChild(option);
+      groups[book.section].appendChild(option);
     });
     syncReaderPickers();
   }
@@ -6460,6 +6467,8 @@
     top.appendChild(el("span", "week-day-date", when + " · " + weekHebrewDate(part.hebrew)));
     row.appendChild(top);
     row.appendChild(hebrewSpan("div", "week-day-ref", weekReference(part)));
+    // Weeks kept on the device before the counts were added have none.
+    if (part.verses) row.appendChild(el("div", "week-day-count", plural(locale, "footer.verses", part.verses)));
     var checks = el("div", "week-day-checks");
     WEEK_CHECKS.forEach(function (key, index) {
       var label = el("label");

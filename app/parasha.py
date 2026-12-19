@@ -56,6 +56,7 @@ class DayPart:
     start: tuple[int, int]
     end: tuple[int, int]
     words: int
+    verses: int
 
     def as_dict(self) -> Payload:
         """The JSON shape of one entry of ``days`` in ``GET /api/parasha``."""
@@ -66,6 +67,7 @@ class DayPart:
             "start": _verse_dict(self.start),
             "end": _verse_dict(self.end),
             "words": self.words,
+            "verses": self.verses,
             "hebrew": _hebrew_date(self.date),
         }
 
@@ -212,6 +214,7 @@ def week_plan(corpus: Corpus, day: date, israel: bool) -> WeekPlan:
             start=(verses[first].chapter, verses[first].number),
             end=(verses[last].chapter, verses[last].number),
             words=sum(len(verse.word_list) for verse in verses[first : last + 1]),
+            verses=last - first + 1,
         )
         for number, (first, last) in enumerate(ranges, start=1)
     )
