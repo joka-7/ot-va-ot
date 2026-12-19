@@ -1808,19 +1808,67 @@
     return { citation: readerData.ref, text: text.slice(0, 19000) };
   }
 
+  // A tap on the AI button clears a selection on a phone before the click arrives, so the last selection
+  // is remembered for a few seconds, and used once.
+  var SELECTION_MEMORY_MS = 15000;
+  var lastSelection = { text: "", at: 0 };
+
+  document.addEventListener("selectionchange", function () {
+    var text = window.getSelection ? window.getSelection().toString().trim() : "";
+    if (text) lastSelection = { text: text, at: Date.now() };
+  });
+
   function chatSelection() {
-    var selected = window.getSelection ? window.getSelection().toString().trim() : "";
-    return selected.slice(0, 3900);
+    var current = window.getSelection ? window.getSelection().toString().trim() : "";
+    var recent = Date.now() - lastSelection.at < SELECTION_MEMORY_MS ? lastSelection.text : "";
+    lastSelection = { text: "", at: 0 };
+    return (current || recent).slice(0, 3900);
+  }
+
+  // The passage the question is about, at the top of the window, with a way to drop it from the question.
+  function chatQuoteCard() {
+    if (!chatSelectionText) return null;
+    var card = el("div", "ai-chat-quote");
+    card.appendChild(el("p", "ai-chat-quote-head", t(locale, "chat.quoteHeading")));
+    var body = el("p", "ai-chat-quote-text", chatSelectionText);
+    body.dir = "auto";
+    card.appendChild(body);
+    var actions = el("div", "ai-chat-quote-actions");
+    if (chatSelectionText.length > 140) {
+      var more = el("button", "copy", t(locale, "chat.quoteMore"));
+      more.type = "button";
+      more.addEventListener("click", function () {
+        var open = card.classList.toggle("ai-chat-quote-open");
+        more.textContent = t(locale, open ? "chat.quoteLess" : "chat.quoteMore");
+      });
+      actions.appendChild(more);
+    }
+    var drop = el("button", "copy", t(locale, "chat.quoteRemove"));
+    drop.type = "button";
+    drop.addEventListener("click", function () {
+      chatSelectionText = "";
+      card.remove();
+    });
+    actions.appendChild(drop);
+    card.appendChild(actions);
+    return card;
+  }
+
+  function showChatQuote() {
+    var card = chatQuoteCard();
+    if (card) chatMessagesEl.insertBefore(card, chatMessagesEl.firstChild);
   }
 
   // Asked at any time, about the open chapter and the selected passage if there are any.
-  function openChat() {
+  // `passage` is given when the question is about one verse; otherwise it is the selection, if any.
+  function openChat(passage) {
     chatGroups = null;
     chatSavedId = null;
     chatTurns = [];
     chatPage = chatPageContext();
-    chatSelectionText = chatSelection();
+    chatSelectionText = typeof passage === "string" ? passage.slice(0, 3900) : chatSelection();
     chatMessagesEl.innerHTML = "";
+    showChatQuote();
     var intro = chatPage
       ? t(locale, "chat.introPage", { citation: chatPage.citation })
       : t(locale, "chat.intro");
@@ -1945,6 +1993,7 @@
     chatPage = data.page;
     chatSelectionText = data.selection;
     chatMessagesEl.innerHTML = "";
+    showChatQuote();
     chatTurns.forEach(function (turn) {
       chatMessagesEl.appendChild(turn.role === "user" ? chatBubble("user", turn.content) : assistantBubble(turn.content));
     });
@@ -2038,7 +2087,7 @@
     }
   });
   chatSendBtn.addEventListener("click", sendChatMessage);
-  document.getElementById("chat-btn").addEventListener("click", openChat);
+  document.getElementById("chat-btn").addEventListener("click", function () { openChat(); });
 
   // --- Install (Add to Home Screen) ---------------------------------------
   //
@@ -3313,7 +3362,9 @@
   // The box shows the notes of the page on screen.
   function syncNoteBox() {
     readerNoteBox.hidden = !(readerData);
+    readerAiToggle.hidden = readerNoteBox.hidden;
     if (readerNoteBox.hidden) return;
+    if (readerAiToggle.getAttribute("aria-pressed") === "true") addAiIcons();
     if (readerNoteBox.open) addVersePencils();
     if (readerNoteList.contains(document.activeElement)) return;
     var record = readNotes()[savedKey(readerData)];
@@ -3363,6 +3414,7 @@
     markNotes(fields.length);
     markNotedVerses(fields);
     renderSavedList();
+    if (drive) drive.changed();
   }
 
   readerNoteAdd.addEventListener("click", function () {
@@ -3384,6 +3436,34 @@
       row.appendChild(pencil);
     });
   }
+
+  // The AI button next to the note: while it is on, each verse has a small AI icon, and tapping it asks
+  // the AI about that verse. Off, the page is as it was.
+  var readerAiToggle = document.getElementById("reader-ai-toggle");
+
+  function aiPassage(row) {
+    var copy = row.cloneNode(true);
+    copy.querySelectorAll(".seg-note, .seg-ai, .reader-verse-num, details").forEach(function (extra) { extra.remove(); });
+    return copy.textContent.replace(/\s+/g, " ").trim();
+  }
+
+  function addAiIcons() {
+    readerPageEl.querySelectorAll(".reader-verse").forEach(function (row) {
+      if (row.querySelector(".seg-ai")) return;
+      var icon = el("button", "seg-ai");
+      icon.type = "button";
+      icon.setAttribute("aria-label", t(locale, "reader.aiOnPart"));
+      icon.addEventListener("click", function () { openChat(aiPassage(row)); });
+      row.appendChild(icon);
+    });
+  }
+
+  readerAiToggle.addEventListener("click", function () {
+    var on = readerAiToggle.getAttribute("aria-pressed") !== "true";
+    readerAiToggle.setAttribute("aria-pressed", String(on));
+    readerPageEl.classList.toggle("ai-open", on);
+    if (on) addAiIcons();
+  });
 
   // The pencils of the verses that have a note are coloured.
   function markNotedVerses(items) {
@@ -3799,7 +3879,59 @@
       return { id: item.id, kind: "search", kept: true, savedAt: 0, title: item.title, query: item.query, mode: item.mode, anyOrder: item.anyOrder, data: item.data };
     }
     if (item.kind === "chat") return validSyncedChat(item, bad);
+    if (item.kind === "notes") return validSyncedNotes(item, bad);
     return bad();
+  }
+
+  // A page's notes travel through Drive as one item each (`notes|<page key>`), so they outlive this
+  // browser's storage. What comes from Drive is untrusted: only the fields the notes use are taken.
+  var NOTES_SYNC_PREFIX = "notes|";
+
+  function noteItemsForSync() {
+    var notes = readNotes();
+    return Object.keys(notes).map(function (key) {
+      var record = notes[key];
+      return { id: NOTES_SYNC_PREFIX + key, kind: "notes", kept: true, savedAt: record.at || 0, title: record.title || key, data: record };
+    });
+  }
+
+  function putSyncedNotes(item) {
+    var notes = readNotes();
+    notes[item.data.key] = Object.assign({}, item.data, { at: item.savedAt });
+    return writeNotes(notes) ? Promise.resolve() : Promise.reject(new Error("notes not written"));
+  }
+
+  function removeSyncedNotes(id) {
+    var notes = readNotes();
+    delete notes[id.slice(NOTES_SYNC_PREFIX.length)];
+    writeNotes(notes);
+    return Promise.resolve();
+  }
+
+  function validSyncedNotes(item, bad) {
+    var data = item.data;
+    if (item.id.indexOf(NOTES_SYNC_PREFIX) !== 0 || data.key !== item.id.slice(NOTES_SYNC_PREFIX.length)) bad();
+    if (!Array.isArray(data.items) || !data.items.length || data.items.length > 100) bad();
+    var items = data.items.map(function (note) {
+      if (!note || typeof note.text !== "string" || !note.text) bad();
+      var clean = { text: note.text.slice(0, 2000), at: Number.isFinite(note.at) ? note.at : 0 };
+      if (Number.isInteger(note.part) && note.part >= 0 && typeof note.label === "string") {
+        clean.part = note.part;
+        clean.label = note.label.slice(0, 200);
+      }
+      return clean;
+    });
+    var position = {};
+    if (data.position && typeof data.position === "object") {
+      Object.keys(data.position).slice(0, 6).forEach(function (name) {
+        var value = data.position[name];
+        if ((typeof value === "string" && value.length <= 100) || Number.isFinite(value)) position[name] = value;
+      });
+    }
+    return {
+      id: item.id, kind: "notes", kept: true, savedAt: 0, title: item.title.slice(0, 200),
+      data: { key: data.key, title: item.title.slice(0, 200), position: position, items: items, at: 0 },
+    };
   }
 
   // A kept conversation from Drive: only well-formed turns are taken, and the page and the groups of results
@@ -3860,11 +3992,15 @@
     store: {
       listKept: function () {
         return savedAll().then(function (items) {
-          return items.filter(function (item) { return item.kept === true && !item.ahead && (item.kind === "chapter" || item.kind === "search" || item.kind === "chat"); });
+          return items.filter(function (item) { return item.kept === true && !item.ahead && (item.kind === "chapter" || item.kind === "search" || item.kind === "chat"); }).concat(noteItemsForSync());
         });
       },
-      put: function (item) { return savedRequest("readwrite", function (store) { return store.put(item); }); },
-      remove: function (id) { return savedRequest("readwrite", function (store) { return store["delete"](id); }); },
+      put: function (item) {
+        return item.kind === "notes" ? putSyncedNotes(item) : savedRequest("readwrite", function (store) { return store.put(item); });
+      },
+      remove: function (id) {
+        return id.indexOf(NOTES_SYNC_PREFIX) === 0 ? removeSyncedNotes(id) : savedRequest("readwrite", function (store) { return store["delete"](id); });
+      },
     },
     validate: validSyncedItem,
     recents: {
@@ -3875,6 +4011,7 @@
     },
     onRenewing: function () { toast(t(locale, "drive.renewing"), 3500); },
     onPulled: function () {
+      syncNoteBox();
       renderSavedList();
       renderSearchSavedList();
     },
@@ -4667,11 +4804,18 @@
 
   function populateReaderBooks() {
     readerBookSelect.textContent = "";
+    // Each book under its section (Torah, Prophets, Writings), as in the search scope.
+    var groups = {};
     readerBooks.forEach(function (book) {
+      if (!groups[book.section]) {
+        groups[book.section] = document.createElement("optgroup");
+        groups[book.section].label = sectionName(book.section);
+        readerBookSelect.appendChild(groups[book.section]);
+      }
       var option = document.createElement("option");
       option.value = book.he;
       option.textContent = book[locale] || book.he;
-      readerBookSelect.appendChild(option);
+      groups[book.section].appendChild(option);
     });
     syncReaderPickers();
   }
@@ -5667,20 +5811,18 @@
   }
 
   // --- The daily reminder: times, days and how to be reminded ------------------------------------
-  // The reminder is set in a card below the calendar: one or more times of day, the weekdays (none: every
+  // The reminder is set in a card below the calendar: one or more reminders, each a time of day with its own weekdays (none: every
   // day) and a few more options. It can be added to the device's calendar (a file, or a Google Calendar
   // link) or shown by this app as a notification while it is open.
   var REMINDER_STORAGE_KEY = "pasuk-leshem:reminder-time";
-  var MAX_REMINDER_TIMES = 6;
-  var REMINDER_STEP_MINUTES = 5;
+  var MAX_REMINDERS = 6;
   var REMINDER_EVENT_MINUTES = 15;
   var REMINDER_ALARMS = [0, 10, 15, 30, 60];
   var RRULE_DAYS = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
 
   var dailyReminderAppBtn = document.getElementById("daily-reminder-app");
   var dailyReminderState = document.getElementById("daily-reminder-state");
-  var reminderTimesEl = document.getElementById("reminder-times");
-  var reminderDaysEl = document.getElementById("reminder-days");
+  var reminderItemsEl = document.getElementById("reminder-items");
   var reminderGoogleEl = document.getElementById("reminder-google");
   var reminderTitleInput = document.getElementById("reminder-title");
   var reminderFirstInput = document.getElementById("reminder-first");
@@ -5715,15 +5857,16 @@
   }
 
   // The first day on or after `from` that is one of `days` (every day when none are chosen).
+  // The first day on or after `from` that is one of `days` (every day when none are chosen).
   function firstReminderDay(from, days) {
     var day = new Date(from.getFullYear(), from.getMonth(), from.getDate());
     for (var step = 0; step < 7 && days.length && days.indexOf(day.getDay()) === -1; step++) day.setDate(day.getDate() + 1);
     return day;
   }
 
-  function reminderRule(options) {
-    var rule = options.days.length
-      ? "FREQ=WEEKLY;BYDAY=" + options.days.map(function (day) { return RRULE_DAYS[day]; }).join(",")
+  function reminderRule(options, days) {
+    var rule = days.length
+      ? "FREQ=WEEKLY;BYDAY=" + days.map(function (day) { return RRULE_DAYS[day]; }).join(",")
       : "FREQ=DAILY";
     if (options.endType === "until") rule += ";UNTIL=" + dayStamp(options.until) + "T235959";
     else if (options.endType === "count") rule += ";COUNT=" + options.count;
@@ -5735,19 +5878,20 @@
   }
 
   // One repeating event per time of day, at a local clock time ("floating", so it follows the phone's zone).
+  // One repeating event per reminder, at a local clock time ("floating", so it follows the phone's zone).
   function dailyReminderIcs(options, now) {
-    var start = firstReminderDay(options.first, options.days);
     var stamp = now.toISOString().replace(/[-:]/g, "").replace(/\.\d+Z$/, "Z");
     var lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//pasuk-leshem//daily//EN"];
-    options.times.forEach(function (time) {
-      var clock = timeParts(time);
+    options.items.forEach(function (item, index) {
+      var clock = timeParts(item.time);
+      var start = firstReminderDay(options.first, item.days);
       lines.push(
         "BEGIN:VEVENT",
-        "UID:daily-" + dayStamp(start) + pad2(clock[0]) + pad2(clock[1]) + "@" + location.host,
+        "UID:daily-" + index + "-" + dayStamp(start) + pad2(clock[0]) + pad2(clock[1]) + "@" + location.host,
         "DTSTAMP:" + stamp,
         "DTSTART:" + dayStamp(start) + "T" + pad2(clock[0]) + pad2(clock[1]) + "00",
         "DURATION:PT" + REMINDER_EVENT_MINUTES + "M",
-        "RRULE:" + reminderRule(options),
+        "RRULE:" + reminderRule(options, item.days),
         "SUMMARY:" + icsText(options.title),
         "URL:" + options.url,
         "DESCRIPTION:" + icsText(reminderDescription(options))
@@ -5762,9 +5906,10 @@
   }
 
   // A Google Calendar link carries one event, so each time of day gets its own.
-  function googleReminderUrl(options, time) {
-    var clock = timeParts(time);
-    var begin = firstReminderDay(options.first, options.days);
+  // A Google Calendar link carries one event, so each reminder gets its own.
+  function googleReminderUrl(options, item) {
+    var clock = timeParts(item.time);
+    var begin = firstReminderDay(options.first, item.days);
     begin.setHours(clock[0], clock[1], 0, 0);
     var end = new Date(begin.getTime() + REMINDER_EVENT_MINUTES * 60 * 1000);
     var params = new URLSearchParams({
@@ -5772,7 +5917,7 @@
       text: options.title,
       dates: localStamp(begin) + "/" + localStamp(end),
       details: reminderDescription(options),
-      recur: "RRULE:" + reminderRule(options)
+      recur: "RRULE:" + reminderRule(options, item.days)
     });
     return "https://calendar.google.com/calendar/render?" + params.toString();
   }
@@ -5781,18 +5926,129 @@
     return t(locale, "daily.reminderTitle", { cycle: dailyCycleName() });
   }
 
-  function chosenReminderDays() {
-    return Array.prototype.filter.call(reminderDaysEl.children, function (button) {
-      return button.getAttribute("aria-pressed") === "true";
-    }).map(function (button) { return Number(button.dataset.day); });
+
+
+  var CLOCK_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
+
+  function clampDigits(text, max) {
+    var kept = text.replace(/\D/g, "").slice(0, 2);
+    return kept !== "" && Number(kept) > max ? String(max) : kept;
   }
 
-  function chosenReminderTimes() {
-    var times = Array.prototype.map.call(reminderTimesEl.children, function (row) {
-      var selects = row.querySelectorAll("select");
-      return selects[0].value + ":" + selects[1].value;
+  // The hour and minutes are plain number fields: a browser's own time field follows the phone's
+  // locale and shows "8 PM" in a Hebrew page. The clock button opens the phone's picker to fill them.
+  function buildTimeField(time) {
+    var parts = time.split(":");
+    var field = el("span", "time-field");
+    field.dir = "ltr";
+    var hour = el("input");
+    var minute = el("input");
+    hour.className = "time-hour";
+    minute.className = "time-minute";
+    [hour, minute].forEach(function (input) {
+      input.type = "text";
+      input.inputMode = "numeric";
+      input.autocomplete = "off";
+      input.maxLength = 2;
     });
-    return times.filter(function (time, index) { return times.indexOf(time) === index; });
+    hour.value = parts[0];
+    minute.value = parts[1];
+    hour.setAttribute("aria-label", t(locale, "daily.reminderHour"));
+    minute.setAttribute("aria-label", t(locale, "daily.reminderMinute"));
+    hour.addEventListener("input", function () { hour.value = clampDigits(hour.value, 23); });
+    minute.addEventListener("input", function () { minute.value = clampDigits(minute.value, 59); });
+    [hour, minute].forEach(function (input) {
+      input.addEventListener("blur", function () {
+        input.value = pad2(Number(input.value) || 0);
+        refreshReminder();
+      });
+    });
+    var native = el("input", "time-native");
+    native.type = "time";
+    native.tabIndex = -1;
+    native.setAttribute("aria-hidden", "true");
+    native.value = time;
+    native.addEventListener("change", function () {
+      var picked = native.value.split(":");
+      if (picked.length !== 2) return;
+      hour.value = picked[0];
+      minute.value = picked[1];
+      refreshReminder();
+    });
+    var clock = el("button", "time-clock");
+    clock.type = "button";
+    clock.innerHTML = CLOCK_ICON;
+    clock.setAttribute("aria-label", t(locale, "daily.reminderClock"));
+    clock.addEventListener("click", function () {
+      native.value = pad2(Number(hour.value) || 0) + ":" + pad2(Number(minute.value) || 0);
+      if (typeof native.showPicker === "function") native.showPicker();
+      else native.focus();
+    });
+    field.appendChild(hour);
+    field.appendChild(el("span", "", ":"));
+    field.appendChild(minute);
+    field.appendChild(clock);
+    field.appendChild(native);
+    return field;
+  }
+
+  function buildDayChips(days) {
+    var group = el("div", "reminder-days");
+    group.setAttribute("role", "group");
+    group.setAttribute("aria-label", t(locale, "daily.reminderDays"));
+    var all = el("button", "day-toggle day-all", t(locale, "daily.reminderAllDays"));
+    all.type = "button";
+    all.setAttribute("aria-pressed", String(days.length === 0));
+    group.appendChild(all);
+    for (var day = 0; day < 7; day++) {
+      var button = el("button", "day-toggle", weekdayName(day, true));
+      button.type = "button";
+      button.dataset.day = String(day);
+      button.setAttribute("aria-pressed", String(days.indexOf(day) !== -1));
+      group.appendChild(button);
+    }
+    return group;
+  }
+
+  function buildReminderItem(item, removable) {
+    var row = el("div", "reminder-item");
+    var when = el("div", "reminder-item-time");
+    when.appendChild(el("span", "reminder-field-label", t(locale, "daily.reminderTime")));
+    when.appendChild(buildTimeField(item.time));
+    if (removable) {
+      var remove = el("button", "copy reminder-remove", t(locale, "daily.reminderRemove"));
+      remove.type = "button";
+      when.appendChild(remove);
+    }
+    row.appendChild(when);
+    row.appendChild(buildDayChips(item.days));
+    return row;
+  }
+
+  function readReminderItem(row) {
+    var hour = row.querySelector(".time-hour").value;
+    var minute = row.querySelector(".time-minute").value;
+    var days = Array.prototype.filter.call(row.querySelectorAll(".day-toggle[data-day]"), function (button) {
+      return button.getAttribute("aria-pressed") === "true";
+    }).map(function (button) { return Number(button.dataset.day); });
+    return { time: pad2(Number(hour) || 0) + ":" + pad2(Number(minute) || 0), days: days };
+  }
+
+  function chosenReminderItems() {
+    return Array.prototype.map.call(reminderItemsEl.children, readReminderItem);
+  }
+
+  function renderReminderItems(items) {
+    reminderItemsEl.textContent = "";
+    items.forEach(function (item, index) { reminderItemsEl.appendChild(buildReminderItem(item, index > 0)); });
+    document.getElementById("reminder-add-time").hidden = items.length >= MAX_REMINDERS;
+  }
+
+  // A new reminder starts an hour after the last one, with the same days, wrapping past midnight.
+  function nextReminderItem(items) {
+    var last = items[items.length - 1];
+    var clock = timeParts(last.time);
+    return { time: pad2((clock[0] + 1) % 24) + ":" + pad2(clock[1]), days: last.days.slice() };
   }
 
   function readReminderOptions() {
@@ -5801,8 +6057,7 @@
       title: reminderTitleInput.value.trim() || defaultReminderTitle(),
       details: reminderDetailsInput.value.trim(),
       url: pageUrl(""),
-      times: chosenReminderTimes(),
-      days: chosenReminderDays(),
+      items: chosenReminderItems(),
       first: first,
       endType: reminderEndType.value,
       until: dateFromInput(reminderUntilInput.value) || first,
@@ -5811,79 +6066,21 @@
     };
   }
 
-  function appendOptions(select, values) {
-    values.forEach(function (value) { select.appendChild(new Option(value, value)); });
-  }
 
-  function addReminderTimeRow(time) {
-    var parts = time.split(":");
-    var row = el("div", "reminder-time-row");
-    var clock = el("span", "reminder-clock");
-    clock.dir = "ltr";
-    var hour = el("select", "select");
-    var minute = el("select", "select");
-    var hours = [];
-    for (var h = 0; h < 24; h++) hours.push(pad2(h));
-    var minutes = [];
-    for (var m = 0; m < 60; m += REMINDER_STEP_MINUTES) minutes.push(pad2(m));
-    if (minutes.indexOf(parts[1]) === -1) minutes.push(parts[1]);
-    appendOptions(hour, hours);
-    appendOptions(minute, minutes);
-    hour.value = parts[0];
-    minute.value = parts[1];
-    hour.setAttribute("aria-label", t(locale, "daily.reminderHour"));
-    minute.setAttribute("aria-label", t(locale, "daily.reminderMinute"));
-    clock.appendChild(hour);
-    clock.appendChild(el("span", "", ":"));
-    clock.appendChild(minute);
-    row.appendChild(clock);
-    reminderTimesEl.appendChild(row);
-    return row;
-  }
 
   // Row 0 keeps the ids the page and its tests know the first time by; the others can be removed.
-  function renderReminderTimes(times) {
-    reminderTimesEl.textContent = "";
-    times.forEach(function (time, index) {
-      var row = addReminderTimeRow(time);
-      var selects = row.querySelectorAll("select");
-      if (index === 0) {
-        selects[0].id = "daily-reminder-hour";
-        selects[1].id = "daily-reminder-minute";
-      } else {
-        var remove = el("button", "copy reminder-remove", t(locale, "daily.reminderRemove"));
-        remove.type = "button";
-        remove.addEventListener("click", function () {
-          row.remove();
-          refreshReminder();
-        });
-        row.appendChild(remove);
-      }
-    });
-    document.getElementById("reminder-add-time").hidden = times.length >= MAX_REMINDER_TIMES;
-  }
 
   // A new time starts an hour after the last one, wrapping past midnight.
-  function hourAfter(time) {
-    var clock = timeParts(time);
-    return pad2((clock[0] + 1) % 24) + ":" + pad2(clock[1]);
-  }
 
-  function weekdayName(day) {
-    // Hebrew's short form is "יום א׳"; the one-letter form lets all seven days fit on a phone line.
-    return new Date(2023, 0, 1 + day).toLocaleDateString(locale, { weekday: locale === "he" ? "narrow" : "short" });
+  var HEBREW_DAY_LETTERS = ["א", "ב", "ג", "ד", "ה", "ו", "ש"];
+
+  // The chips use one letter in Hebrew so all seven days and "every day" fit on a phone line.
+  function weekdayName(day, brief) {
+    if (brief && locale === "he") return HEBREW_DAY_LETTERS[day];
+    return new Date(2023, 0, 1 + day).toLocaleDateString(locale, { weekday: "short" });
   }
 
   function renderReminderTexts() {
-    var selected = chosenReminderDays();
-    reminderDaysEl.textContent = "";
-    for (var day = 0; day < 7; day++) {
-      var button = el("button", "day-toggle", weekdayName(day));
-      button.type = "button";
-      button.dataset.day = String(day);
-      button.setAttribute("aria-pressed", String(selected.indexOf(day) !== -1));
-      reminderDaysEl.appendChild(button);
-    }
     var chosen = reminderAlarmSelect.value || "0";
     reminderAlarmSelect.textContent = "";
     reminderAlarmSelect.appendChild(new Option(t(locale, "daily.reminderAlarmNone"), "none"));
@@ -5901,24 +6098,36 @@
     reminderCountInput.hidden = reminderEndType.value !== "count";
   }
 
+  function validDays(days) {
+    return Array.isArray(days) ? days.filter(function (day) { return day >= 0 && day <= 6; }) : [];
+  }
+
+  // Older versions kept "HH:MM", then {times, days}; both are read as reminders with their own days.
   function readStoredReminder() {
     try {
       var raw = localStorage.getItem(REMINDER_STORAGE_KEY);
       if (!raw) return null;
-      if (/^\d{2}:\d{2}$/.test(raw)) return { times: [raw], days: [] }; // how an earlier version kept it
+      var isTime = function (time) { return typeof time === "string" && /^\d{2}:\d{2}$/.test(time); };
+      if (isTime(raw)) return { items: [{ time: raw, days: [] }] };
       var stored = JSON.parse(raw);
-      var valid = stored && Array.isArray(stored.times) && stored.times.length && stored.times.every(function (time) { return /^\d{2}:\d{2}$/.test(time); });
-      return valid ? { times: stored.times.slice(0, MAX_REMINDER_TIMES), days: Array.isArray(stored.days) ? stored.days.filter(function (day) { return day >= 0 && day <= 6; }) : [] } : null;
+      var items = stored && Array.isArray(stored.items)
+        ? stored.items.filter(function (item) { return item && isTime(item.time); }).map(function (item) { return { time: item.time, days: validDays(item.days) }; })
+        : stored && Array.isArray(stored.times)
+          ? stored.times.filter(isTime).map(function (time) { return { time: time, days: validDays(stored.days) }; })
+          : [];
+      return items.length ? { items: items.slice(0, MAX_REMINDERS) } : null;
     } catch (err) {
       return null;
     }
   }
 
+  function describeItem(item) {
+    var days = item.days.length ? item.days.map(function (day) { return weekdayName(day); }).join(" ") : t(locale, "daily.reminderEveryDay");
+    return item.time + " · " + days;
+  }
+
   function describeReminder(reminder) {
-    var days = reminder.days.length
-      ? reminder.days.map(weekdayName).join(" ")
-      : t(locale, "daily.reminderEveryDay");
-    return reminder.times.join(", ") + " · " + days;
+    return reminder.items.map(describeItem).join("; ");
   }
 
   function renderReminderState() {
@@ -5929,13 +6138,14 @@
   }
 
   // The Google Calendar links follow the form, so a tap opens the event as it is set now.
+  // The Google Calendar links follow the form, so a tap opens the event as it is set now.
   function refreshReminder() {
     var options = readReminderOptions();
     reminderGoogleEl.textContent = "";
-    options.times.forEach(function (time) {
-      var label = t(locale, "daily.reminderGoogle") + (options.times.length > 1 ? " · " + time : "");
+    options.items.forEach(function (item) {
+      var label = t(locale, "daily.reminderGoogle") + (options.items.length > 1 ? " · " + item.time : "");
       var link = el("a", "copy reminder-google-link", label);
-      link.href = googleReminderUrl(options, time);
+      link.href = googleReminderUrl(options, item);
       link.target = "_blank";
       link.rel = "noopener noreferrer";
       reminderGoogleEl.appendChild(link);
@@ -5968,11 +6178,11 @@
     reminderTimers = [];
     var stored = readStoredReminder();
     if (!stored || !("Notification" in window) || Notification.permission !== "granted") return;
-    stored.times.forEach(function (time) {
+    stored.items.forEach(function (item) {
       reminderTimers.push(setTimeout(function () {
         showReminderNotification().catch(function () {});
         armAppReminder();
-      }, msUntilReminder(time, stored.days, new Date())));
+      }, msUntilReminder(item.time, item.days, new Date())));
     });
   }
 
@@ -5992,7 +6202,7 @@
         toast(t(locale, "daily.reminderAppDenied"), 5000);
         return;
       }
-      var reminder = { times: chosenReminderTimes(), days: chosenReminderDays() };
+      var reminder = { items: chosenReminderItems() };
       try { localStorage.setItem(REMINDER_STORAGE_KEY, JSON.stringify(reminder)); } catch (err) {
         toast(t(locale, "daily.reminderAppUnsupported"), 5000);
         return;
@@ -6021,14 +6231,26 @@
   });
 
   document.getElementById("reminder-add-time").addEventListener("click", function () {
-    var times = chosenReminderTimes();
-    renderReminderTimes(times.concat(hourAfter(times[times.length - 1])));
+    var items = chosenReminderItems();
+    renderReminderItems(items.concat(nextReminderItem(items)));
     refreshReminder();
   });
-  reminderDaysEl.addEventListener("click", function (event) {
+  // Tapping "every day" clears the days; choosing all seven means the same, so it is shown that way.
+  reminderItemsEl.addEventListener("click", function (event) {
     var button = event.target.closest("button");
     if (!button) return;
-    button.setAttribute("aria-pressed", String(button.getAttribute("aria-pressed") !== "true"));
+    var row = button.closest(".reminder-item");
+    if (button.classList.contains("reminder-remove")) {
+      row.remove();
+      document.getElementById("reminder-add-time").hidden = false;
+    } else if (button.classList.contains("day-toggle")) {
+      if (!button.classList.contains("day-all")) button.setAttribute("aria-pressed", String(button.getAttribute("aria-pressed") !== "true"));
+      var chosen = readReminderItem(row).days;
+      var days = button.classList.contains("day-all") || chosen.length === 7 ? [] : chosen;
+      row.replaceChild(buildDayChips(days), row.querySelector(".reminder-days"));
+    } else {
+      return;
+    }
     refreshReminder();
   });
   document.getElementById("daily-reminder-card").addEventListener("change", function () {
@@ -6041,11 +6263,8 @@
 
   (function restoreReminder() {
     var stored = readStoredReminder();
-    renderReminderTimes(stored ? stored.times : ["08:00"]);
+    renderReminderItems(stored ? stored.items : [{ time: "08:00", days: [] }]);
     renderReminderTexts();
-    if (stored) {
-      stored.days.forEach(function (day) { reminderDaysEl.children[day].setAttribute("aria-pressed", "true"); });
-    }
     var today = new Date();
     reminderFirstInput.value = today.getFullYear() + "-" + pad2(today.getMonth() + 1) + "-" + pad2(today.getDate());
     syncReminderEnd();
@@ -6053,7 +6272,7 @@
     renderReminderState();
     armAppReminder();
     window.addEventListener(LOCALE_CHANGED_EVENT, function () {
-      renderReminderTimes(chosenReminderTimes());
+      renderReminderItems(chosenReminderItems());
       renderReminderTexts();
       renderReminderState();
     });
@@ -6098,6 +6317,7 @@
   var WEEK_CHECKS = ["week.mikra1", "week.mikra2", "week.targum"];
   var weekEl = document.getElementById("week");
   var weekTitleEl = document.getElementById("week-title");
+  var weekCountsEl = document.getElementById("week-counts");
   var weekProgressEl = document.getElementById("week-progress");
   var weekDaysEl = document.getElementById("week-days");
   var weekData = null; // the last /api/parasha response, kept to redraw on a language switch
@@ -6247,6 +6467,8 @@
     top.appendChild(el("span", "week-day-date", when + " · " + weekHebrewDate(part.hebrew)));
     row.appendChild(top);
     row.appendChild(hebrewSpan("div", "week-day-ref", weekReference(part)));
+    // Weeks kept on the device before the counts were added have none.
+    if (part.verses) row.appendChild(el("div", "week-day-count", plural(locale, "footer.verses", part.verses)));
     var checks = el("div", "week-day-checks");
     WEEK_CHECKS.forEach(function (key, index) {
       var label = el("label");
@@ -6270,6 +6492,12 @@
     weekTitleEl.textContent = weekData.portions.map(function (portion) {
       return locale === "he" ? portion.he : portion.en;
     }).join(" · ");
+    // Weeks kept on the device before the counts were added have none, and show no line.
+    weekCountsEl.textContent = weekData.verses
+      ? t(locale, weekData.portions.length > 1 ? "week.countsMany" : "week.counts", {
+        verses: I18N.formatNumber(locale, weekData.verses), book: I18N.formatNumber(locale, weekData.bookVerses),
+      })
+      : "";
     weekDaysEl.textContent = "";
     var completeDays = 0;
     weekData.days.forEach(function (part) {
@@ -6306,6 +6534,7 @@
       .catch(function () {
         if (request !== weekRequest) return;
         weekTitleEl.textContent = "";
+        weekCountsEl.textContent = "";
         weekProgressEl.textContent = "";
         weekDaysEl.appendChild(notice(t(locale, "error.title"), t(locale, "week.error"), "error"));
       });

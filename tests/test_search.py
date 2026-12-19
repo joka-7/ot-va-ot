@@ -477,8 +477,7 @@ class TestApi:
 
         for element_id in (
             "daily-reminder-card",
-            "reminder-times",
-            "reminder-days",
+            "reminder-items",
             "reminder-add-time",
             "reminder-alarm",
             "daily-reminder-app",
@@ -501,6 +500,8 @@ class TestApi:
             "reminderMore",
             "reminderAlarm",
             "reminderGoogle",
+            "reminderAllDays",
+            "reminderClock",
         ):
             assert i18n.count(f'"daily.{key}":') == 3
 
@@ -522,6 +523,24 @@ class TestApi:
             assert f'id="{element_id}"' in page
         for key in ("doneOnce", "doneTimes", "timesMore", "timesLess"):
             assert i18n.count(f'"reader.{key}":') == 3
+
+    def test_reader_has_the_ai_button_and_the_info_line(self, client):
+        """The AI button sits by the note button and the page information has its own line."""
+        page = client.get("/").text
+        i18n = (Path(__file__).resolve().parent.parent / "static" / "i18n.js").read_text()
+
+        for element_id in ("reader-ai-toggle", "reader-info"):
+            assert f'id="{element_id}"' in page
+        for key in (
+            "reader.aiToggle",
+            "reader.aiOnPart",
+            "reader.infoLink",
+            "chat.quoteHeading",
+            "chat.quoteMore",
+            "chat.quoteLess",
+            "chat.quoteRemove",
+        ):
+            assert i18n.count(f'"{key}":') == 3
 
     def test_vercel_sends_the_same_security_headers_as_the_server(self):
         config = json.loads((Path(__file__).parent.parent / "vercel.json").read_text())
