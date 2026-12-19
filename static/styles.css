@@ -1357,6 +1357,8 @@ mark.match { background: var(--name-bg);  color: var(--name);  font-weight: 700;
 
 /* The AI chat button always sits beside the apps menu button. */
 .ai-btn { inset-inline-end: auto; inset-inline-start: 44px; }
+/* The same star as the AI icons beside the passages. */
+.ai-btn svg { fill: currentColor; stroke-width: 1.5; }
 
 .ai-settings-desc, .ai-settings-trust {
   font-size: .82rem;
