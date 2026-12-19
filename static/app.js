@@ -1872,7 +1872,8 @@
     var intro = chatPage
       ? t(locale, "chat.introPage", { citation: chatPage.citation })
       : t(locale, "chat.intro");
-    chatMessagesEl.appendChild(chatBubble("assistant", intro));
+    // The passage card already says what the question is about, so the greeting is left out.
+    if (!chatSelectionText) chatMessagesEl.appendChild(chatBubble("assistant", intro));
     chatInput.value = "";
     autosizeTextarea(chatInput);
     showChatDialog();
@@ -1892,6 +1893,7 @@
 
   function showChatDialog() {
     chatOpen = true;
+    chatInput.placeholder = t(locale, chatSelectionText ? "chat.placeholderPassage" : "chat.placeholder");
     chatSavedEl.hidden = true;
     chatMessagesEl.hidden = false;
     syncChatSaveButton();
