@@ -78,6 +78,8 @@ class WeekPlan:
     read_on: date
     portions: tuple[Portion, ...]
     days: tuple[DayPart, ...]
+    verses: int
+    book_verses: int
 
     def as_dict(self) -> Payload:
         """The JSON shape of ``GET /api/parasha``."""
@@ -86,6 +88,8 @@ class WeekPlan:
             "readOn": self.read_on.isoformat(),
             "portions": [{"he": p.he, "en": p.en} for p in self.portions],
             "days": [day.as_dict() for day in self.days],
+            "verses": self.verses,
+            "bookVerses": self.book_verses,
         }
 
 
@@ -197,6 +201,8 @@ def week_plan(corpus: Corpus, day: date, israel: bool) -> WeekPlan:
         raise ParashaError("no_portion")
 
     verses = _verses_between(corpus, portions[0], portions[-1])
+    book_index = _book_index(corpus, portions[0])
+    book_verses = sum(1 for verse in corpus.verses if verse.book_index == book_index)
     ranges = split_by_words([len(verse.word_list) for verse in verses], DAYS_IN_WEEK)
     days = tuple(
         DayPart(
@@ -209,11 +215,22 @@ def week_plan(corpus: Corpus, day: date, israel: bool) -> WeekPlan:
         )
         for number, (first, last) in enumerate(ranges, start=1)
     )
-    return WeekPlan(week_start=start, read_on=shabbat, portions=portions, days=days)
+    return WeekPlan(
+        week_start=start,
+        read_on=shabbat,
+        portions=portions,
+        days=days,
+        verses=len(verses),
+        book_verses=book_verses,
+    )
+
+
+def _book_index(corpus: Corpus, portion: Portion) -> int:
+    return next(i for i, book in enumerate(corpus.books) if book["he"] == portion.book)
 
 
 def _verses_between(corpus: Corpus, first: Portion, last: Portion) -> list[Verse]:
-    book_index = next(i for i, book in enumerate(corpus.books) if book["he"] == first.book)
+    book_index = _book_index(corpus, first)
     in_book = [verse for verse in corpus.verses if verse.book_index == book_index]
     keys = [(verse.chapter, verse.number) for verse in in_book]
     return in_book[keys.index(first.start) : keys.index(last.end) + 1]
