@@ -1872,7 +1872,8 @@
     var intro = chatPage
       ? t(locale, "chat.introPage", { citation: chatPage.citation })
       : t(locale, "chat.intro");
-    chatMessagesEl.appendChild(chatBubble("assistant", intro));
+    // The passage card already says what the question is about, so the greeting is left out.
+    if (!chatSelectionText) chatMessagesEl.appendChild(chatBubble("assistant", intro));
     chatInput.value = "";
     autosizeTextarea(chatInput);
     showChatDialog();
@@ -1892,6 +1893,7 @@
 
   function showChatDialog() {
     chatOpen = true;
+    chatInput.placeholder = t(locale, chatSelectionText ? "chat.placeholderPassage" : "chat.placeholder");
     chatSavedEl.hidden = true;
     chatMessagesEl.hidden = false;
     syncChatSaveButton();
@@ -6399,7 +6401,7 @@
     var kept = readWeekPlans();
     for (var ahead = 1; ahead <= WEEK_PREFETCH; ahead++) {
       var date = new Date(weekDate.getFullYear(), weekDate.getMonth(), weekDate.getDate() + 7 * ahead);
-      if (!kept[weekStartOf(date)]) fetchWeekPlan(date).catch(function () { /* the next launch tries again */ });
+      if (!currentPlan(kept[weekStartOf(date)])) fetchWeekPlan(date).catch(function () { /* the next launch tries again */ });
     }
   }
 
@@ -6510,9 +6512,16 @@
     document.getElementById("week-today").hidden = weekStartOf(weekDate) === weekStartOf(new Date());
   }
 
+  // A week kept on the device before the verse counts were added is fetched again; the old copy
+  // is shown only if that fails.
+  function currentPlan(plan) {
+    return plan && plan.verses && plan.days.every(function (part) { return part.verses; }) ? plan : null;
+  }
+
   function showWeek() {
     var request = ++weekRequest;
-    var kept = readWeekPlans()[weekStartOf(weekDate)] || null;
+    var old = readWeekPlans()[weekStartOf(weekDate)] || null;
+    var kept = currentPlan(old);
     weekData = kept;
     weekDaysEl.textContent = "";
     if (kept) {
@@ -6533,6 +6542,11 @@
       })
       .catch(function () {
         if (request !== weekRequest) return;
+        if (old) {
+          weekData = old;
+          renderWeek();
+          return;
+        }
         weekTitleEl.textContent = "";
         weekCountsEl.textContent = "";
         weekProgressEl.textContent = "";
