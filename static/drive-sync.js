@@ -43,6 +43,8 @@
   // allows between a tap and a window opened for it.
   var NOTICE_MS = 2500;
   var PARALLEL = 4;
+  // How many synced items must be missing at once, and more than half of the ledger, to count as lost storage.
+  var LOST_STORAGE_MIN = 3;
 
   function SyncError(code, message) {
     var error = new Error(message);
@@ -55,6 +57,14 @@
   // ({savedAt}) or the Drive file ({fileId, sa, del}); `ledger` is what this device last synced
   // ({sa}), which is how "deleted here" is told from "never had it".
   function reconcile(local, remote, ledger, now) {
+    // Items this device synced before and no longer has, that are still live on Drive. One or two are
+    // deletions made here; many at once mean the device lost its storage (the browser cleared it), and
+    // then Drive's copy is restored instead of being marked deleted for every device.
+    var vanished = Object.keys(ledger).filter(function (name) {
+      var r = remote[name];
+      return !local[name] && r && !r.del && r.sa <= ledger[name].sa;
+    });
+    var storageLost = vanished.length >= LOST_STORAGE_MIN && vanished.length * 2 > Object.keys(ledger).length;
     var names = {};
     [local, remote, ledger].forEach(function (map) {
       Object.keys(map).forEach(function (name) { names[name] = true; });
@@ -74,7 +84,7 @@
         if (r.sa > l.savedAt) actions.push({ type: "removeLocal", name: name });
         else actions.push({ type: "push", name: name, fileId: r.fileId, sa: l.savedAt });
       } else if (r && !r.del) {
-        if (e && r.sa <= e.sa) actions.push({ type: "tombstone", name: name, fileId: r.fileId, sa: now });
+        if (e && r.sa <= e.sa && !storageLost) actions.push({ type: "tombstone", name: name, fileId: r.fileId, sa: now });
         else actions.push({ type: "pull", name: name, fileId: r.fileId, sa: r.sa });
       } else if (r) {
         if (now - r.sa > TOMBSTONE_MS) actions.push({ type: "prune", name: name, fileId: r.fileId });

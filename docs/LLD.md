@@ -252,7 +252,7 @@ rather than a stricter per-request check.
 | `GET /api/books` | — | `books[]` of `he`, `en`, `fr`, `section`, `chapters`, `chaptersHe[]`; and `commentaries[]` of `id`, `he`, `en`, `fr` (and `clamp: true` on the midrashim and the four long Torah commentaries, whose notes the page shortens, `lang: "en"` on Rav Hirsch, which the page sets left to right, and `kind: "midrash"` on the twelve midrashim, which the page keeps out of the verses and lists in one block under a Torah chapter), the enabled display-only ones |
 | `GET /api/chapter` | `book` (Hebrew name, required), `chapter` (1..999, required) | `book`, `section`, `chapter`, `chapterHe`, `ref`, `verses[]`, `previous`, `next` — see `app/reader.py` |
 | `GET /api/chapter/translation` | `book` (Hebrew name), `chapter`: `license` and `verses[]`, one English string per Hebrew verse from `data/tanakh.en.zip` (`app/tanakh_translation.py`); `{license: null, verses: []}` where there is none; 404 on an unknown book or chapter |
-| `GET /api/parasha` | `day` (`YYYY-MM-DD`, required: any date in the week, in the reader's own zone), `israel` (default `true`) | `weekStart`, `readOn`, `portions[]` of `he`, `en`, and `days[]` of `day` (1 = Saturday .. 7 = Friday), `date`, `book`, `start`/`end` (`chapter`, `verse`, `chapterHe`, `verseHe`), `words`, `hebrew` (`day`, `dayHe`, `monthHe`, `monthEn`, `year`, `yearHe`) — see `app/parasha.py`; 404 `no_portion` |
+| `GET /api/parasha` | `day` (`YYYY-MM-DD`, required: any date in the week, in the reader's own zone), `israel` (default `true`) | `weekStart`, `readOn`, `portions[]` of `he`, `en`, `verses` and `bookVerses` (the verse counts of the reading and of its book), and `days[]` of `day` (1 = Saturday .. 7 = Friday), `date`, `book`, `start`/`end` (`chapter`, `verse`, `chapterHe`, `verseHe`), `words`, `verses` (the verses of that day), `hebrew` (`day`, `dayHe`, `monthHe`, `monthEn`, `year`, `yearHe`) — see `app/parasha.py`; 404 `no_portion` |
 | `POST /api/analyze/prompt` | JSON: `groups[]` (1..5) of `query` and `results[]` (≤ 15) of `citation`, `text`; `history[]` (≤ 20 turns, optional), `locale` | `system`, `messages[]`; unknown fields rejected with 422 — `build_analysis_prompt` in `app/ai.py` |
 | `POST /api/chat/prompt` | JSON: `history[]` of `role` (`user`/`assistant`) and `content` (1..20 turns, required), `locale` (default `he`), `page` (`citation`, `text`; optional), `selection` (≤ 4000 characters) | `system`, `messages[]` — the prompt for the browser to send; unknown fields (a key, say) are rejected with 422 — see `app/ai.py` |
 | `POST /api/feedback` | `{kind: bug\|idea\|question, message (5–2000 chars), contact?, website?}` (unknown fields → 422); files a GitHub issue through `app/feedback.py` and answers 201 `{ok}`; 501 `feedback_unavailable` with no token, 500 `feedback_failed`, 429 after 3 reports in a row (one a minute after); a filled `website` (the hidden field) is answered 201 and dropped |
@@ -286,17 +286,16 @@ The server never calls a model: the browser sends the prompt to the vendor with 
 ## Daily reminder — `dailyReminderIcs`, `googleReminderUrl` and `armAppReminder` in `static/app.js`
 
 A collapsed "Daily reminder" row below the calendar opens a card that is set up as in the Az Kavanu
-app: one to six times of day (two lists each, 24-hour, steps of five minutes), the weekdays (none
-chosen: every day) and, under "More options", a title, the first date, an end (never, a date, after a
+app: up to six reminders, each with a time of day (hour and minutes typed or picked with the phone's clock, 24-hour) and its own days ("every day", or chosen weekdays) and, under "More options", a title, the first date, an end (never, a date, after a
 number of times), the calendar alert and details. It can then be used three ways:
 
-- **Add to calendar** downloads `daily-reminder.ics`: one repeating event per time (`RRULE`
+- **Add to calendar** downloads `daily-reminder.ics`: one repeating event per reminder (`RRULE`
   `FREQ=DAILY`, or `FREQ=WEEKLY;BYDAY=…` when days are chosen; `UNTIL` or `COUNT` when it ends), with
   an alarm as chosen and a link back to the app. The times have no time zone, so they follow the phone's.
-- **Open in Google Calendar** is a link per time (`googleReminderUrl`) that opens Google Calendar's
+- **Open in Google Calendar** is a link per reminder (`googleReminderUrl`) that opens Google Calendar's
   new-event screen with the same settings and no file.
-- **Remind me in the app** asks for notification permission, stores `{times, days}` under
-  `pasuk-leshem:reminder-time` and sets a timer per time (`armAppReminder`) that shows a notification through
+- **Remind me in the app** asks for notification permission, stores `{items: [{time, days}]}` under
+  `pasuk-leshem:reminder-time` and sets a timer per reminder (`armAppReminder`) that shows a notification through
   the service worker (`notificationclick` in `static/sw.js` brings the app forward). It only fires
   while the app is open in a browser; nothing runs on a server.
 
@@ -318,13 +317,18 @@ removes it), and marking a page again starts from one. Nothing is sent to a serv
 visitor's text and contact go inside code fences (`issue_payload`), so links and `@mentions`
 in them do nothing. `feedback_limiter` in `main.py` is separate from the API-wide limit.
 
+## Reader tools — AI icons and the passage card, in `static/app.js`
+
+The "AI" button beside the note button (`#reader-ai-toggle`) puts a small AI icon on every verse of the open page (`addAiIcons`, class `ai-open` on the page); tapping one calls `openChat(passage)` with that verse's text (`aiPassage`, without the note and AI icons and the commentaries inside it). The chat window shows the passage it was opened about as a card at the top (`chatQuoteCard`, with "show more" and "remove from the question"); what is removed is not sent. `chatSelection` remembers the last selection for 15 seconds (`SELECTION_MEMORY_MS`), because a tap on a button clears a phone's selection before the click arrives, and uses it once. The page information opens from the line under the title (`#reader-info`), not an icon.
+
 ## `static/drive-sync.js` — saved items to Google Drive
 
 `DriveSync.create({clientId, prefix, store, validate, recents, onPulled, onRenewing})` returns `{configured, state, onStatus, preload, resume, renewOnGesture, connect, disconnect, changed, refreshIfStale, syncNow}`. `store` is `{listKept(), put(item), remove(id)}` over the saved-items IndexedDB; `validate(item)` rebuilds a downloaded item or throws. `onRenewing()` is called when a renewal or connect starts, and Google's sign-in window opens 2.5 s later (`NOTICE_MS`, inside the few seconds a browser allows after a tap), so the app can say why first. While the phase is `needsSignIn`, a strip at the top of the page (`#sync-renew`) says that a tap anywhere syncs again, and tapping the strip itself connects. A connected page loads Google's script at `resume()` even with a live token, and `armExpiry()` sets the phase to `needsSignIn` once the token is within `RENEW_AHEAD_MS` of expiring, so a page left open past the hour renews on the next tap without a reload.
 
 - One Drive file per saved item in `appDataFolder`, named `item-<first 40 hex of SHA-256(id)>`; appProperties `sa` (the item's `savedAt`) and `del` (`"1"` for a tombstone, an empty file kept for 90 days).
-- `reconcile(local, remote, ledger, now)` is pure: per item the newer `savedAt` wins; an item present only on Drive is pulled unless the ledger (what this device last synced) shows it was deleted here, which writes a tombstone.
+- `reconcile(local, remote, ledger, now)` is pure: per item the newer `savedAt` wins; an item present only on Drive is pulled unless the ledger (what this device last synced) shows it was deleted here, which writes a tombstone. If three or more items vanish at once and they are over half of the ledger, the browser cleared this device's storage, so Drive's copies are pulled back instead of being marked deleted everywhere.
 - The recent list travels as one small file per device, `recent-<16 hex>` (titles and places only, never page text, at most 120 entries, plus the ids the visitor hid and when). A device writes only its own file, so two devices cannot overwrite each other; `recents.receive({entries, hidden})` gets the union of the other devices' files (newest read time per id) and the app shows it beside its own recents, within the chosen limit, opening an entry from the server. `recents.own()` returns this device's `{entries, hidden}`; the file is rewritten only when its content changed (`<prefix>:drive-recent-sig`). A file untouched for 90 days is deleted. The device id is `<prefix>:drive-device`; the entries received are in `<prefix>:recent-remote` and the hidden ids in `<prefix>:recent-hidden`.
+- A page's notes travel as one item each, `notes|<page key>` (`noteItemsForSync`, `putSyncedNotes`, `removeSyncedNotes` and `validSyncedNotes` in `static/app.js`), kept in `localStorage` under the notes key as before: the store adapter lists them beside the IndexedDB items, and the notes' `at` is the item's `savedAt`. Only the fields the notes use are taken from Drive.
 - Downloaded content is untrusted: `validate` failing leaves the item untouched and counts it in `state().skipped`.
 - The access token (valid about an hour, only for the app's hidden Drive folder) lives in memory and in `localStorage` (`<prefix>:drive-token`) with its expiry, so a reload or a new visit within the hour stays connected; after that Google offers no silent renewal, so `renewOnGesture()` (called from every tap, `static/app.js`) asks for a new token from that tap once the current one has under 5 minutes left; with the account's email remembered (`<prefix>:drive-account`, sent as `login_hint`) Google skips its chooser and the window closes by itself. If the visitor closes that window the app stops asking until they tap the cloud; the status then stays `needsSignIn`. Google's script loads on `preload()` (settings opened, or the header's cloud pressed) or `resume()` (already connected).
 - Errors are `SyncError` with `code` `auth`, `network` or `drive`; the status phase is `off`, `signedOut`, `syncing`, `synced`, `needsSignIn` or `error`.
