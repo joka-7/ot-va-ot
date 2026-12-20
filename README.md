@@ -65,6 +65,10 @@ answered, which on a sleeping free-tier host is the difference between a usable
 screen and a blank one. It does not work offline beyond that shell: every
 search is a live API call against a corpus that only exists on the server.
 
+The manifest also carries maskable icons (`static/icons/icon-maskable-*.png`, the regular
+icon at 72% on its own green, inside Android's safe zone), so the site can be wrapped as an
+Android app (a Trusted Web Activity); [docs/ANDROID.md](docs/ANDROID.md) has the steps.
+
 ## How the Tanakh is packaged and loaded
 
 | | |
