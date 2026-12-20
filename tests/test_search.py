@@ -184,7 +184,7 @@ class TestNameInVerse:
         # "בת שבע" stands as two words in 13 verses: 10 as they are, 3 with a prefix (ובת).
         assert (len(exact), len(partial)) == (10, 3)
         assert all(
-            ("בת", "שבע") in zip(corpus.verses[i].word_list, corpus.verses[i].word_list[1:])
+            ("בת", "שבע") in pairwise(corpus.verses[i].word_list)
             for i in exact
         )
 
