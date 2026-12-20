@@ -85,3 +85,9 @@ class TestListBooks:
         assert len(genesis["chaptersHe"]) == 50
         assert genesis["chaptersHe"][:3] == ["א׳", "ב׳", "ג׳"]
         assert genesis["chaptersHe"][14] == "ט״ו"  # 15 is not spelled with the divine name
+
+
+def test_the_corpus_is_loaded_once_per_process():
+    """Every request asks for the corpus; reading and indexing it again each time ran the server
+    out of memory, so it must be the same object every call."""
+    assert load_corpus() is load_corpus()
