@@ -57,6 +57,15 @@
   </header>
 
   <main class="wrap" id="main" tabindex="-1">
+    <dialog class="offline-dialog" id="offline-dialog" aria-labelledby="offline-dialog-title">
+      <h3 class="offline-dialog-title" id="offline-dialog-title"></h3>
+      <p class="offline-hint" data-i18n="offline.dialogHint">מסמנים מה לשמור מהספר הזה ולוחצים על הכפתור. רק הכפתור מוריד.</p>
+      <ul class="offline-books" id="offline-dialog-parts"></ul>
+      <p class="offline-hint offline-selected" id="offline-dialog-selected" hidden></p>
+      <button type="button" class="copy" id="offline-dialog-save" hidden></button>
+      <p class="offline-hint" id="offline-dialog-progress" aria-live="polite" hidden></p>
+      <button type="button" class="copy offline-dialog-close" id="offline-dialog-close" data-i18n="offline.close">סגירה</button>
+    </dialog>
     <div class="offline-offer" id="offline-offer" role="region" data-i18n-aria-label="offline.heading" aria-label="שימוש בלי אינטרנט" hidden>
       <span data-i18n="offline.offer">רוצים לשמור את התנ״ך בטלפון (כ-5MB), כדי לקרוא ולחפש גם בלי אינטרנט?</span>
       <button type="button" class="copy" id="offline-offer-save" data-i18n="offline.offerSave">שמירה</button>
@@ -298,7 +307,7 @@
             <button type="button" class="abtn" id="reader-times-plus" data-i18n-aria-label="reader.timesMore" aria-label="עוד פעם">+</button>
           </span>
           <button type="button" class="abtn abtn-kavanu" id="reader-kavanu" hidden><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 14L4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3"/></svg><span data-i18n="reader.kavanuDone">סיימתי · חזרה לאז קבענו</span></button>
-          <button type="button" class="abtn" id="reader-offline" hidden><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 18h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6.1 9.5 4.25 4.25 0 0 0 7 18z"/><path d="M12 10v5m0 0l-2-2m2 2l2-2"/></svg><span id="reader-offline-label"></span></button>
+          <button type="button" class="abtn" id="reader-offline" hidden><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 18h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6.1 9.5 4.25 4.25 0 0 0 7 18z"/><path d="M12 10v5m0 0l-2-2m2 2l2-2"/></svg><span id="reader-offline-label" data-i18n="offline.readerButton">שמירה בטלפון</span></button>
           <button type="button" class="abtn" id="reader-day-switch" hidden><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 14L4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3"/></svg><span id="reader-day-switch-label"></span></button>
         <details class="reader-note-box" id="reader-note-box">
           <summary id="reader-note-summary"><span data-i18n="reader.noteTitle">הערה</span><span class="note-count" id="reader-note-count" hidden></span></summary>
@@ -434,38 +443,24 @@
 
       <section class="settings-section" id="offline-section" hidden>
         <h3 class="settings-section-title" data-i18n="offline.heading">שימוש בלי אינטרנט</h3>
-        <p class="settings-hint settings-explain" data-i18n="offline.explain">אפשר לשמור תוכן בטלפון, כדי לקרוא ולחפש גם בלי חיבור. שום דבר לא יורד עד שלוחצים על כפתור שמירה, וליד כל דבר כתוב כמה מקום הוא תופס.</p>
-        <div class="offline-part">
-          <strong class="offline-part-title" id="offline-text-title">כל התנ״ך, לקריאה ולחיפוש (כ-5.2 MB)</strong>
-          <p class="offline-hint" data-i18n="offline.textHint">הפסוקים בלבד, בלי רש״י ופירושים.</p>
-          <p class="offline-hint" id="offline-status" data-i18n="offline.notSaved" aria-live="polite">התנ״ך לא שמור בטלפון.</p>
-          <button type="button" class="copy" id="offline-save" data-i18n="offline.save">שמירה בטלפון</button>
-          <button type="button" class="copy" id="offline-delete" data-i18n="offline.delete" hidden>מחיקה מהטלפון</button>
-        </div>
-        <div class="offline-part">
-          <strong class="offline-part-title" id="offline-bundle-title">כל התנ״ך עם רש״י, תרגום ותרגום לאנגלית</strong>
-          <p class="offline-hint" data-i18n="offline.bundleHint">כל הספרים בלחיצה אחת, בלי שאר הפירושים. ההורדה לוקחת כמה דקות, וצריך להשאיר את הדף פתוח עד שהיא נגמרת.</p>
-          <button type="button" class="copy" id="offline-bundle-save" data-i18n="offline.bundleSave">הורדת הכל</button>
-        </div>
-        <details class="offline-part offline-books-box" id="offline-books-box">
-          <summary class="offline-part-title" data-i18n="offline.books">ספרים מסוימים, עם רש״י ותרגום</summary>
-          <p class="offline-hint" data-i18n="offline.booksHint">מסמנים ספר אחד או כמה, ולוחצים על "הורדת הנבחרים". ליד כל ספר כתוב כמה הוא תופס.</p>
-          <label class="offline-check"><input type="checkbox" id="offline-with-all"> <span data-i18n="offline.withAll">לכלול גם את כל הפירושים והמדרשים</span></label>
-          <p class="offline-hint offline-sub" data-i18n="offline.withAllHint">הסימון לא מוריד כלום. הוא רק קובע מה יישמר כשמורידים ספרים, והגדלים ברשימה משתנים בהתאם.</p>
-          <label class="offline-check"><input type="checkbox" id="offline-select-all"> <span data-i18n="offline.selectAll">בחירת כל הספרים</span></label>
-          <ul class="offline-books" id="offline-books"></ul>
-          <p class="offline-hint offline-selected" id="offline-selected" hidden></p>
-          <button type="button" class="copy" id="offline-save-selected" hidden></button>
+        <h4 class="offline-subtitle" data-i18n="offline.whatHeading">מה לשמור בטלפון</h4>
+        <p class="offline-hint" data-i18n="offline.whatHint">מסמנים מה רוצים ולוחצים על הכפתור למטה. רק הכפתור מוריד. כל שורה היא לכל התנ״ך.</p>
+        <ul class="offline-books offline-parts" id="offline-parts"></ul>
+        <details class="offline-books-box">
+          <summary data-i18n="offline.more">פירושים ומדרשים נוספים</summary>
+          <ul class="offline-books" id="offline-more-parts"></ul>
         </details>
+        <p class="offline-hint offline-selected" id="offline-selected" hidden></p>
+        <button type="button" class="copy" id="offline-save" hidden></button>
         <p class="offline-hint" id="offline-progress" aria-live="polite" hidden></p>
-        <div class="offline-part">
-          <label class="offline-check"><input type="checkbox" id="offline-keep-ahead"> <span id="offline-keep-ahead-label">להוריד לבד את הלימוד של השבוע הזה והבא</span></label>
-          <p class="offline-hint offline-sub" data-i18n="offline.keepAheadHint">כשזה מסומן, האתר מוריד את הפרקים האלה בכל פתיחה, בלי ללחוץ על כלום.</p>
-          <label class="offline-check offline-sub"><input type="checkbox" id="offline-keep-ahead-wifi"> <span data-i18n="offline.wifiOnly">רק כשיש Wi-Fi</span></label>
-          <p class="offline-hint offline-sub" id="offline-wifi-note"></p>
-        </div>
         <p class="offline-hint" id="offline-used" hidden></p>
         <button type="button" class="copy" id="offline-delete-all" data-i18n="offline.deleteAll">מחיקת כל מה שנשמר</button>
+        <h4 class="offline-subtitle" data-i18n="offline.settingsHeading">הגדרות הורדה</h4>
+        <p class="offline-hint" data-i18n="offline.settingsHint">אלה לא מורידים כלום עכשיו.</p>
+        <label class="offline-check"><input type="checkbox" id="offline-keep-ahead"> <span id="offline-keep-ahead-label">להוריד לבד את הלימוד של השבוע הזה והבא</span></label>
+        <p class="offline-hint offline-sub" data-i18n="offline.keepAheadHint">כשזה מסומן, האתר מוריד את הפרקים האלה בכל פתיחה, בלי ללחוץ על כלום.</p>
+        <label class="offline-check offline-sub"><input type="checkbox" id="offline-keep-ahead-wifi"> <span data-i18n="offline.wifiOnly">רק כשיש Wi-Fi</span></label>
+        <p class="offline-hint offline-sub" id="offline-wifi-note"></p>
       </section>
 
       <section class="settings-section">

@@ -1,18 +1,19 @@
 #!/usr/bin/env python3
 """Write ``static/offline/sizes.json``: how much each thing the settings offer to save weighs.
 
-The settings show a size beside every choice before the visitor taps, so the page needs them
-without asking the server. They are measured from the data files the API answers from, as the
-UTF-8 size of the text (close to what the saved answers take), and rounded to the kilobyte:
+The settings and the reader show a size beside every choice before the visitor taps, so the page
+needs them without asking the server. They are measured from the data files the API answers from,
+as the UTF-8 size of the text (close to what the saved answers take), rounded to the kilobyte:
 
-    {"text": bytes, "ahead": bytes, "bundle": bytes,
-     "books": {"<Hebrew name>": [with targum, with everything]}}
+    {"text": bytes, "ahead": bytes,
+     "parts": {"<part>": {"bytes": total, "books": {"<Hebrew name>": bytes}}}}
 
-``text`` is ``static/offline/tanakh.json``; a book "with targum" is its verses and Rashi, its
-English and its targum; "with everything" adds every other commentary and midrash; ``bundle``
-is every book with its targum, the settings' one-tap choice; ``ahead`` is the most the coming
-days download when kept ready: the largest Torah file in ``static/chapters/`` (the run reads
-those first) and ``AHEAD_CHAPTERS`` average chapters.
+``text`` is ``static/offline/tanakh.json``. A part is one kind of content, saved for the whole
+Tanakh or for one book: "rashi" is each chapter as the reader asks for it (the verses with Rashi),
+"english" its English translation, and every other part a commentary by its id (the targums
+first), from ``data/<id>.zip``. A book a part has nothing on is left out of its ``books``.
+``ahead`` is the most the coming days download when kept ready: the largest Torah file in
+``static/chapters/`` (the run reads those first) and ``AHEAD_CHAPTERS`` average chapters.
 
     python -m scripts.build_offline_sizes
 """
@@ -26,14 +27,14 @@ import zipfile
 from pathlib import Path
 from typing import Any
 
+from app.commentary import KNOWN_COMMENTARIES
 from app.corpus import DATA_PATH
 
 ROOT = Path(__file__).resolve().parent.parent
 TARGET = ROOT / "static" / "offline" / "sizes.json"
 TEXT_FILE = ROOT / "static" / "offline" / "tanakh.json"
-DATA_DIR = ROOT / "data"
 CHAPTER_FILES = ROOT / "static" / "chapters"
-TARGUMS = ("onkelos.zip", "targum-jonathan.zip")
+DATA_DIR = ROOT / "data"
 AHEAD_CHAPTERS = 40
 
 
@@ -46,33 +47,34 @@ def _members(archive: Path) -> dict[str, int]:
         return {info.filename: info.file_size for info in opened.infolist()}
 
 
+def _part(books: dict[str, int]) -> dict[str, Any]:
+    kept = {name: round(size, -3) for name, size in books.items() if size}
+    return {"bytes": sum(kept.values()), "books": kept}
+
+
 def sizes(
     dataset: dict[str, Any], data_dir: Path, text_bytes: int, shipped_bytes: int
 ) -> dict[str, Any]:
     """The sizes, from the full dataset and the commentary archives in ``data_dir``."""
-    english = _members(data_dir / "tanakh.en.zip")
-    archives = {
-        path.name: _members(path)
-        for path in sorted(data_dir.glob("*.zip"))
-        if not path.name.endswith(".en.zip")
+    chapters = {
+        book["he"]: _text_size(book["chapters"]) + _text_size(book.get("rashi") or [])
+        for book in dataset["books"]
     }
-    books: dict[str, list[int]] = {}
-    chapters = 0
-    chapter_bytes = 0
-    for book in dataset["books"]:
-        member = f"{book['en']}.json"
-        own = _text_size(book["chapters"]) + _text_size(book.get("rashi") or [])
-        chapters += len(book["chapters"])
-        chapter_bytes += own
-        base = own + english.get(member, 0)
-        base += sum(archives.get(name, {}).get(member, 0) for name in TARGUMS)
-        others = sum(
-            members.get(member, 0) for name, members in archives.items() if name not in TARGUMS
+    english = _members(data_dir / "tanakh.en.zip")
+    parts = {
+        "rashi": _part(chapters),
+        "english": _part({b["he"]: english.get(f"{b['en']}.json", 0) for b in dataset["books"]}),
+    }
+    for commentary in KNOWN_COMMENTARIES:
+        if not (data_dir / commentary.data_file).is_file():
+            continue
+        members = _members(data_dir / commentary.data_file)
+        parts[commentary.id] = _part(
+            {b["he"]: members.get(f"{b['en']}.json", 0) for b in dataset["books"]}
         )
-        books[book["he"]] = [round(base, -3), round(base + others, -3)]
-    ahead = round(shipped_bytes + chapter_bytes * AHEAD_CHAPTERS // chapters, -3)
-    bundle = sum(pair[0] for pair in books.values())
-    return {"text": round(text_bytes, -3), "ahead": ahead, "bundle": bundle, "books": books}
+    count = sum(len(book["chapters"]) for book in dataset["books"])
+    ahead = round(shipped_bytes + sum(chapters.values()) * AHEAD_CHAPTERS // count, -3)
+    return {"text": round(text_bytes, -3), "ahead": ahead, "parts": parts}
 
 
 def render(dataset: dict[str, Any], data_dir: Path = DATA_DIR) -> str:

@@ -1861,15 +1861,24 @@ mark.find-hit.current { background: color-mix(in srgb, var(--accent) 60%, transp
 .ai-chat-quote-actions .copy { font-size: .8rem; }
 
 /* Saving for use with no network: the settings list, and the one-time offer. */
-.offline-part { margin: .9rem 0; padding: .7rem .8rem; border: 1px solid var(--line); border-radius: var(--radius-sm); }
-.offline-part-title { display: block; font-weight: 600; }
-.offline-books-box summary { cursor: pointer; }
+.offline-subtitle { margin: 1.1rem 0 .3rem; font-size: 1rem; }
+.offline-books-box { margin: .4rem 0; }
+.offline-books-box summary { cursor: pointer; padding: .25rem 0; }
 .offline-hint { margin: .35rem 0; font-size: .85rem; color: var(--text-soft); }
 .offline-check { display: block; margin: .5rem 0 .2rem; font-size: .9rem; }
 .offline-sub { margin-inline-start: 1.6rem; }
 .offline-check input:disabled + span { opacity: .5; }
-.offline-book-name input { margin-inline-end: .35rem; }
 .offline-selected { font-weight: 600; color: var(--text); }
+.offline-book-parts { display: flex; flex-wrap: wrap; gap: .25rem .9rem; flex: 1; }
+.offline-part-choice { display: inline-flex; align-items: center; gap: .4rem; }
+.offline-part-alone { flex: 1; justify-content: space-between; }
+.offline-choice-name input { margin-inline-end: .35rem; }
+.offline-remove { padding: .15rem .5rem; font-size: .8rem; }
+.offline-dialog { max-width: 28rem; width: calc(100% - 2rem); border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); }
+.offline-dialog::backdrop { background: rgba(0, 0, 0, .35); }
+.offline-dialog-title { margin: 0 0 .4rem; font-size: 1.05rem; }
+.offline-dialog .offline-books { max-height: 50vh; }
+.offline-dialog-close { margin-top: .6rem; }
 .offline-books { list-style: none; margin: 0; padding: 0; max-height: 40vh; overflow-y: auto; }
 .offline-book { display: flex; align-items: center; gap: .5rem; padding: .25rem 0; }
 .offline-book-name { flex: 1; }

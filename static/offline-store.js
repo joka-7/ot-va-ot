@@ -321,8 +321,86 @@
     };
   }
 
+  /**
+   * The settings' list of things to save: one row per thing (or a row with several parts, such
+   * as a tractate's text and each commentary on it). An unsaved part is a checkbox with its size;
+   * a saved one says so, with its size and a delete button. Under the rows, `options.summary` and
+   * `options.button` show how many parts are ticked and what they take; the button calls
+   * `options.onSave(items)` with `[{id, label, bytes}]`, and a delete calls `options.onDelete(id)`.
+   * `options.text(key, vars)` gives "offline.selected", "offline.saveSelected", "offline.isSaved"
+   * and "offline.remove"; `options.format(bytes)` writes a size to come and `options.formatSaved`
+   * (if given) a saved one. Nothing downloads but the button.
+   *
+   * Rows: `{name, parts: [{id, label, bytes, saved}]}`, where `saved` is the saved size, or null.
+   */
+  function chooser(options) {
+    var picks = selection(options);
+    var busy = false;
+    function el(tag, className, text) {
+      var node = document.createElement(tag);
+      if (className) node.className = className;
+      if (text !== undefined) node.textContent = text;
+      return node;
+    }
+    function partNode(part, alone) {
+      var node = el("span", "offline-part-choice" + (alone ? " offline-part-alone" : ""));
+      if (part.saved !== null && part.saved !== undefined) {
+        picks.set(part.id, false);
+        node.appendChild(el("span", "offline-choice-name", part.label));
+        node.appendChild(el("span", "offline-book-state", options.text("offline.isSaved") + (part.saved ? ", " + (options.formatSaved || options.format)(part.saved) : "")));
+        var remove = el("button", "copy offline-remove", options.text("offline.remove"));
+        remove.type = "button";
+        remove.disabled = busy;
+        remove.setAttribute("aria-label", options.text("offline.remove") + " " + part.label);
+        remove.addEventListener("click", function () {
+          remove.disabled = true;
+          Promise.resolve(options.onDelete(part.id)).then(null, function () { remove.disabled = false; });
+        });
+        node.appendChild(remove);
+      } else {
+        var label = el("label", "offline-choice-name");
+        var box = picks.checkbox(part.id, part.label, part.bytes);
+        box.disabled = busy;
+        label.appendChild(box);
+        label.appendChild(document.createTextNode(" " + part.label));
+        node.appendChild(label);
+        node.appendChild(el("span", "offline-book-state", part.bytes ? options.format(part.bytes) : ""));
+      }
+      return node;
+    }
+    function render(container, rows) {
+      container.textContent = "";
+      rows.forEach(function (row) {
+        var item = el("li", "offline-book");
+        var alone = row.parts.length === 1 && (!row.name || row.name === row.parts[0].label);
+        if (!alone) item.appendChild(el("span", "offline-book-name", row.name));
+        var parts = el("span", "offline-book-parts");
+        row.parts.forEach(function (part) { parts.appendChild(partNode(part, alone)); });
+        item.appendChild(parts);
+        container.appendChild(item);
+      });
+      picks.render();
+    }
+    if (options.button) {
+      options.button.addEventListener("click", function () {
+        var items = picks.items();
+        if (busy || !items.length) return;
+        Promise.resolve(options.onSave(items)).then(function () { picks.clear(); }, function () { picks.render(); });
+      });
+    }
+    return {
+      render: render,
+      set: function (id, on, label, bytes) { picks.set(id, on, label, bytes); picks.render(); },
+      has: picks.has,
+      items: picks.items,
+      clear: picks.clear,
+      busy: function (on) { busy = on; if (options.button) options.button.disabled = on; },
+    };
+  }
+
   var api = {
     create: create,
+    chooser: chooser,
     saveEach: saveEach,
     selection: selection,
     keyOf: keyOf,

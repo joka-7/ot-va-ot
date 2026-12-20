@@ -131,12 +131,15 @@ def test_the_committed_sizes_are_current():
     assert committed == build_offline_sizes.render(build_offline.load_dataset())
 
 
-def test_every_book_has_a_size():
+def test_every_part_has_its_books_and_total():
     sizes = json.loads(build_offline_sizes.TARGET.read_text(encoding="utf-8"))
-    books = TestClient(app).get("/api/books").json()["books"]
-    assert {book["he"] for book in books} == set(sizes["books"])
-    for with_targum, with_everything in sizes["books"].values():
-        assert 0 < with_targum <= with_everything
+    body = TestClient(app).get("/api/books").json()
+    books = {book["he"] for book in body["books"]}
+    parts = sizes["parts"]
+    assert set(parts["rashi"]["books"]) == books
+    assert {"rashi", "english"} | {c["id"] for c in body["commentaries"]} >= set(parts)
+    for part in parts.values():
+        assert set(part["books"]) <= books
+        assert part["bytes"] == sum(part["books"].values()) > 0
     assert sizes["text"] > 0
     assert sizes["ahead"] > 0
-    assert sizes["bundle"] == sum(pair[0] for pair in sizes["books"].values())
