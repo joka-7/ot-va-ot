@@ -75,6 +75,7 @@ ot-va-ot/
 │   ├── torah-temimah.zip
 │   └── yalkut-shimoni.zip
 ├── docs/
+│   ├── ANDROID.md                    # Android app (Trusted Web Activity)
 │   ├── HLD.md                        # High-level design — אות ואות
 │   ├── LLD.md                        # Low-level design — אות ואות
 │   └── STRUCTURE.md                  # Repository structure
@@ -113,7 +114,9 @@ ot-va-ot/
 │   │   ├── app-icon.png
 │   │   ├── apple-touch-icon.png
 │   │   ├── icon-192.png
-│   │   └── icon-512.png
+│   │   ├── icon-512.png
+│   │   ├── icon-maskable-192.png
+│   │   └── icon-maskable-512.png
 │   ├── tour/
 │   │   ├── 1.webp
 │   │   ├── 2.webp
