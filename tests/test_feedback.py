@@ -124,6 +124,11 @@ class TestFeedbackEndpoint:
             "feedback_limiter",
             RateLimiter(RateLimitConfig(per_minute=1, burst=3), time.monotonic),
         )
+        monkeypatch.setattr(
+            main,
+            "feedback_total_limiter",
+            RateLimiter(RateLimitConfig(per_minute=1, burst=10), time.monotonic),
+        )
         self.filed = []
 
         async def fake(report, config):
@@ -153,6 +158,23 @@ class TestFeedbackEndpoint:
         statuses = [self.post(client).status_code for _ in range(4)]
 
         assert statuses == [201, 201, 201, 429]
+
+    def test_caps_the_reports_of_all_visitors_together(self, client, monkeypatch):
+        monkeypatch.setattr(
+            main,
+            "feedback_total_limiter",
+            RateLimiter(RateLimitConfig(per_minute=1, burst=2), time.monotonic),
+        )
+        statuses = [
+            client.post(
+                "/api/feedback",
+                json={"kind": "idea", "message": "More cycles"},
+                headers={"X-Forwarded-For": f"198.51.100.{n}, 76.76.21.9"},
+            ).status_code
+            for n in range(3)
+        ]
+
+        assert statuses == [201, 201, 429]
 
     def test_rejects_a_malformed_report(self, client):
         assert self.post(client, message="x").status_code == 422

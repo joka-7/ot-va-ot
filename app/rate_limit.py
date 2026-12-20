@@ -9,16 +9,24 @@ written by a proxy, not the caller, so a forged visitor gets a bucket of its own
 and cannot use up the real one's. If the last proxy's address varies between
 requests, a client gets several buckets: the limit loosens, it never wrongly
 throttles. The table of buckets is capped so made-up addresses can't grow it.
+
+A caller who forges a new first entry on every request gets a new bucket every
+time, so the pair alone does not hold such a caller back. A second, looser limit
+is kept per last entry (``hop_address``): ``HOP_FACTOR`` times the per-client one,
+roomy for the many visitors one Vercel edge address carries, but a cap on one
+caller who rotates the first entry.
 """
 
 import math
 from collections import OrderedDict
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 DEFAULT_PER_MINUTE = 600
 DEFAULT_BURST = 200
 DEFAULT_MAX_CLIENTS = 10_000
+# How much more a last proxy address may send than one client behind it.
+HOP_FACTOR = 10
 
 
 class RateLimitConfigError(ValueError):
@@ -63,6 +71,10 @@ class RateLimitConfig:
             per_minute=_read_count(environ, "RATE_LIMIT_PER_MINUTE", DEFAULT_PER_MINUTE, 0),
             burst=_read_count(environ, "RATE_LIMIT_BURST", DEFAULT_BURST, 1),
         )
+
+    def for_hops(self) -> "RateLimitConfig":
+        """The looser limit kept per last proxy address: ``HOP_FACTOR`` times this one."""
+        return replace(self, per_minute=self.per_minute * HOP_FACTOR, burst=self.burst * HOP_FACTOR)
 
 
 @dataclass
@@ -128,6 +140,21 @@ def client_address(forwarded_for: str | None, peer: str | None) -> str:
     if not first:
         return peer or "unknown"
     return first if len(entries) == 1 else f"{first} via {last}"
+
+
+def hop_address(forwarded_for: str | None, peer: str | None) -> str:
+    """The key of the looser, per-hop limit: the address the proxies saw the request from.
+
+    Args:
+        forwarded_for: The X-Forwarded-For header, if any.
+        peer: The address of the connection itself, if known.
+
+    Returns:
+        The header's last entry, written by a proxy and not the caller, else the peer,
+        else "unknown".
+    """
+    last = (forwarded_for or "").split(",")[-1].strip()
+    return last or peer or "unknown"
 
 
 def retry_after_header(seconds: float) -> str:

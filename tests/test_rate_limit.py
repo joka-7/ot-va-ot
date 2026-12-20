@@ -7,6 +7,7 @@ from app.rate_limit import (
     RateLimitConfigError,
     RateLimiter,
     client_address,
+    hop_address,
     retry_after_header,
 )
 
@@ -47,6 +48,9 @@ class TestRateLimitConfig:
     def test_from_environ_refuses_unusable_values(self, environ: dict[str, str]) -> None:
         with pytest.raises(RateLimitConfigError, match="RATE_LIMIT_"):
             RateLimitConfig.from_environ(environ)
+
+    def test_for_hops_widens_the_rate_and_the_burst(self) -> None:
+        assert RateLimitConfig(60, 3, 100).for_hops() == RateLimitConfig(600, 30, 100)
 
 
 class TestRateLimiter:
@@ -114,6 +118,28 @@ def test_client_address_keeps_a_forged_visitor_apart_from_the_real_one() -> None
     forged = client_address("203.0.113.7, 198.51.100.66", None)
 
     assert real != forged
+
+
+@pytest.mark.parametrize(
+    ("forwarded_for", "peer", "expected"),
+    [
+        ("203.0.113.7, 76.76.21.9", "10.0.0.1", "76.76.21.9"),
+        ("203.0.113.7", "10.0.0.1", "203.0.113.7"),
+        ("203.0.113.7, ", "10.0.0.1", "10.0.0.1"),
+        (None, "10.0.0.1", "10.0.0.1"),
+        (None, None, "unknown"),
+    ],
+)
+def test_hop_address_is_the_last_entry_the_proxies_wrote(
+    forwarded_for: str | None, peer: str | None, expected: str
+) -> None:
+    assert hop_address(forwarded_for, peer) == expected
+
+
+def test_hop_address_is_the_same_whatever_first_entry_a_caller_forges() -> None:
+    keys = {hop_address(f"198.51.100.{n}, 76.76.21.9", None) for n in range(50)}
+
+    assert keys == {"76.76.21.9"}
 
 
 @pytest.mark.parametrize(

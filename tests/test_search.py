@@ -438,6 +438,21 @@ class TestApi:
         response = client.get(path)
         assert {name: response.headers.get(name) for name in SECURITY_HEADERS} == SECURITY_HEADERS
 
+    def test_a_caller_forging_new_visitors_is_held_back_by_its_proxy_address(
+        self, client, monkeypatch
+    ):
+        monkeypatch.setattr(
+            main, "hop_limiter", RateLimiter(RateLimitConfig(per_minute=60, burst=2), lambda: 0.0)
+        )
+        statuses = [
+            client.get(
+                "/api/health", headers={"X-Forwarded-For": f"198.51.100.{n}, 203.0.113.9"}
+            ).status_code
+            for n in range(3)
+        ]
+
+        assert statuses == [200, 200, 429]
+
     def test_a_client_over_its_limit_gets_429_and_others_do_not(self, client, monkeypatch):
         monkeypatch.setattr(
             main, "rate_limiter", RateLimiter(RateLimitConfig(per_minute=60, burst=1), lambda: 0.0)
