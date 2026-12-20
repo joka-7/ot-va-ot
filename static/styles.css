@@ -413,7 +413,7 @@ html:not([lang="he"]) .title { font-size: clamp(1.05rem, 4.6vw, 2.2rem); white-s
    header's colored background, so it needs its own readable palette rather
    than the white-on-color one above. */
 .settings-dialog .lang-switch { background: var(--surface-2); }
-.settings-dialog .lang-btn { color: var(--text-soft); }
+.settings-dialog .lang-btn { flex: 1; color: var(--text-soft); }
 .settings-dialog .lang-btn:hover { opacity: 1; color: var(--text); }
 .settings-dialog .lang-btn.active { background: var(--accent); color: var(--on-accent); }
 
