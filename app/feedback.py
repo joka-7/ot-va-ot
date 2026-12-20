@@ -44,6 +44,8 @@ class FeedbackReport(BaseModel):
 
     kind: Literal["bug", "idea", "question"]
     message: str = Field(min_length=5, max_length=2000)
+    # No longer asked for and never put in the public issue;
+    # still accepted so an older cached page can send.
     contact: str = Field(default="", max_length=200)
     website: str = Field(default="", max_length=200)  # a field people never see; a bot fills it
 
@@ -80,8 +82,6 @@ def issue_payload(report: FeedbackReport) -> dict[str, str]:
     first_line = next((line.strip() for line in report.message.splitlines() if line.strip()), "")
     title = first_line if len(first_line) <= TITLE_LENGTH else first_line[: TITLE_LENGTH - 1] + "…"
     body = [f"**Type:** {KIND_LABELS[report.kind]}", "", _fenced(report.message)]
-    if report.contact.strip():
-        body += ["", "**Contact:**", _fenced(report.contact.strip())]
     body += ["", "_Sent from the in-app feedback form._"]
     return {"title": f"[{KIND_LABELS[report.kind]}] {title}", "body": "\n".join(body)}
 
