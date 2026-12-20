@@ -109,6 +109,18 @@ ot-va-ot/
 │   │   ├── Genesis.json
 │   │   ├── Leviticus.json
 │   │   └── Numbers.json
+│   ├── fonts/
+│   │   ├── 145bb454ae2ecea6.woff2
+│   │   ├── 47fd31b9f82c47e7.woff2
+│   │   ├── 49521b7424b7bf05.woff2
+│   │   ├── 5de3cdf83e9e77e4.woff2
+│   │   ├── OFL-frankruhllibre.txt
+│   │   ├── OFL-heebo.txt
+│   │   ├── c865f41c1449a848.woff2
+│   │   ├── dfc65b566deaa578.woff2
+│   │   ├── e48ed53ba920bb79.woff2
+│   │   ├── ee611cb35f14bb2f.woff2
+│   │   └── fonts.css
 │   ├── icons/
 │   │   ├── app-icon.png
 │   │   ├── apple-touch-icon.png

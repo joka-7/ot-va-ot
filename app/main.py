@@ -206,9 +206,8 @@ CONTENT_SECURITY_POLICY = "; ".join(
     [
         "default-src 'self'",
         "script-src 'self' https://accounts.google.com/gsi/client",
-        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com"
-        " https://accounts.google.com/gsi/style",
-        "font-src 'self' https://fonts.gstatic.com",
+        "style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style",
+        "font-src 'self'",
         "img-src 'self' data: blob: https:",
         "connect-src 'self' https: http://localhost:* http://127.0.0.1:*",
         "frame-src https://accounts.google.com/gsi/",
