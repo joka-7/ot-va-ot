@@ -96,6 +96,19 @@
     return actions;
   }
 
+  // The entries this device writes to its own recent file: what it has now and what the file already
+  // held, minus what was hidden. A device whose storage was cleared therefore never writes an empty list
+  // over a file that had entries.
+  function mergeOwnRecents(current, previous, hidden) {
+    var best = {};
+    (previous || []).concat(current || []).forEach(function (entry) {
+      if (!best[entry.id] || best[entry.id].at <= entry.at) best[entry.id] = entry;
+    });
+    return Object.keys(best).map(function (id) { return best[id]; }).filter(function (entry) {
+      return entry.at > (hidden[entry.id] || 0);
+    }).sort(function (a, b) { return b.at - a.at; }).slice(0, RECENT_MAX);
+  }
+
   function hex(buffer) {
     return Array.prototype.map.call(new Uint8Array(buffer), function (byte) {
       return ("0" + byte.toString(16)).slice(-2);
@@ -444,9 +457,13 @@
       var handler = options.recents;
       if (!handler) return Promise.resolve();
       var mine = deviceName();
-      var others = Object.keys(recentFiles).filter(function (name) { return name !== mine; });
-      return Promise.all(others.map(function (name) {
-        return download(recentFiles[name].fileId).then(readRecentFile).catch(function (err) {
+      var ownBefore = [];
+      // This device's own file is read too: when its storage was cleared, what it held comes back from there.
+      return Promise.all(Object.keys(recentFiles).map(function (name) {
+        return download(recentFiles[name].fileId).then(readRecentFile).then(function (file) {
+          if (name === mine) ownBefore = file.entries;
+          return file;
+        }).catch(function (err) {
           if (err && err.name === "SyncError") throw err;
           return null; // a damaged file is left alone
         });
@@ -464,7 +481,7 @@
       }).then(function () {
         return Promise.resolve(handler.own());
       }).then(function (own) {
-        var entries = (own.entries || []).slice(0, RECENT_MAX);
+        var entries = mergeOwnRecents(own.entries, ownBefore, own.hidden || {});
         var hiddenList = Object.keys(own.hidden || {}).map(function (id) { return { id: id, at: own.hidden[id] }; })
           .sort(function (a, b) { return b.at - a.at; }).slice(0, RECENT_MAX * 2);
         var content = JSON.stringify({ v: 1, entries: entries, hidden: hiddenList });
@@ -611,7 +628,7 @@
     };
   }
 
-  var api = { create: create, reconcile: reconcile, nameOf: nameOf, SyncError: SyncError };
+  var api = { create: create, reconcile: reconcile, mergeOwnRecents: mergeOwnRecents, nameOf: nameOf, SyncError: SyncError };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.DriveSync = api;
 })(typeof window !== "undefined" ? window : globalThis);
