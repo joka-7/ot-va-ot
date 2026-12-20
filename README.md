@@ -158,6 +158,10 @@ verb `שרה`):
 
 The tiers never overlap, and the clean matches lead.
 
+A name of several words, such as `בת שבע` (a space or a maqaf between them), is found as
+those words one after another: `exactWord` when each is a whole word (10 verses for
+`בת שבע`), `partialWord` when one carries a prefix or suffix (3, among them `ובת שבע`).
+
 **Pairs**, for two or three comma-separated names. Consecutive verses are
 genuinely rare — `אברהם, שרה` yields exactly **one** pair in the whole Tanakh,
 and many name pairs yield none — so the search is widened into three labelled
