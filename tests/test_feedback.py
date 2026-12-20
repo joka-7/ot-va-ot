@@ -80,9 +80,10 @@ class TestIssuePayload:
         assert len(fence) > 4  # longer than the longest run in the text
         assert body.count(fence) == 2
 
-    def test_adds_the_contact_only_when_given(self):
-        assert "Contact" not in issue_payload(report())["body"]
-        assert "Contact" in issue_payload(report(contact="me@example.com"))["body"]
+    def test_never_puts_an_email_in_the_public_issue(self):
+        body = issue_payload(report(contact="me@example.com"))["body"]
+        assert "me@example.com" not in body
+        assert "Contact" not in body
 
 
 class TestFileFeedback:
