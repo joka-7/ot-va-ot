@@ -207,7 +207,7 @@
    * The settings' "keep the coming days ready" checkbox and its "only on Wi-Fi" one. Both are
    * kept in localStorage under `options.key` and `options.key + "-wifi"`: the first is off until
    * the visitor ticks it, the second on. `options.run()` downloads; it is called when the page
-   * opens, when the box is ticked and when the connection changes, and only while both allow it:
+   * opens, never on the tick itself, and only while both allow it:
    * with "only on Wi-Fi" on and a browser that does not tell, nothing downloads by itself.
    * `options.note` shows `options.text(key)` for "offline.wifiKnown" or "offline.wifiUnknown".
    *
@@ -235,22 +235,17 @@
       }
       if (options.note) options.note.textContent = options.text(connectionType() ? "offline.wifiKnown" : "offline.wifiUnknown");
     }
-    function runIfAllowed() { if (allowed()) options.run(); }
     if (options.toggle) {
       options.toggle.addEventListener("change", function () {
         write(options.key, options.toggle.checked);
         sync();
-        runIfAllowed();
       });
     }
     if (options.wifi) {
       options.wifi.addEventListener("change", function () {
         write(wifiKey, options.wifi.checked);
-        runIfAllowed();
       });
     }
-    var connection = typeof navigator !== "undefined" && navigator.connection;
-    if (connection && connection.addEventListener) connection.addEventListener("change", runIfAllowed);
     sync();
     if (allowed()) setTimeout(options.run, 3000);
     return { sync: sync, allowed: allowed };
