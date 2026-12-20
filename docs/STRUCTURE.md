@@ -148,6 +148,7 @@ ot-va-ot/
 │   ├── i18n.js
 │   ├── index.html
 │   ├── manifest.json
+│   ├── offline-store.js
 │   ├── offline.js
 │   ├── privacy.html
 │   ├── styles.css

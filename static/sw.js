@@ -31,6 +31,7 @@ var SHELL = [
   "/i18n.js",
   "/drive-sync.js",
   "/offline.js",
+  "/offline-store.js",
   "/app.js",
   "/styles.css",
   "/fonts/fonts.css",

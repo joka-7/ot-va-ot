@@ -73,8 +73,9 @@ cache (`ot-va-ot-offline-v1`), which a deploy leaves alone, asks the browser to 
 (`navigator.storage.persist()`), and offers to delete it. The same settings list every book, to
 save it with Rashi, the English translation and the targum (or with every commentary and midrash,
 by a checkbox), and the reader has a button that saves the book it shows. A saved book is the
-API's own answers, one a chapter, kept under the request in the same cache, and answered from
-there when the API can't be reached. On a second visit the page offers once, in a bar above the
+API's own answers, one a chapter, kept under the request in the same cache by
+`static/offline-store.js` (shared with shas-radar and helech-va-ruach: six requests a second, a 404
+skipped, a 429 or gateway error retried), and answered from there when the API can't be reached. On a second visit the page offers once, in a bar above the
 search, to save the text. Once the text is saved and the API can't be
 reached, `static/offline.js` answers `/api/search`, `/api/phrase` (Hebrew),
 `/api/chapter` and `/api/books` from it in the server's own shapes, so name search, text search
