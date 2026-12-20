@@ -57,6 +57,25 @@
   </header>
 
   <main class="wrap" id="main" tabindex="-1">
+    <dialog class="offline-dialog" id="offline-dialog" aria-labelledby="offline-dialog-title">
+      <h3 class="offline-dialog-title" id="offline-dialog-title"></h3>
+      <p class="offline-hint" data-i18n="offline.dialogHint">מסמנים מה לשמור מהספר הזה ולוחצים על הכפתור. רק הכפתור מוריד.</p>
+      <ul class="offline-books" id="offline-dialog-parts"></ul>
+      <p class="offline-hint offline-selected" id="offline-dialog-selected" hidden></p>
+      <button type="button" class="copy offline-primary" id="offline-dialog-save" hidden></button>
+      <p class="offline-hint" id="offline-dialog-progress" aria-live="polite" hidden></p>
+      <button type="button" class="copy offline-dialog-close" id="offline-dialog-close" data-i18n="offline.close">סגירה</button>
+    </dialog>
+    <dialog class="offline-dialog" id="offline-wifi-confirm" aria-labelledby="offline-wifi-confirm-text">
+      <p id="offline-wifi-confirm-text"></p>
+      <button type="button" class="copy" id="offline-wifi-confirm-yes" data-i18n="offline.download">הורדה</button>
+      <button type="button" class="copy" id="offline-wifi-confirm-no" data-i18n="offline.cancel">ביטול</button>
+    </dialog>
+    <div class="offline-offer" id="offline-offer" role="region" data-i18n-aria-label="offline.heading" aria-label="שימוש בלי אינטרנט" hidden>
+      <span data-i18n="offline.offer">לשמור את התנ״ך בטלפון לשימוש בלי אינטרנט?</span>
+      <button type="button" class="copy" id="offline-offer-save" data-i18n="offline.offerSave">שמירה</button>
+      <button type="button" class="copy" id="offline-offer-later" data-i18n="offline.offerLater">לא עכשיו</button>
+    </div>
     <form class="search" id="search-form" autocomplete="off">
       <div class="mode-switch" id="mode-switch" role="group" data-i18n-aria-label="search.modeAriaLabel" aria-label="סוג החיפוש">
         <button type="button" class="mode-btn active" data-mode="name" aria-pressed="true" data-i18n="search.mode.name">שם</button>
@@ -278,6 +297,7 @@
             <button type="button" class="ibtn" id="reader-save" aria-pressed="false" data-i18n-aria-label="reader.save"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 3h12v18l-6-4.5L6 21z"/></svg></button>
             <button type="button" class="ibtn" id="reader-share" data-i18n-aria-label="share.link"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 12v7a1 1 0 001 1h14a1 1 0 001-1v-7M12 15V3m0 0L8 7m4-4l4 4"/></svg></button>
             <button type="button" class="ibtn" id="reader-download" data-i18n-aria-label="reader.download"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3v12m0 0l-4.5-4.5M12 15l4.5-4.5M4 20h16"/></svg></button>
+            <button type="button" class="ibtn" id="reader-offline" data-i18n-aria-label="offline.readerButton" aria-label="שמירה בטלפון" hidden><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M9.3 10.8l1.9 1.9 3.6-3.9M10.8 18.5h2.4"/></svg></button>
             <details class="reader-saved" id="reader-saved">
               <summary class="ibtn" data-i18n-aria-label="reader.savedList"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 6h14M5 12h14M5 18h9"/></svg></summary>
               <div class="reader-commentaries-panel reader-saved-panel" id="reader-saved-panel"></div>
@@ -378,41 +398,65 @@
       </button>
 
       <section class="settings-section">
-        <label class="settings-check">
-          <input type="checkbox" id="show-numbers">
-          <span data-i18n="settings.showNumbers">להציג מספרים מעל הדף (מקום, גודל וזמן קריאה)</span>
-        </label>
-        <p class="ai-settings-note settings-explain" data-i18n="settings.showNumbersHelp">המספרים מעל הדף: המקום בספר, גודל הדף, זמן קריאה ופס ההתקדמות. כשהם כבויים, גם כפתור המידע (ⓘ) מוסתר.</p>
-      </section>
-
-      <section class="settings-section">
-        <h3 class="settings-section-title" data-i18n="settings.languageHeading">שפה</h3>
+        <h3 class="settings-section-title" data-i18n="settings.displayHeading">תצוגה</h3>
+        <h4 class="settings-sub-title" data-i18n="settings.languageHeading">שפה</h4>
         <div class="lang-switch" id="lang-switch" role="group" aria-label="Language / שפה / Langue">
           <button type="button" class="lang-btn" data-lang="he" lang="he">עברית</button>
           <button type="button" class="lang-btn" data-lang="en" lang="en">English</button>
           <button type="button" class="lang-btn" data-lang="fr" lang="fr">Français</button>
         </div>
-      </section>
-
-      <section class="settings-section">
-        <h3 class="settings-section-title" data-i18n="settings.themeHeading">מראה</h3>
+        <h4 class="settings-sub-title" data-i18n="settings.themeHeading">מראה</h4>
         <div class="lang-switch" id="theme-switch" role="group" data-i18n-aria-label="settings.themeHeading" aria-label="מראה">
           <button type="button" class="lang-btn" data-theme="" data-i18n="settings.theme.device">לפי המכשיר</button>
           <button type="button" class="lang-btn" data-theme="light" data-i18n="settings.theme.light">בהיר</button>
           <button type="button" class="lang-btn" data-theme="dark" data-i18n="settings.theme.dark">כהה</button>
         </div>
+        <h4 class="settings-sub-title" data-i18n="settings.textSizeHeading">גודל גופן</h4>
+        <div class="lang-switch" id="text-size-switch" role="group" data-i18n-aria-label="settings.textSizeHeading" aria-label="גודל גופן">
+          <button type="button" class="lang-btn" data-size="small" data-i18n="settings.textSize.small">קטן</button>
+          <button type="button" class="lang-btn" data-size="" data-i18n="settings.textSize.normal">רגיל</button>
+          <button type="button" class="lang-btn" data-size="large" data-i18n="settings.textSize.large">גדול</button>
+        </div>
+        <p class="settings-hint settings-explain" data-i18n="settings.textSizeHint">משנה רק את הפסוקים והפירושים.</p>
+        <h4 class="settings-sub-title" data-i18n="settings.aboveHeading">מעל הדף</h4>
+        <label class="settings-check">
+          <input type="checkbox" id="show-numbers">
+          <span data-i18n="settings.showNumbers">להציג מקום בספר, גודל וזמן קריאה</span>
+        </label>
+        <p class="ai-settings-note settings-explain" data-i18n="settings.showNumbersHelp">המספרים מעל הדף: המקום בספר, גודל הדף, זמן קריאה ופס ההתקדמות. כשהם כבויים, גם כפתור המידע (ⓘ) מוסתר.</p>
       </section>
 
       <section class="settings-section">
-        <h3 class="settings-section-title" data-i18n="settings.recentHeading">פרקים אחרונים לשמירה</h3>
+        <h3 class="settings-section-title" data-i18n="settings.listsHeading">רשימות</h3>
+        <h4 class="settings-sub-title" data-i18n="settings.recentHeading">פרקים אחרונים</h4>
         <input type="number" class="select count-input" id="recent-limit" min="1" max="500" step="1" inputmode="numeric" data-i18n-aria-label="settings.recentHeading" aria-label="פרקים אחרונים לשמירה">
         <p class="settings-hint settings-explain" data-i18n="settings.recentHint">כמה מהפרקים (והחיפושים) שקראת לאחרונה נשמרים בדפדפן כדי שייפתחו גם בלי חיבור. מה ששמרת בעצמך נשאר תמיד.</p>
-      </section>
 
-      <section class="settings-section">
-        <h3 class="settings-section-title" data-i18n="settings.listShownHeading">כמה שורות להציג ברשימות</h3>
+        <h4 class="settings-sub-title" data-i18n="settings.listShownHeading">כמה שורות להציג</h4>
         <input type="number" class="select count-input" id="list-shown" min="1" max="500" step="1" inputmode="numeric" data-i18n-aria-label="settings.listShownHeading" aria-label="כמה שורות להציג ברשימות">
         <p class="settings-hint settings-explain" data-i18n="settings.listShownHint">ברשימות השמורים והאחרונים מוצגות בהתחלה כל כך הרבה שורות. כל לחיצה על ״הצג עוד״ מוסיפה עוד כמה.</p>
+      </section>
+
+      <section class="settings-section" id="offline-section" hidden>
+        <h3 class="settings-section-title" data-i18n="offline.heading">שימוש בלי אינטרנט</h3>
+        <h4 class="settings-sub-title" data-i18n="offline.whatHeading">מה לשמור בטלפון</h4>
+        <p class="offline-hint" data-i18n="offline.whatHint">מסמנים מה רוצים ולוחצים על הכפתור למטה. רק הכפתור מוריד. כל שורה היא לכל התנ״ך.</p>
+        <ul class="offline-books offline-parts" id="offline-parts"></ul>
+        <details class="offline-books-box">
+          <summary data-i18n="offline.more">פירושים נוספים</summary>
+          <ul class="offline-books" id="offline-more-parts"></ul>
+        </details>
+        <p class="offline-hint offline-selected" id="offline-selected" hidden></p>
+        <button type="button" class="copy offline-primary" id="offline-save" hidden></button>
+        <p class="offline-hint" id="offline-progress" aria-live="polite" hidden></p>
+        <p class="offline-hint offline-used" id="offline-used" hidden></p>
+        <button type="button" class="copy offline-danger" id="offline-delete-all" data-i18n="offline.deleteAll">מחיקת כל מה שנשמר</button>
+        <h4 class="settings-sub-title" data-i18n="offline.settingsHeading">הורדה אוטומטית</h4>
+        <p class="offline-hint" data-i18n="offline.settingsHint">אלה לא מורידים כלום עכשיו.</p>
+        <label class="offline-check"><input type="checkbox" id="offline-keep-ahead"> <span id="offline-keep-ahead-label">להוריד לבד את הלימוד של השבוע הזה והבא</span></label>
+        <p class="offline-hint offline-sub" data-i18n="offline.keepAheadHint">כשזה מסומן, האתר מוריד את הפרקים האלה בכל פתיחה, בלי ללחוץ על כלום.</p>
+        <label class="offline-check offline-sub"><input type="checkbox" id="offline-keep-ahead-wifi"> <span data-i18n="offline.wifiOnly">הורדה אוטומטית רק כשיש Wi-Fi</span></label>
+        <p class="offline-hint offline-sub" id="offline-wifi-note"></p>
       </section>
 
       <section class="settings-section" id="drive-section" hidden>
@@ -446,7 +490,9 @@
         <div id="ai-model-picker-root"></div>
       </section>
 
-      <section class="settings-section" id="install-section" hidden>
+      <section class="settings-section">
+        <h3 class="settings-section-title" data-i18n="settings.moreHeading">עוד</h3>
+        <div id="install-section" hidden>
         <button type="button" class="install-btn" id="install-btn">
           <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
             <path d="M12 3v11.5"/>
@@ -456,15 +502,11 @@
           <span data-i18n="install.button">התקנה</span>
         </button>
         <p class="install-hint" id="install-hint" hidden></p>
-      </section>
+        </div>
 
-      <section class="settings-section">
-        <h3 class="settings-section-title" data-i18n="tour.title">מה יש באפליקציה</h3>
+
         <button type="button" class="copy" id="settings-tour" data-i18n="tour.open">סיור באפליקציה</button>
-      </section>
-
-      <section class="settings-section">
-        <h3 class="settings-section-title" data-i18n="settings.appsHeading">האפליקציות שלי</h3>
+        <h4 class="settings-sub-title" data-i18n="settings.appsHeading">האפליקציות שלי</h4>
         <ul class="settings-apps" id="settings-apps">
           <li><a href="https://shas-radar.vercel.app" target="_blank" rel="noopener noreferrer"><span class="settings-app-name" data-i18n="settings.app.shasRadar">ש״ס רדאר</span><span class="settings-app-desc" data-i18n="settings.app.shasRadarDesc">חיפוש ולימוד בש״ס</span></a></li>
           <li><a href="https://helech-va-ruach.vercel.app" target="_blank" rel="noopener noreferrer"><span class="settings-app-name" data-i18n="settings.app.helech">הלך ורוח</span><span class="settings-app-desc" data-i18n="settings.app.helechDesc">חיפוש ולימוד בהלכה, מוסר, חסידות ומחשבת ישראל</span></a></li>
@@ -561,7 +603,7 @@
   <dialog id="tour-dialog" class="tour" aria-labelledby="tour-title">
     <div class="tour-head">
       <h2 id="tour-title" data-i18n="tour.title">מה יש באפליקציה</h2>
-      <button type="button" class="copy" id="tour-close" data-i18n="tour.close">סגירה</button>
+      <button type="button" class="copy offline-dialog-close" id="tour-close" data-i18n="tour.close">סגירה</button>
     </div>
     <figure class="tour-slide">
       <img id="tour-image" alt="" width="390" height="780">
@@ -577,6 +619,8 @@
   <script src="/config.js"></script>
   <script src="/drive-sync.js"></script>
   <script src="/i18n.js"></script>
+  <script src="/offline.js"></script>
+  <script src="/offline-store.js"></script>
   <script src="/app.js"></script>
 </body>
 </html>

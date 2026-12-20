@@ -26,12 +26,15 @@ RETURN = "אז קבענו"
 # test_every_stored_name_is_covered until it is added here: the moment to check that the privacy
 # page still says what stays on the device.
 COVERED_BY = {
+    "pasuk-leshem:keep-ahead": SETTINGS,
+    "pasuk-leshem:keep-ahead-wifi": SETTINGS,
     "pasuk-leshem:locale": SETTINGS,
     "pasuk-leshem:reminder-time": MARKS,
     "pasuk-leshem:search-lang": SETTINGS,
     "pasuk-leshem:text-lang": SETTINGS,
     "pasuk-leshem:show-numbers": SETTINGS,
     "pasuk-leshem:theme": SETTINGS,
+    "pasuk-leshem:text-size": SETTINGS,
     "pasuk-leshem:reader-commentaries": SETTINGS,
     "pasuk-leshem:reader-midrash": SETTINGS,
     "pasuk-leshem:reader-rashi": SETTINGS,
@@ -61,8 +64,10 @@ COVERED_BY = {
     "pasuk-leshem:recent-limit": MARKS,
     "ot-va-ot:tour-seen": MARKS,
     "pasuk-leshem:installed": MARKS,
+    "pasuk-leshem:offline-offer": MARKS,
     "pasuk-leshem": SAVED,
-    "pasuk-leshem-shell-v1": OFFLINE,
+    "pasuk-leshem-shell-v2": OFFLINE,
+    "ot-va-ot-offline-v1": OFFLINE,
     "kavanu-return": RETURN,
 }
 
