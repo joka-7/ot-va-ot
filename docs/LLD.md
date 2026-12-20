@@ -229,7 +229,7 @@ Vercel overwrites that header with the visitor's address and the proxies in fron
 append theirs. A caller that reaches Render directly can forge the first entry but not the
 last, so it gets a bucket of its own rather than using up the visitor's; if the last proxy's
 address varies, a visitor gets several buckets, which loosens the limit and never wrongly
-throttles. At most 10,000 clients are tracked, least recently seen dropped first. The buckets live in the process, so
+throttles. A caller that forges a new first entry on every request would get a new bucket each time, so a second bucket, ten times as large (`hop_limiter`, `RateLimitConfig.for_hops`), is kept per last entry alone and is checked only behind a proxy. At most 10,000 clients are tracked, least recently seen dropped first. The buckets live in the process, so
 a restart or a second instance starts them afresh. A bad value stops startup.
 
 **CORS.** `ALLOWED_ORIGINS` is an explicit allowlist (default:

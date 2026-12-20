@@ -47,7 +47,13 @@ from .feedback import (
 )
 from .parasha import ParashaError, week_plan
 from .phrase import InvalidPhrase, PhraseQuery, search_phrase
-from .rate_limit import RateLimitConfig, RateLimiter, client_address, retry_after_header
+from .rate_limit import (
+    RateLimitConfig,
+    RateLimiter,
+    client_address,
+    hop_address,
+    retry_after_header,
+)
 from .reader import ReaderError, chapter_page, list_books
 from .search import (
     DEFAULT_LIMIT,
@@ -101,7 +107,11 @@ app = FastAPI(
 
 # Registered before CORS and the security headers so that they wrap it: a refused
 # request still carries both. Only the API is limited; the page and its assets are not.
-rate_limiter = RateLimiter(RateLimitConfig.from_environ(os.environ), time.monotonic)
+rate_limit_config = RateLimitConfig.from_environ(os.environ)
+rate_limiter = RateLimiter(rate_limit_config, time.monotonic)
+# A looser limit per last proxy address, which holds back a caller who forges a new
+# first X-Forwarded-For entry on every request (app/rate_limit.py).
+hop_limiter = RateLimiter(rate_limit_config.for_hops(), time.monotonic)
 
 
 @app.middleware("http")
@@ -112,7 +122,11 @@ async def limit_api_rate(
     if not request.url.path.startswith("/api/"):
         return await call_next(request)
     peer = request.client.host if request.client else None
-    wait = rate_limiter.retry_after(client_address(request.headers.get("x-forwarded-for"), peer))
+    forwarded_for = request.headers.get("x-forwarded-for")
+    wait = rate_limiter.retry_after(client_address(forwarded_for, peer))
+    # Only behind a proxy: there the last entry is the proxy's, not the caller's.
+    if wait == 0 and forwarded_for:
+        wait = hop_limiter.retry_after(hop_address(forwarded_for, peer))
     if wait > 0:
         return JSONResponse(
             status_code=429,
@@ -601,6 +615,9 @@ def chat_prompt_endpoint(body: ChatBody) -> dict[str, Any]:
 FEEDBACK_REPOSITORY = "joka-7/ot-va-ot"
 # A few reports at once, then one a minute: enough for a person, little for a script.
 feedback_limiter = RateLimiter(RateLimitConfig(per_minute=1, burst=3), time.monotonic)
+# All visitors' reports together, whatever addresses a script forges: at most ten at once,
+# then one a minute, so the repository cannot be flooded with issues.
+feedback_total_limiter = RateLimiter(RateLimitConfig(per_minute=1, burst=10), time.monotonic)
 
 
 @app.post("/api/feedback", status_code=201)
@@ -612,6 +629,8 @@ async def feedback_endpoint(report: FeedbackReport, request: Request) -> dict[st
     wait = feedback_limiter.retry_after(
         client_address(request.headers.get("x-forwarded-for"), peer)
     )
+    if wait == 0:
+        wait = feedback_total_limiter.retry_after("all")
     if wait > 0:
         raise HTTPException(
             status_code=429,
