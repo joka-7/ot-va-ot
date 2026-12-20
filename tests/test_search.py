@@ -17,7 +17,7 @@ from app.corpus import ScopeError, load_corpus
 from app.hebrew import MARKS, normalize
 from app.main import SECURITY_HEADERS, app
 from app.rate_limit import RateLimitConfig, RateLimiter
-from app.search import Name, search
+from app.search import Name, search, search_name
 
 
 @pytest.fixture(scope="session")
@@ -175,6 +175,24 @@ class TestNameInVerse:
 
     def test_name_is_matched_with_finals_folded(self, corpus):
         assert corpus.exact_word_matches(normalize("אברהם")) == corpus.exact_word_matches("אברהמ")
+
+    @pytest.mark.parametrize("typed", ["בת שבע", "בת־שבע", "בַּת שֶׁבַע"])
+    def test_a_name_of_several_words_is_found_as_a_run_of_words(self, corpus, typed):
+        name = Name.parse(typed)
+        exact = corpus.phrase_matches(name.words, partial=False)
+        partial = corpus.phrase_matches(name.words, partial=True)
+        # "בת שבע" stands as two words in 13 verses: 10 as they are, 3 with a prefix (ובת).
+        assert (len(exact), len(partial)) == (10, 3)
+        assert all(
+            ("בת", "שבע") in zip(corpus.verses[i].word_list, corpus.verses[i].word_list[1:])
+            for i in exact
+        )
+
+    def test_a_name_of_several_words_highlights_each_word(self, corpus):
+        result = search_name(corpus, Name.parse("בת שבע"), 1)
+        verse = result["exactWord"]["verses"][0]
+        marked = [verse["text"][h["start"] : h["end"]] for h in verse["highlights"]]
+        assert [normalize(text) for text in marked] == ["בת", "שבע"]
 
 
 def pair_group(result: dict, name_a: str, name_b: str) -> dict:

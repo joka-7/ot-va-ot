@@ -210,6 +210,23 @@ class Corpus:
             if verse.index not in exact and any(name in word for word in verse.word_set)
         ]
 
+    def phrase_matches(self, name_words: tuple[str, ...], partial: bool) -> list[int]:
+        """Verse indexes where ``name_words`` stand one after another, for a name of several words.
+
+        With ``partial`` false each must be a whole word, as in ``exact_word_matches``. With it
+        true each may sit inside a longer word (an attached prefix or suffix), and verses that
+        already hold the whole-word run are left out, so the two tiers never overlap.
+        """
+        if not partial:
+            candidates = self.by_word.get(name_words[0], [])
+            return [i for i in candidates if _has_run(self.verses[i].word_list, name_words, False)]
+        exact = set(self.phrase_matches(name_words, partial=False))
+        return [
+            verse.index
+            for verse in self.verses
+            if verse.index not in exact and _has_run(verse.word_list, name_words, True)
+        ]
+
     def neighbour(self, verse: Verse, offset: int) -> Verse | None:
         """The verse ``offset`` positions away, if it is in the same book."""
         target = verse.index + offset
@@ -220,6 +237,22 @@ class Corpus:
 
 
 @functools.lru_cache(maxsize=1)
+def _has_run(verse_words: tuple[str, ...], name_words: tuple[str, ...], inside: bool) -> bool:
+    """True if ``name_words`` occur one after another in ``verse_words``.
+
+    With ``inside`` each name word may be part of the verse word in its place; without it the
+    two must be equal.
+    """
+    span = len(name_words)
+    return any(
+        all(
+            (wanted in verse_words[start + k]) if inside else (wanted == verse_words[start + k])
+            for k, wanted in enumerate(name_words)
+        )
+        for start in range(len(verse_words) - span + 1)
+    )
+
+
 def load_corpus(path: Path | None = None) -> Corpus:
     """Load and index the corpus. Cached, so this only happens once per process."""
     with gzip.open(path or DATA_PATH, "rt", encoding="utf-8") as handle:
