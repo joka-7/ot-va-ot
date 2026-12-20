@@ -246,8 +246,85 @@
     return { sync: sync, allowed: allowed };
   }
 
+  /**
+   * Save several things one after another. Each item is `{id, label, save: function(onProgress)}`,
+   * where `save` returns a promise; a failure is counted and the next one goes on, so a dropped
+   * connection loses one item, not the rest. `onStep(i, count, item, done, total)` reports progress.
+   *
+   * @return {Promise<{saved: number, failed: number}>}
+   */
+  function saveEach(items, onStep) {
+    var saved = 0;
+    var failed = 0;
+    return items.reduce(function (previous, item, i) {
+      return previous.then(function () {
+        if (onStep) onStep(i, items.length, item, 0, 0);
+        return item.save(function (done, total) {
+          if (onStep) onStep(i, items.length, item, done, total);
+        }).then(function () { saved += 1; }, function () { failed += 1; });
+      });
+    }, Promise.resolve()).then(function () { return { saved: saved, failed: failed }; });
+  }
+
+  /**
+   * The choice of several things to save together: a checkbox per row, and a summary line and a
+   * button that show how many are chosen and how much they take. The rows can be drawn again (a
+   * list redrawn, a size changed) without losing what was chosen. `options.text(key, vars)` gives
+   * "offline.selected" ({count}, {size}) and "offline.saveSelected" ({size}); `options.format(bytes)`
+   * writes a size.
+   */
+  function selection(options) {
+    var chosen = {}; // id -> {id, label, bytes}
+    function ids() { return Object.keys(chosen); }
+    function bytes() {
+      return ids().reduce(function (sum, id) { return sum + (chosen[id].bytes || 0); }, 0);
+    }
+    function render() {
+      var count = ids().length;
+      var size = options.format(bytes());
+      if (options.summary) {
+        options.summary.hidden = !count;
+        options.summary.textContent = count ? options.text("offline.selected", { count: count, size: size }) : "";
+      }
+      if (options.button) {
+        options.button.hidden = !count;
+        options.button.textContent = options.text("offline.saveSelected", { size: size });
+      }
+      if (options.onChange) options.onChange(count);
+    }
+    function set(id, on, label, size) {
+      if (on) chosen[id] = { id: id, label: label, bytes: size };
+      else delete chosen[id];
+    }
+    return {
+      // A checkbox for one row; checked if the row was chosen before it was drawn again.
+      checkbox: function (id, label, size) {
+        var box = document.createElement("input");
+        box.type = "checkbox";
+        box.className = "offline-pick";
+        box.setAttribute("aria-label", label);
+        if (chosen[id]) {
+          chosen[id] = { id: id, label: label, bytes: size };
+          box.checked = true;
+        }
+        box.addEventListener("change", function () {
+          set(id, box.checked, label, size);
+          render();
+        });
+        return box;
+      },
+      set: function (id, on, label, size) { set(id, on, label, size); },
+      has: function (id) { return Boolean(chosen[id]); },
+      items: function () { return ids().map(function (id) { return chosen[id]; }); },
+      clear: function () { chosen = {}; render(); },
+      render: render,
+    };
+  }
+
   var api = {
     create: create,
+    saveEach: saveEach,
+    selection: selection,
     keyOf: keyOf,
     formatMb: formatMb,
     connectionType: connectionType,

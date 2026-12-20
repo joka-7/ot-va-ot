@@ -72,8 +72,9 @@ niqqud and cantillation (5.2 MB, about 1.3 MB gzipped; no Rashi or commentaries)
 cache (`ot-va-ot-offline-v1`), which a deploy leaves alone, asks the browser to keep it
 (`navigator.storage.persist()`), and offers to delete it. The same settings list every book, to
 save it with Rashi, the English translation and the targum (or with every commentary and midrash,
-by a checkbox), and the reader has a button, named with the book and its size, that saves the book
-it shows. Every choice shows its size before it is tapped, from `static/offline/sizes.json`
+by a checkbox), and books are ticked one by one or all at once and saved with one "download the chosen" button that
+shows their total; one more button saves every book with its targum in a tap. The reader has a
+button, named with the book and its size, that saves the book it shows. Every choice shows its size before it is tapped, from `static/offline/sizes.json`
 (`python -m scripts.build_offline_sizes`; `tests/test_offline_engine.py` checks it is current). A saved book is the
 API's own answers, one a chapter, kept under the request in the same cache by
 `static/offline-store.js` (shared with shas-radar and helech-va-ruach: six requests a second, a 404

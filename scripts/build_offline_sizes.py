@@ -5,12 +5,14 @@ The settings show a size beside every choice before the visitor taps, so the pag
 without asking the server. They are measured from the data files the API answers from, as the
 UTF-8 size of the text (close to what the saved answers take), and rounded to the kilobyte:
 
-    {"text": bytes, "ahead": bytes, "books": {"<Hebrew name>": [with targum, with everything]}}
+    {"text": bytes, "ahead": bytes, "bundle": bytes,
+     "books": {"<Hebrew name>": [with targum, with everything]}}
 
 ``text`` is ``static/offline/tanakh.json``; a book "with targum" is its verses and Rashi, its
-English and its targum; "with everything" adds every other commentary and midrash; ``ahead``
-is the most the coming days download when kept ready: the largest Torah file in
-``static/chapters/`` (the run reads those first) and ``AHEAD_CHAPTERS`` average chapters.
+English and its targum; "with everything" adds every other commentary and midrash; ``bundle``
+is every book with its targum, the settings' one-tap choice; ``ahead`` is the most the coming
+days download when kept ready: the largest Torah file in ``static/chapters/`` (the run reads
+those first) and ``AHEAD_CHAPTERS`` average chapters.
 
     python -m scripts.build_offline_sizes
 """
@@ -69,7 +71,8 @@ def sizes(
         )
         books[book["he"]] = [round(base, -3), round(base + others, -3)]
     ahead = round(shipped_bytes + chapter_bytes * AHEAD_CHAPTERS // chapters, -3)
-    return {"text": round(text_bytes, -3), "ahead": ahead, "books": books}
+    bundle = sum(pair[0] for pair in books.values())
+    return {"text": round(text_bytes, -3), "ahead": ahead, "bundle": bundle, "books": books}
 
 
 def render(dataset: dict[str, Any], data_dir: Path = DATA_DIR) -> str:

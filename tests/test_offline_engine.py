@@ -139,3 +139,4 @@ def test_every_book_has_a_size():
         assert 0 < with_targum <= with_everything
     assert sizes["text"] > 0
     assert sizes["ahead"] > 0
+    assert sizes["bundle"] == sum(pair[0] for pair in sizes["books"].values())

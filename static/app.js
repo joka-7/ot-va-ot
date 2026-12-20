@@ -426,7 +426,6 @@
   var offlineOffer = document.getElementById("offline-offer");
   var offlineBookBusy = {}; // book -> true while it is being saved
   var offlineBookList = null; // GET /api/books, once loaded for the list
-  var offlineBookBusy = {}; // book -> true while it is being saved
 
 
 
@@ -526,39 +525,84 @@
       withSize(t(locale, "offline.textTitle"), offlineSizes && offlineSizes.text);
     document.getElementById("offline-keep-ahead-label").textContent =
       withSize(t(locale, "offline.keepAhead"), offlineSizes && offlineSizes.ahead);
+    document.getElementById("offline-bundle-title").textContent =
+      withSize(t(locale, "offline.bundle"), offlineSizes && offlineSizes.bundle);
     renderReaderOffline();
   }
 
-  // One row a book: its name, its size (what is saved, or what saving would take), and a button.
+  // Books are chosen with a checkbox each (or all at once) and saved together with one button,
+  // which shows how much the chosen ones take; nothing is saved before that tap.
+  var offlinePicker = window.OfflineStore && OfflineStore.selection({
+    summary: document.getElementById("offline-selected"),
+    button: document.getElementById("offline-save-selected"),
+    text: function (key, vars) { return t(locale, key, vars); },
+    format: function (bytes) { return aboutSize(bytes) || OfflineStore.formatMb(0); },
+  });
+  var offlineSelectAll = document.getElementById("offline-select-all");
+  var offlineProgress = document.getElementById("offline-progress");
+  var offlineSaving = false; // one batch at a time
+
+  // One row a book: a checkbox and what saving it takes, or, once saved, its size and a delete.
   function renderOfflineBooks() {
     if (!offlineBookList) return;
     offlineStore.units().then(function (units) {
       offlineBooksEl.innerHTML = "";
+      var unsaved = 0;
       offlineBookList.books.forEach(function (book) {
         var row = el("li", "offline-book");
         var saved = units[book.he];
-        row.appendChild(el("span", "offline-book-name", offlineBookName(book)));
-        var state = el("span", "offline-book-state", saved ? OfflineStore.formatMb(saved.bytes) : aboutSize(offlineBookSize(book.he, offlineWithAll.checked)));
-        row.appendChild(state);
-        var button = el("button", "copy", t(locale, saved ? "offline.bookDelete" : "offline.bookSave"));
-        button.type = "button";
-        if (offlineBookBusy[book.he]) button.disabled = true;
-        button.addEventListener("click", function () {
-          button.disabled = true;
-          if (saved) {
-            offlineStore.remove(book.he).then(function () { renderOfflineBooks(); renderOfflineUsed(); });
-            return;
-          }
-          saveOfflineBook(book.he, offlineWithAll.checked, function (done, total) {
-            state.textContent = t(locale, "offline.bookSaving", { done: done, total: total });
-          }).then(function () { renderOfflineBooks(); renderOfflineUsed(); }, function () {
-            state.textContent = t(locale, "offline.failed");
-            button.disabled = false;
+        var name = offlineBookName(book);
+        if (saved) {
+          offlinePicker.set(book.he, false);
+          row.appendChild(el("span", "offline-book-name", name));
+          row.appendChild(el("span", "offline-book-state", OfflineStore.formatMb(saved.bytes)));
+          var button = el("button", "copy", t(locale, "offline.bookDelete"));
+          button.type = "button";
+          button.disabled = offlineSaving;
+          button.addEventListener("click", function () {
+            button.disabled = true;
+            offlineStore.remove(book.he).then(function () { renderOfflineBooks(); renderOfflineUsed(); refreshReaderOffline(); });
           });
-        });
-        row.appendChild(button);
+          row.appendChild(button);
+        } else {
+          unsaved += 1;
+          var label = el("label", "offline-book-name");
+          var box = offlinePicker.checkbox(book.he, name, offlineBookSize(book.he, offlineWithAll.checked));
+          box.disabled = offlineSaving;
+          label.appendChild(box);
+          label.appendChild(document.createTextNode(" " + name));
+          row.appendChild(label);
+          row.appendChild(el("span", "offline-book-state", aboutSize(offlineBookSize(book.he, offlineWithAll.checked))));
+        }
         offlineBooksEl.appendChild(row);
       });
+      offlineSelectAll.checked = unsaved > 0 && offlinePicker.items().length === unsaved;
+      offlineSelectAll.disabled = offlineSaving || !unsaved;
+      offlinePicker.render();
+    });
+  }
+
+  // Save these books one after another, `all` deciding what each takes, with the progress shown.
+  function saveOfflineBooks(books, all) {
+    if (offlineSaving || !books.length) return Promise.resolve();
+    offlineSaving = true;
+    offlineProgress.hidden = false;
+    renderOfflineBooks();
+    var items = books.map(function (book) {
+      return { id: book.he, label: book.label, save: function (onProgress) { return saveOfflineBook(book.he, all, onProgress); } };
+    });
+    return OfflineStore.saveEach(items, function (i, count, item, done, total) {
+      offlineProgress.textContent = t(locale, "offline.savingEach", { name: item.label, n: i + 1, count: count })
+        + (total ? " " + Math.round((done / total) * 100) + "%" : "");
+    }).then(function (result) {
+      offlineSaving = false;
+      offlineProgress.textContent = result.failed
+        ? t(locale, "offline.savedSome", { saved: result.saved, count: items.length })
+        : t(locale, "offline.savedEach", { count: result.saved });
+      offlinePicker.clear();
+      renderOfflineBooks();
+      renderOfflineUsed();
+      refreshReaderOffline();
     });
   }
 
@@ -663,6 +707,30 @@
     readerOfflineBtn.hidden = false;
     readerOfflineBtn.addEventListener("click", function () { saveReaderBook(readerOfflineBtn); });
     offlineWithAll.addEventListener("change", function () { renderOfflineBooks(); renderReaderOffline(); });
+    offlineSelectAll.addEventListener("change", function () {
+      offlineStore.units().then(function (units) {
+        offlineBookList.books.forEach(function (book) {
+          if (!units[book.he]) offlinePicker.set(book.he, offlineSelectAll.checked, offlineBookName(book), offlineBookSize(book.he, offlineWithAll.checked));
+        });
+        renderOfflineBooks();
+      });
+    });
+    document.getElementById("offline-save-selected").addEventListener("click", function () {
+      saveOfflineBooks(offlinePicker.items().map(function (item) { return { he: item.id, label: item.label }; }), offlineWithAll.checked);
+    });
+    // The ready bundle: every book with Rashi and the translations, the same as ticking them all.
+    document.getElementById("offline-bundle-save").addEventListener("click", function () {
+      if (offlineSaving) return;
+      offlineBooksBox.open = true;
+      Promise.all([loadOfflineBookList(), offlineStore.units()]).then(function (loaded) {
+        var books = loaded[0].books.filter(function (book) { return !loaded[1][book.he]; })
+          .map(function (book) { return { he: book.he, label: offlineBookName(book) }; });
+        return saveOfflineBooks(books, false);
+      }, function () {
+        offlineProgress.hidden = false;
+        offlineProgress.textContent = t(locale, "offline.booksNeedNetwork");
+      });
+    });
     offlineDeleteAll.addEventListener("click", function () {
       offlineStore.removeAll().then(function () { offlineCorpus = null; refreshOfflineSettings(); });
     });

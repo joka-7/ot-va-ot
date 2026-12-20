@@ -442,13 +442,22 @@
           <button type="button" class="copy" id="offline-save" data-i18n="offline.save">שמירה בטלפון</button>
           <button type="button" class="copy" id="offline-delete" data-i18n="offline.delete" hidden>מחיקה מהטלפון</button>
         </div>
+        <div class="offline-part">
+          <strong class="offline-part-title" id="offline-bundle-title">כל התנ״ך עם רש״י, תרגום ותרגום לאנגלית</strong>
+          <p class="offline-hint" data-i18n="offline.bundleHint">כל הספרים בלחיצה אחת, בלי שאר הפירושים. ההורדה לוקחת כמה דקות, וצריך להשאיר את הדף פתוח עד שהיא נגמרת.</p>
+          <button type="button" class="copy" id="offline-bundle-save" data-i18n="offline.bundleSave">הורדת הכל</button>
+        </div>
         <details class="offline-part offline-books-box" id="offline-books-box">
-          <summary class="offline-part-title" data-i18n="offline.books">ספר מסוים, עם רש״י ותרגום</summary>
-          <p class="offline-hint" data-i18n="offline.booksHint">כל ספר נשמר לבד, בלחיצה על "שמירה" לידו. ליד כל ספר כתוב כמה הוא תופס.</p>
+          <summary class="offline-part-title" data-i18n="offline.books">ספרים מסוימים, עם רש״י ותרגום</summary>
+          <p class="offline-hint" data-i18n="offline.booksHint">מסמנים ספר אחד או כמה, ולוחצים על "הורדת הנבחרים". ליד כל ספר כתוב כמה הוא תופס.</p>
           <label class="offline-check"><input type="checkbox" id="offline-with-all"> <span data-i18n="offline.withAll">לכלול גם את כל הפירושים והמדרשים</span></label>
-          <p class="offline-hint offline-sub" data-i18n="offline.withAllHint">הסימון לא מוריד כלום. הוא רק קובע מה יישמר כשלוחצים "שמירה" ליד ספר, והגדלים ברשימה משתנים בהתאם.</p>
+          <p class="offline-hint offline-sub" data-i18n="offline.withAllHint">הסימון לא מוריד כלום. הוא רק קובע מה יישמר כשמורידים ספרים, והגדלים ברשימה משתנים בהתאם.</p>
+          <label class="offline-check"><input type="checkbox" id="offline-select-all"> <span data-i18n="offline.selectAll">בחירת כל הספרים</span></label>
           <ul class="offline-books" id="offline-books"></ul>
+          <p class="offline-hint offline-selected" id="offline-selected" hidden></p>
+          <button type="button" class="copy" id="offline-save-selected" hidden></button>
         </details>
+        <p class="offline-hint" id="offline-progress" aria-live="polite" hidden></p>
         <div class="offline-part">
           <label class="offline-check"><input type="checkbox" id="offline-keep-ahead"> <span id="offline-keep-ahead-label">להוריד לבד את הלימוד של השבוע הזה והבא</span></label>
           <p class="offline-hint offline-sub" data-i18n="offline.keepAheadHint">כשזה מסומן, האתר מוריד את הפרקים האלה בכל פתיחה, בלי ללחוץ על כלום.</p>
