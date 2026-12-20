@@ -91,25 +91,35 @@
      *
      * @param {string} unit The unit's id, such as "bavli|ברכות".
      * @param {string[]} paths The API paths it needs.
-     * @param {{onProgress: function(number, number), signal: AbortSignal}=} options
+     * With `options.reuse`, an answer already in the cache is kept and not asked for again.
+     *
+     * @param {{onProgress: function(number, number), signal: AbortSignal, reuse: boolean}=} options
      * @return {Promise<{bytes: number, at: number}>}
      */
     function save(unit, paths, options) {
       options = options || {};
       var next = 0;
+      var asked = 0;
       var done = 0;
       var bytes = 0;
       var started = Date.now();
       return open().then(function (cache) {
+        function fetchPaced(path) {
+          // Paced: the n-th request asked waits until n / PER_SECOND seconds have passed.
+          asked += 1;
+          var due = started + (asked / PER_SECOND) * 1000;
+          return wait(Math.max(0, due - Date.now())).then(function () { return saveOne(cache, path, 0); });
+        }
         function worker() {
           if (next >= paths.length) return Promise.resolve();
           if (options.signal && options.signal.aborted) return Promise.reject(new Error("aborted"));
           var path = paths[next++];
-          // Paced: the n-th request waits until n / PER_SECOND seconds have passed.
-          var due = started + (next / PER_SECOND) * 1000;
-          return wait(Math.max(0, due - Date.now())).then(function () {
-            return saveOne(cache, path, 0);
-          }).then(function (size) {
+          var kept = options.reuse
+            ? cache.match(keyOf(path)).then(function (hit) {
+              return hit ? hit.text().then(function (text) { return text.length * 2; }) : fetchPaced(path);
+            })
+            : fetchPaced(path);
+          return kept.then(function (size) {
             bytes += size;
             done += 1;
             if (options.onProgress) options.onProgress(done, paths.length);
