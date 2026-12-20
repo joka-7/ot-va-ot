@@ -34,6 +34,7 @@ COVERED_BY = {
     "pasuk-leshem:text-lang": SETTINGS,
     "pasuk-leshem:show-numbers": SETTINGS,
     "pasuk-leshem:theme": SETTINGS,
+    "pasuk-leshem:text-size": SETTINGS,
     "pasuk-leshem:reader-commentaries": SETTINGS,
     "pasuk-leshem:reader-midrash": SETTINGS,
     "pasuk-leshem:reader-rashi": SETTINGS,

@@ -403,12 +403,20 @@ html:not([lang="he"]) .title { font-size: clamp(1.05rem, 4.6vw, 2.2rem); white-s
   pointer-events: none;
 }
 .install-hint { margin: .6rem 0 0; font-size: .85rem; color: var(--text-soft); }
+/* Two levels only: a section's title, then its rows' titles, each one size everywhere. */
 .settings-section-title {
   margin: 0 0 .6rem;
-  font-size: .85rem;
+  font-size: 1.05rem;
   font-weight: 700;
+  color: var(--text);
+}
+.settings-sub-title {
+  margin: .9rem 0 .35rem;
+  font-size: .85rem;
+  font-weight: 600;
   color: var(--text-soft);
 }
+.settings-section-title + .settings-sub-title { margin-top: 0; }
 /* Inside the dialog the lang switch sits on a light surface, not the
    header's colored background, so it needs its own readable palette rather
    than the white-on-color one above. */
@@ -670,9 +678,13 @@ html:not([lang="he"]) .title { font-size: clamp(1.05rem, 4.6vw, 2.2rem); white-s
 .badge-book { background: var(--accent-soft); color: var(--accent-text); font-weight: 700; }
 .badge-note { background: var(--first-bg); color: var(--first); }
 
+/* The reading text follows the settings' text size (app.js sets data-text-size on <html>). */
+:root { --read-scale: 1; }
+:root[data-text-size="small"] { --read-scale: .88; }
+:root[data-text-size="large"] { --read-scale: 1.2; }
 .verse {
   font-family: var(--font-verse-vocalized);
-  font-size: 1.25rem;
+  font-size: calc(1.25rem * var(--read-scale));
   line-height: 2;
   margin: 0;
   /* Cantillation sits high above the line; a little extra room stops it
@@ -714,7 +726,7 @@ mark.match { background: var(--name-bg);  color: var(--name);  font-weight: 700;
   border-inline-start: 3px solid var(--accent);
   border-radius: var(--radius-sm);
   font-family: var(--font-verse-vocalized);
-  font-size: 1.05rem;
+  font-size: calc(1.05rem * var(--read-scale));
   line-height: 1.85;
   color: var(--text);
 }
@@ -1508,7 +1520,7 @@ mark.match { background: var(--name-bg);  color: var(--name);  font-weight: 700;
 .text-lang-switch { display: inline-flex; margin: 0 0 .6rem; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
 .text-lang-btn { font: 500 .8rem var(--font); padding: .3rem .8rem; background: transparent; color: var(--text-soft); border: 0; cursor: pointer; }
 .text-lang-btn.active { background: var(--accent); color: var(--on-accent); }
-.card-translation { margin: .5rem 0 0; font-size: .92rem; line-height: 1.5; color: var(--text-soft); text-align: start; }
+.card-translation { margin: .5rem 0 0; font-size: calc(.92rem * var(--read-scale)); line-height: 1.5; color: var(--text-soft); text-align: start; }
 .card-translation-credit { display: block; margin-top: .2rem; font-size: .72rem; color: var(--text-faint); }
 
 /* .select-ai is a `.copy` too -- same pill, same 34px row, same spot in
@@ -1861,7 +1873,6 @@ mark.find-hit.current { background: color-mix(in srgb, var(--accent) 60%, transp
 .ai-chat-quote-actions .copy { font-size: .8rem; }
 
 /* Saving for use with no network: the settings list, and the one-time offer. */
-.offline-subtitle { margin: 1.1rem 0 .3rem; font-size: 1rem; }
 .offline-books-box { margin: .4rem 0; }
 .offline-books-box summary { cursor: pointer; padding: .25rem 0; }
 .offline-hint { margin: .35rem 0; font-size: .85rem; color: var(--text-soft); }
