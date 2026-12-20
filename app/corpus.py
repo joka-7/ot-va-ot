@@ -236,7 +236,6 @@ class Corpus:
         return candidate if candidate.book_index == verse.book_index else None
 
 
-@functools.lru_cache(maxsize=1)
 def _has_run(verse_words: tuple[str, ...], name_words: tuple[str, ...], inside: bool) -> bool:
     """True if ``name_words`` occur one after another in ``verse_words``.
 
@@ -253,6 +252,7 @@ def _has_run(verse_words: tuple[str, ...], name_words: tuple[str, ...], inside: 
     )
 
 
+@functools.lru_cache(maxsize=1)
 def load_corpus(path: Path | None = None) -> Corpus:
     """Load and index the corpus. Cached, so this only happens once per process."""
     with gzip.open(path or DATA_PATH, "rt", encoding="utf-8") as handle:
