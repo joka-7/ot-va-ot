@@ -359,15 +359,17 @@ html:not([lang="he"]) .title { font-size: clamp(1.05rem, 4.6vw, 2.2rem); white-s
 .settings-head h2 { margin: 0; font-family: var(--font-verse); font-size: 1.2rem; }
 .ai-chat-tools { display: flex; gap: .5rem; flex-wrap: wrap; margin-bottom: .6rem; }
 .ai-chat-saved { max-height: 50vh; overflow-y: auto; }
+/* Close: coloured and bold wherever it appears, so it is easy to find. */
 .dialog-close {
-  background: var(--surface-2);
-  border: 1px solid var(--line);
+  background: var(--accent);
+  border: 1px solid var(--accent);
   border-radius: 999px;
-  width: 32px;
-  height: 32px;
-  min-height: 32px;
-  font-size: .9rem;
-  color: var(--text-soft);
+  width: 34px;
+  height: 34px;
+  min-height: 34px;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--on-accent);
   cursor: pointer;
 }
 .settings-section + .settings-section {
@@ -1074,7 +1076,10 @@ mark.match { background: var(--name-bg);  color: var(--name);  font-weight: 700;
 .reader-head { display: flex; align-items: center; gap: .5rem; margin-bottom: .5rem; }
 .search-head:not([hidden]) { display: flex; align-items: center; gap: .5rem; margin: .6rem 0; }
 .search-title { margin: 0; flex: 1 1 auto; min-width: 0; font-size: 1.05rem; color: var(--accent-text); overflow-wrap: anywhere; }
-.reader-icons:not([hidden]) { display: flex; gap: .35rem; flex: 0 0 auto; margin-inline-start: auto; }
+.reader-icons:not([hidden]) { display: flex; gap: .25rem; flex: 0 0 auto; margin-inline-start: auto; }
+/* The reader's top icons are a little smaller, so the chapter name (e.g. בראשית א) keeps its room. */
+.reader-icons .ibtn { width: 38px; height: 38px; }
+.reader-icons .ibtn svg { width: 18px; height: 18px; }
 /* An icon button: the bookmark fills when the page is saved, the list carries a count. */
 .ibtn {
   position: relative;
@@ -1889,7 +1894,7 @@ mark.find-hit.current { background: color-mix(in srgb, var(--accent) 60%, transp
 .offline-dialog::backdrop { background: rgba(0, 0, 0, .35); }
 .offline-dialog-title { margin: 0 0 .4rem; font-size: 1.05rem; }
 .offline-dialog .offline-books { max-height: 50vh; }
-.offline-dialog-close { margin-top: .6rem; }
+.offline-dialog-close { margin-top: .6rem; background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 700; }
 .offline-books { list-style: none; margin: 0; padding: 0; max-height: 40vh; overflow-y: auto; }
 .offline-book { display: flex; align-items: center; gap: .5rem; padding: .25rem 0; }
 .offline-book-name { flex: 1; }
