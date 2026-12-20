@@ -26,7 +26,15 @@ from dataclasses import dataclass
 from typing import Any
 
 from .corpus import Corpus, Verse
-from .hebrew import first_last, has_hebrew, letter_positions, mark_end, normalize, word_spans
+from .hebrew import (
+    first_last,
+    has_hebrew,
+    letter_positions,
+    mark_end,
+    normalize,
+    word_spans,
+    words,
+)
 
 # Shapes returned to the client. Highlight is a span into the raw verse text
 # ({"start": int, "end": int, "kind": "first" | "last" | "name"}); Payload is
@@ -56,6 +64,8 @@ class Name:
     normalized: str
     first: str
     last: str
+    # The name's words, normalized; more than one for a name such as "בת שבע".
+    words: tuple[str, ...] = ()
 
     @classmethod
     def parse(cls, raw: str) -> Name:
@@ -63,7 +73,13 @@ class Name:
         if not has_hebrew(text):
             raise ValueError(f"'{raw}' does not contain Hebrew letters")
         first, last = first_last(text)
-        return cls(raw=text, normalized=normalize(text), first=first, last=last)
+        return cls(
+            raw=text,
+            normalized=normalize(text),
+            first=first,
+            last=last,
+            words=tuple(words(text)),
+        )
 
     def matches_letters(self, verse: Verse) -> bool:
         """True if the verse opens and closes with this name's letters."""
@@ -89,6 +105,8 @@ def letter_highlights(verse: Verse) -> list[Highlight]:
 
 def name_highlights(verse: Verse, name: Name) -> list[Highlight]:
     """Highlight every occurrence of the name inside the verse."""
+    if len(name.words) > 1:
+        return phrase_highlights(verse, name.words)
     highlights: list[Highlight] = []
     for word in word_spans(verse.text):
         span = word.span_of(name.normalized)
@@ -96,6 +114,23 @@ def name_highlights(verse: Verse, name: Name) -> list[Highlight]:
             start, raw_end = span
             highlights.append(
                 {"start": start, "end": mark_end(verse.text, raw_end - 1), "kind": "name"}
+            )
+    return highlights
+
+
+def phrase_highlights(verse: Verse, name_words: tuple[str, ...]) -> list[Highlight]:
+    """Highlight each run of verse words that holds a several-word name, word by word."""
+    spans = word_spans(verse.text)
+    highlights: list[Highlight] = []
+    for start in range(len(spans) - len(name_words) + 1):
+        run = spans[start : start + len(name_words)]
+        found = [word.span_of(wanted) for word, wanted in zip(run, name_words, strict=True)]
+        spans_found = [span for span in found if span is not None]
+        if len(spans_found) < len(name_words):
+            continue
+        for begin, raw_end in spans_found:
+            highlights.append(
+                {"start": begin, "end": mark_end(verse.text, raw_end - 1), "kind": "name"}
             )
     return highlights
 
@@ -132,8 +167,12 @@ def serialize(verse: Verse, highlights: list[Highlight] | None = None) -> Payloa
 def search_name(corpus: Corpus, name: Name, limit: int) -> Payload:
     """Run all single-name searches for one name."""
     letter_ids = corpus.letter_matches(name.first, name.last)
-    exact_ids = corpus.exact_word_matches(name.normalized)
-    partial_ids = corpus.partial_word_matches(name.normalized)
+    if len(name.words) > 1:
+        exact_ids = corpus.phrase_matches(name.words, partial=False)
+        partial_ids = corpus.phrase_matches(name.words, partial=True)
+    else:
+        exact_ids = corpus.exact_word_matches(name.normalized)
+        partial_ids = corpus.partial_word_matches(name.normalized)
 
     def group(ids: list[int], highlighter: Callable[[Verse], list[Highlight]]) -> Payload:
         """A result group: the verses shown, plus how many exist in total."""
