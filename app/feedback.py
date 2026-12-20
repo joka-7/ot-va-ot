@@ -44,7 +44,8 @@ class FeedbackReport(BaseModel):
 
     kind: Literal["bug", "idea", "question"]
     message: str = Field(min_length=5, max_length=2000)
-    # No longer asked for, and never put in the public issue; still accepted so an older cached page can send.
+    # No longer asked for and never put in the public issue;
+    # still accepted so an older cached page can send.
     contact: str = Field(default="", max_length=200)
     website: str = Field(default="", max_length=200)  # a field people never see; a bot fills it
 
