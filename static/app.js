@@ -412,7 +412,7 @@
   // whole Tanakh, with its size: the text (all of search, and reading), Rashi, each targum, the
   // English, and every other commentary on a row of its own. The ones ticked are saved by one
   // button. The reader's "save on this device" opens the same rows for the book it shows. Each
-  // choice is kept as the API's own answers, one a chapter; a second visit offers once to save the text.
+  // choice is kept as the API's own answers, one a chapter; the first visit offers once to save the text.
   var OFFLINE_OFFER_KEY = "pasuk-leshem:offline-offer";
   var OFFLINE_MAIN_PARTS = ["text", "rashi", "onkelos", "targum-jonathan", "english"];
   var OFFLINE_SIZES_FILE = "/offline/sizes.json";
@@ -452,11 +452,12 @@
     return bytes ? t(locale, "offline.about", { size: OfflineStore.formatMb(bytes) }) : "";
   }
 
-  // A part's name: the text, Rashi and the English by their own label, a commentary by its name.
+  // A part's name in the page's language: the text, Rashi and the English by their own label, a
+  // commentary by the name sizes.json gives it (so it shows before the server answers).
   function offlinePartName(part) {
     if (part === "text" || part === "rashi" || part === "english") return t(locale, "offline.part." + part);
-    var listed = offlineBookList && (offlineBookList.commentaries || []).filter(function (c) { return c.id === part; })[0];
-    return listed ? (locale === "he" ? listed.he : listed[locale] || listed.en) : part;
+    var sized = offlineSizes && offlineSizes.parts[part];
+    return sized && sized.name ? sized.name[locale] || sized.name.he : part;
   }
 
   // What a part takes: for the whole Tanakh, or for one book.
@@ -598,7 +599,6 @@
       offlineSaved(),
       offlineStore.units(),
       loadOfflineSizes().catch(function () { return null; }),
-      loadOfflineBookList().catch(function () { return null; }),
     ]).then(function (loaded) {
       renderOfflineSettings(loaded[0], loaded[1]);
       renderOfflineDialog(loaded[1]);
@@ -623,21 +623,12 @@
     else offlineDialog.removeAttribute("open");
   }
 
-  // On the second visit, once: offer to save the text. A choice either way ends it.
+  // On the first visit only: offer to save the text. It is never shown again, answered or not.
   function maybeOfferOffline() {
-    if (!navigator.onLine) return;
-    var seen = localStorage.getItem(OFFLINE_OFFER_KEY);
-    if (seen === "done") return;
-    if (!seen) {
-      localStorage.setItem(OFFLINE_OFFER_KEY, "1");
-      return;
-    }
+    if (!navigator.onLine || localStorage.getItem(OFFLINE_OFFER_KEY)) return;
+    localStorage.setItem(OFFLINE_OFFER_KEY, "done");
     offlineSaved().then(function (saved) {
-      if (saved) {
-        localStorage.setItem(OFFLINE_OFFER_KEY, "done");
-        return;
-      }
-      offlineOffer.hidden = false;
+      if (!saved) offlineOffer.hidden = false;
     });
   }
 

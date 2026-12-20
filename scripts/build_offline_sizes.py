@@ -6,12 +6,14 @@ needs them without asking the server. They are measured from the data files the 
 as the UTF-8 size of the text (close to what the saved answers take), rounded to the kilobyte:
 
     {"text": bytes, "ahead": bytes,
-     "parts": {"<part>": {"bytes": total, "books": {"<Hebrew name>": bytes}}}}
+     "parts": {"<part>": {"bytes": total, "books": {"<Hebrew name>": bytes},
+                          "name": {"he": ..., "en": ..., "fr": ...}}}}
 
 ``text`` is ``static/offline/tanakh.json``. A part is one kind of content, saved for the whole
 Tanakh or for one book: "rashi" is each chapter as the reader asks for it (the verses with Rashi),
 "english" its English translation, and every other part a commentary by its id (the targums
-first), from ``data/<id>.zip``. A book a part has nothing on is left out of its ``books``.
+first), from ``data/<id>.zip``, with its name in each language so the page can name it before
+the server answers. A book a part has nothing on is left out of its ``books``.
 ``ahead`` is the most the coming days download when kept ready: the largest Torah file in
 ``static/chapters/`` (the run reads those first) and ``AHEAD_CHAPTERS`` average chapters.
 
@@ -72,6 +74,8 @@ def sizes(
         parts[commentary.id] = _part(
             {b["he"]: members.get(f"{b['en']}.json", 0) for b in dataset["books"]}
         )
+        name = {"he": commentary.he, "en": commentary.en, "fr": commentary.fr}
+        parts[commentary.id]["name"] = name
     count = sum(len(book["chapters"]) for book in dataset["books"])
     ahead = round(shipped_bytes + sum(chapters.values()) * AHEAD_CHAPTERS // count, -3)
     return {"text": round(text_bytes, -3), "ahead": ahead, "parts": parts}

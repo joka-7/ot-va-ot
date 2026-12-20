@@ -79,7 +79,7 @@ the same rows for the book it shows. Every choice shows its size before it is ta
 (`python -m scripts.build_offline_sizes`; `tests/test_offline_engine.py` checks it is current). A saved book is the
 API's own answers, one a chapter, kept under the request in the same cache by
 `static/offline-store.js` (shared with shas-radar and helech-va-ruach: six requests a second, a 404
-skipped, a 429 or gateway error retried), and answered from there when the API can't be reached. On a second visit the page offers once, in a bar above the
+skipped, a 429 or gateway error retried), and answered from there when the API can't be reached. On the first visit the page offers once, in a bar above the
 search, to save the text. Once the text is saved and the API can't be
 reached, `static/offline.js` answers `/api/search`, `/api/phrase` (Hebrew),
 `/api/chapter` and `/api/books` from it in the server's own shapes, so name search, text search
