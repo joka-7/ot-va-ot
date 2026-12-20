@@ -62,7 +62,7 @@ COVERED_BY = {
     "ot-va-ot:tour-seen": MARKS,
     "pasuk-leshem:installed": MARKS,
     "pasuk-leshem": SAVED,
-    "pasuk-leshem-shell-v1": OFFLINE,
+    "pasuk-leshem-shell-v2": OFFLINE,
     "kavanu-return": RETURN,
 }
 

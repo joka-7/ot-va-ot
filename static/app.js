@@ -356,8 +356,71 @@
       .then(function () { feedbackSend.disabled = false; });
   });
 
+  // --- The Tanakh on the device ------------------------------------------------
+  // With no network, or no server after the wake budget, a search, a chapter or the book list is
+  // answered here from offline/tanakh.json (scripts/build_offline.py) by offline.js, in the
+  // server's own shapes. The service worker keeps the file, so one visit puts it on the device.
+  // A Torah chapter comes from its shipped file first, which has Rashi; elsewhere the device has
+  // only the verses. Commentaries, the English translation and the AI stay on the server.
+  var OFFLINE_PATHS = /^\/api\/(search|phrase|chapter|books)(\?|$)/;
+  var offlineCorpus = null;
+
+  function loadOfflineCorpus() {
+    if (!offlineCorpus) {
+      offlineCorpus = fetch("/offline/tanakh.json").then(function (response) {
+        if (!response.ok || !window.OfflineTanakh) throw new Error("no offline Tanakh");
+        return response.json();
+      }).then(function (data) { return new window.OfflineTanakh.Corpus(data); });
+      offlineCorpus.catch(function () { offlineCorpus = null; }); // tried again next time
+    }
+    return offlineCorpus;
+  }
+
+  function jsonResponse(status, body) {
+    return new Response(JSON.stringify(body), { status: status, headers: { "Content-Type": "application/json" } });
+  }
+
+  function shippedChapter(path) {
+    var params = new URL(path, location.href).searchParams;
+    var english = STATIC_CHAPTER_BOOKS[params.get("book") || ""];
+    if (!english) return Promise.reject(new Error("no chapter file"));
+    return loadShippedBook(english).then(function (book) {
+      var page = book[params.get("chapter") || ""];
+      if (!page) throw new Error("no such chapter in the file");
+      return jsonResponse(200, page);
+    });
+  }
+
+  // The device's answer to an API path, or null where it has none.
+  function offlineAnswer(path, options) {
+    if ((options.method || "GET") !== "GET" || !OFFLINE_PATHS.test(path)) return Promise.resolve(null);
+    var shipped = path.indexOf("/api/chapter?") === 0 ? shippedChapter(path) : Promise.reject(new Error("not a chapter"));
+    return shipped.catch(function () {
+      return loadOfflineCorpus().then(function (corpus) {
+        if (options.signal && options.signal.aborted) throw new DOMException("aborted", "AbortError");
+        var answer = window.OfflineTanakh.answer(corpus, path);
+        // A search answered here says so, so the page can tell the reader why commentaries are missing.
+        if (answer && answer.status === 200 && /^\/api\/(search|phrase)/.test(path)) answer.body.offline = true;
+        return answer ? jsonResponse(answer.status, answer.body) : null;
+      }, function () { return null; });
+    });
+  }
+
   function apiFetch(path, options) {
     options = options || {};
+    return networkFetch(path, options).then(function (response) {
+      if (GATEWAY_STATUSES.indexOf(response.status) === -1) return response;
+      return offlineAnswer(path, options).then(function (local) { return local || response; });
+    }, function (error) {
+      if (error && error.name === "AbortError") throw error;
+      return offlineAnswer(path, options).then(function (local) {
+        if (local) return local;
+        throw error;
+      });
+    });
+  }
+
+  function networkFetch(path, options) {
     // With no connection at all there is no server to wake: fail now rather than retry.
     if (navigator.onLine === false && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
       return Promise.reject(new Error("offline"));
@@ -2276,6 +2339,7 @@
         lastSearchAnyOrder = anyOrder;
         lastSearchLang = data.query && data.query.lang === "en" ? "en" : "he";
         render(data);
+        if (data.offline) results.insertBefore(notice(t(locale, "offline.title"), t(locale, "offline.search"), "empty"), results.firstChild);
         rememberRecentSearch();
         syncSearchSaveButton();
         results.scrollIntoView({ behavior: "smooth", block: "start" });

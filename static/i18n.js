@@ -413,6 +413,8 @@ var I18N = (function () {
       "count.showingOf": "מציג {shown} מתוך {totalPhrase}",
       "pair.matches": { one: "התאמה אחת", other: "{n} התאמות" },
 
+      "offline.title": "אין חיבור. ",
+      "offline.search": "החיפוש נעשה בטלפון, בתנ״ך בלבד, בלי רש״י ופירושים.",
       "error.title": "שגיאה",
       "error.generic": "החיפוש נכשל",
       "error.code.empty": "לא הוזן שם לחיפוש",
@@ -851,6 +853,8 @@ var I18N = (function () {
       "count.showingOf": "Showing {shown} of {totalPhrase}",
       "pair.matches": { one: "1 match", other: "{n} matches" },
 
+      "offline.title": "No connection. ",
+      "offline.search": "This search ran on your device, in the Tanakh only, without Rashi or commentaries.",
       "error.title": "Error",
       "error.generic": "Search failed",
       "error.code.empty": "Enter a name to search",
@@ -1289,6 +1293,8 @@ var I18N = (function () {
       "count.showingOf": "Affichage de {shown} sur {totalPhrase}",
       "pair.matches": { one: "1 correspondance", other: "{n} correspondances" },
 
+      "offline.title": "Pas de connexion. ",
+      "offline.search": "Cette recherche a été faite sur votre appareil, dans le Tanakh seul, sans Rachi ni commentaires.",
       "error.title": "Erreur",
       "error.generic": "La recherche a échoué",
       "error.code.empty": "Saisissez un prénom à rechercher",

@@ -98,6 +98,7 @@ ot-va-ot/
 │   ├── build_daily.py                # Write `static/daily.json`: what each daily Tanakh cycle reads on each date.
 │   ├── build_dataset.py              # Build the local Tanakh dataset used by the app.
 │   ├── build_midrashim.py            # Build the midrashim the reader shows under a verse of the Torah but never…
+│   ├── build_offline.py              # Write `static/offline/tanakh.json`: the whole Tanakh, for reading and…
 │   ├── build_parashot.py             # Build `data/parashot.json`: where each of the 54 weekly portions starts and…
 │   ├── build_tanakh_english.py       # Build the English translation of the Tanakh, `data/tanakh.en.zip`.
 │   ├── build_weeks.py                # Write `static/weeks.json`: the weekly portion's plan for every week the page…
@@ -126,6 +127,8 @@ ot-va-ot/
 │   │   ├── apple-touch-icon.png
 │   │   ├── icon-192.png
 │   │   └── icon-512.png
+│   ├── offline/
+│   │   └── tanakh.json
 │   ├── tour/
 │   │   ├── 1.webp
 │   │   ├── 2.webp
@@ -145,6 +148,7 @@ ot-va-ot/
 │   ├── i18n.js
 │   ├── index.html
 │   ├── manifest.json
+│   ├── offline.js
 │   ├── privacy.html
 │   ├── styles.css
 │   ├── sw.js
@@ -152,6 +156,7 @@ ot-va-ot/
 │   └── weeks.json
 ├── tests/
 │   ├── conftest.py                   # Test configuration, set before app.main is imported (it reads the environment…
+│   ├── offline_harness.js
 │   ├── test_ai.py                    # Tests for app/ai.py and POST /api/chat/prompt: the server only builds the…
 │   ├── test_build_chapters.py        # Tests for scripts/build_chapters.py: the Torah chapters shipped with the page.
 │   ├── test_build_commentaries.py    # Tests for scripts/build_commentaries.py, on synthetic data (no network).
@@ -165,6 +170,7 @@ ot-va-ot/
 │   ├── test_english_search.py        # Tests for app/english_search.py and /api/phrase?lang=en, on a small archive…
 │   ├── test_feedback.py              # Tests for app/feedback.py and POST /api/feedback.
 │   ├── test_hebrew.py                # Tests for the Hebrew normalization primitives.
+│   ├── test_offline_engine.py        # Static/offline.js answers four API calls on the device
 │   ├── test_parasha.py               # Tests for app/parasha.py and /api/parasha: the weekly portion cut into seven…
 │   ├── test_phrase.py                # Tests for free-text word and phrase search.
 │   ├── test_privacy_page.py          # Tests for static/privacy.html: it names every kind of data the app keeps in…

@@ -20,7 +20,7 @@
  * The API is deliberately excluded: a search result is not the app, and a stale
  * one would be worse than an honest error.
  */
-var CACHE = "pasuk-leshem-shell-v1";
+var CACHE = "pasuk-leshem-shell-v2";
 
 // Enough to render the page and have it ask for data. The font files and icons are
 // not listed -- they get cached opportunistically below if and when they are used.
@@ -30,6 +30,7 @@ var SHELL = [
   "/config.js",
   "/i18n.js",
   "/drive-sync.js",
+  "/offline.js",
   "/app.js",
   "/styles.css",
   "/fonts/fonts.css",
@@ -37,6 +38,9 @@ var SHELL = [
   "/manifest.json",
   "/weeks.json",
   "/daily.json",
+  // The whole Tanakh, about 1.3 MB compressed: what lets search and reading work with no
+  // network (static/offline.js). Kept like the shell, so one visit puts it on the device.
+  "/offline/tanakh.json",
 ];
 
 self.addEventListener("install", function (event) {

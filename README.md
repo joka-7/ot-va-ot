@@ -62,8 +62,19 @@ offers to add it to the home screen, where it opens full-screen with its own
 icon rather than in a browser tab. The settings (⚙) hold a full-width "התקנה" button for it, hidden once the app already runs installed. The service worker keeps a copy of the app
 shell, so the icon paints the UI straight away — even before the API has
 answered, which on a sleeping free-tier host is the difference between a usable
-screen and a blank one. It does not work offline beyond that shell: every
-search is a live API call against a corpus that only exists on the server.
+screen and a blank one.
+
+### With no connection
+
+The worker also keeps `static/offline/tanakh.json`, every verse with its niqqud and cantillation
+(5.2 MB, about 1.3 MB gzipped; no Rashi or commentaries), built by `python -m scripts.build_offline`.
+When the API can't be reached, `static/offline.js` answers `/api/search`, `/api/phrase` (Hebrew),
+`/api/chapter` and `/api/books` from it in the server's own shapes, so name search, text search
+and reading keep working with no network. A Torah chapter still comes from `static/chapters/`, with
+Rashi. A search answered on the device says so above its results. Commentaries, the English
+translation and the AI stay on the server.
+`tests/test_offline_engine.py` sends the same requests to the app and to `offline.js` under Node
+and fails if the answers differ.
 
 ## How the Tanakh is packaged and loaded
 
