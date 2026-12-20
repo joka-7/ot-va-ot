@@ -406,10 +406,136 @@
     return window.caches ? window.caches.delete(OFFLINE_CACHE) : Promise.resolve(false);
   }
 
+  // --- Saving for use with no network ------------------------------------------
+  // Nothing is saved without the visitor's tap. The settings list what can be saved, with sizes and
+  // a delete: the Tanakh's text (all of search, and reading without Rashi), and each book with
+  // Rashi, the English translation and the targum (optionally every commentary too), kept as the
+  // API's own answers, one a chapter. The reader can save the book it shows, and a second visit
+  // offers once to save the text.
+  var OFFLINE_INDEX = "/offline/index.json"; // which books are saved, with what and how big
+  var OFFLINE_TARGUMS = ["onkelos", "targum-jonathan"];
+  var OFFLINE_OFFER_KEY = "pasuk-leshem:offline-offer";
   var offlineSection = document.getElementById("offline-section");
   var offlineStatus = document.getElementById("offline-status");
   var offlineSave = document.getElementById("offline-save");
   var offlineDelete = document.getElementById("offline-delete");
+  var offlineBooksEl = document.getElementById("offline-books");
+  var offlineWithAll = document.getElementById("offline-with-all");
+  var offlineUsed = document.getElementById("offline-used");
+  var offlineDeleteAll = document.getElementById("offline-delete-all");
+  var offlineOffer = document.getElementById("offline-offer");
+  var offlineBookBusy = {}; // book -> true while it is being saved
+  var offlineBookList = null; // GET /api/books, once loaded for the list
+
+  function formatMb(bytes) {
+    return (bytes / 1048576).toFixed(bytes < 1048576 ? 2 : 1) + " MB";
+  }
+
+  function readOfflineIndex() {
+    return offlineCacheOpen().then(function (cache) { return cache.match(OFFLINE_INDEX); })
+      .then(function (hit) { return hit ? hit.json() : { books: {} }; })
+      .catch(function () { return { books: {} }; });
+  }
+
+  function writeOfflineIndex(index) {
+    return offlineCacheOpen().then(function (cache) {
+      return cache.put(OFFLINE_INDEX, new Response(JSON.stringify(index), { headers: { "Content-Type": "application/json" } }));
+    });
+  }
+
+  function askToKeepStorage() {
+    if (navigator.storage && navigator.storage.persist) return navigator.storage.persist().catch(function () {});
+    return Promise.resolve();
+  }
+
+  // Save one answer of the API under its key; resolves to its size in bytes.
+  function saveAnswer(cache, path) {
+    return networkFetch(path, {}).then(function (response) {
+      if (!response.ok) throw new Error(path + " " + response.status);
+      return response.text();
+    }).then(function (text) {
+      return cache.put(storedKey(path), new Response(text, { headers: { "Content-Type": "application/json" } }))
+        .then(function () { return text.length * 2; }); // UTF-16 in memory: a fair upper bound
+    });
+  }
+
+  // Every answer a book needs to be read with no network: each chapter (with Rashi), its English,
+  // the targum, and with `all` every commentary and midrash the server offers.
+  function offlineBookPaths(books, bookHe, all) {
+    var book = books.books.filter(function (b) { return b.he === bookHe; })[0];
+    if (!book) return [];
+    var ids = all
+      ? (books.commentaries || []).map(function (c) { return c.id; })
+      : (books.commentaries || []).map(function (c) { return c.id; }).filter(function (id) { return OFFLINE_TARGUMS.indexOf(id) !== -1; });
+    var paths = [];
+    for (var chapter = 1; chapter <= book.chapters; chapter++) {
+      var base = { book: bookHe, chapter: String(chapter) };
+      paths.push("/api/chapter?" + new URLSearchParams(base));
+      paths.push("/api/chapter/translation?" + new URLSearchParams(base));
+      ids.forEach(function (id) {
+        paths.push("/api/commentary?" + new URLSearchParams({ book: bookHe, chapter: String(chapter), commentary: id }));
+      });
+    }
+    return paths;
+  }
+
+  function loadOfflineBookList() {
+    if (offlineBookList) return Promise.resolve(offlineBookList);
+    return networkFetch("/api/books", {}).then(function (response) {
+      if (!response.ok) throw new Error("books " + response.status);
+      return response.json();
+    }).then(function (books) { offlineBookList = books; return books; });
+  }
+
+  // Save a whole book, four requests at a time. `progress(done, total)` is told as it goes.
+  function saveOfflineBook(bookHe, all, progress) {
+    offlineBookBusy[bookHe] = true;
+    return Promise.all([loadOfflineBookList(), offlineCacheOpen()]).then(function (loaded) {
+      var books = loaded[0];
+      var cache = loaded[1];
+      var paths = ["/api/books"].concat(offlineBookPaths(books, bookHe, all));
+      var next = 0;
+      var done = 0;
+      var bytes = 0;
+      function worker() {
+        if (next >= paths.length) return Promise.resolve();
+        var path = paths[next++];
+        return saveAnswer(cache, path).then(function (size) {
+          bytes += size;
+          done += 1;
+          if (progress) progress(done, paths.length);
+          return worker();
+        });
+      }
+      return Promise.all([worker(), worker(), worker(), worker()]).then(function () {
+        return readOfflineIndex().then(function (index) {
+          index.books[bookHe] = { keys: paths.slice(1).map(storedKey), bytes: bytes, all: Boolean(all), at: Date.now() };
+          return writeOfflineIndex(index);
+        });
+      });
+    }).then(askToKeepStorage).then(function () {
+      delete offlineBookBusy[bookHe];
+    }, function (error) {
+      delete offlineBookBusy[bookHe];
+      throw error;
+    });
+  }
+
+  function deleteOfflineBook(bookHe) {
+    return Promise.all([readOfflineIndex(), offlineCacheOpen()]).then(function (loaded) {
+      var index = loaded[0];
+      var cache = loaded[1];
+      var entry = index.books[bookHe];
+      if (!entry) return null;
+      delete index.books[bookHe];
+      return Promise.all(entry.keys.map(function (key) { return cache.delete(key); }))
+        .then(function () { return writeOfflineIndex(index); });
+    });
+  }
+
+  function bookName(book) {
+    return locale === "he" ? book.he : book[locale] || book.en;
+  }
 
   function showOfflineState(key, saved) {
     offlineStatus.setAttribute("data-i18n", key);
@@ -418,19 +544,140 @@
     offlineDelete.hidden = !saved;
   }
 
+  function renderOfflineUsed() {
+    if (!navigator.storage || !navigator.storage.estimate) return;
+    navigator.storage.estimate().then(function (estimate) {
+      offlineUsed.hidden = false;
+      offlineUsed.textContent = t(locale, "offline.used", { size: formatMb(estimate.usage || 0) });
+    }).catch(function () {});
+  }
+
+  // One row a book: its name, what is saved, and a button to save it or delete it.
+  function renderOfflineBooks() {
+    if (!offlineBookList) return;
+    readOfflineIndex().then(function (index) {
+      offlineBooksEl.innerHTML = "";
+      offlineBookList.books.forEach(function (book) {
+        var row = el("li", "offline-book");
+        var saved = index.books[book.he];
+        row.appendChild(el("span", "offline-book-name", bookName(book)));
+        var state = el("span", "offline-book-state", saved ? formatMb(saved.bytes) : "");
+        row.appendChild(state);
+        var button = el("button", "copy", t(locale, saved ? "offline.bookDelete" : "offline.bookSave"));
+        button.type = "button";
+        if (offlineBookBusy[book.he]) button.disabled = true;
+        button.addEventListener("click", function () {
+          button.disabled = true;
+          if (saved) {
+            deleteOfflineBook(book.he).then(function () { renderOfflineBooks(); renderOfflineUsed(); });
+            return;
+          }
+          saveOfflineBook(book.he, offlineWithAll.checked, function (done, total) {
+            state.textContent = t(locale, "offline.bookSaving", { done: done, total: total });
+          }).then(function () { renderOfflineBooks(); renderOfflineUsed(); }, function () {
+            state.textContent = t(locale, "offline.failed");
+            button.disabled = false;
+          });
+        });
+        row.appendChild(button);
+        offlineBooksEl.appendChild(row);
+      });
+    });
+  }
+
+  var offlineBooksBox = document.getElementById("offline-books-box");
+  var readerOfflineBtn = document.getElementById("reader-offline");
+
+  function refreshOfflineSettings() {
+    offlineSaved().then(function (saved) { showOfflineState(saved ? "offline.saved" : "offline.notSaved", saved); });
+    renderOfflineUsed();
+    if (offlineBooksBox.open) loadOfflineBooks();
+  }
+
+  // The book list asks the server, so it is loaded only when the visitor opens it.
+  function loadOfflineBooks() {
+    loadOfflineBookList().then(renderOfflineBooks, function () {
+      offlineBooksEl.innerHTML = "";
+      offlineBooksEl.appendChild(el("li", "offline-book", t(locale, "offline.booksNeedNetwork")));
+    });
+  }
+
+  function saveTextFromSettings() {
+    offlineSave.disabled = true;
+    showOfflineState("offline.saving", false);
+    return saveOfflineTanakh()
+      .then(function () { showOfflineState("offline.saved", true); renderOfflineUsed(); }, function () { showOfflineState("offline.failed", false); })
+      .then(function () { offlineSave.disabled = false; });
+  }
+
+  // The reader's own button: save the book it shows, with what the settings choose.
+  function saveReaderBook(button) {
+    if (!readerData) return;
+    var bookHe = readerData.book.he;
+    var name = bookName(readerData.book);
+    readOfflineIndex().then(function (index) {
+      if (index.books[bookHe]) {
+        toast(t(locale, "offline.readerAlready", { book: name }), 3500);
+        return null;
+      }
+      button.disabled = true;
+      toast(t(locale, "offline.readerSaving", { book: name }), 3500);
+      return saveOfflineBook(bookHe, offlineWithAll.checked, null).then(function () {
+        toast(t(locale, "offline.readerSaved", { book: name }), 3500);
+      }, function () {
+        toast(t(locale, "offline.failed"), 3500);
+      }).then(function () { button.disabled = false; });
+    });
+  }
+
+  // On the second visit, once: offer to save the text. A choice either way ends it.
+  function maybeOfferOffline() {
+    if (!navigator.onLine) return;
+    var seen = localStorage.getItem(OFFLINE_OFFER_KEY);
+    if (seen === "done") return;
+    if (!seen) {
+      localStorage.setItem(OFFLINE_OFFER_KEY, "1");
+      return;
+    }
+    offlineSaved().then(function (saved) {
+      if (saved) {
+        localStorage.setItem(OFFLINE_OFFER_KEY, "done");
+        return;
+      }
+      offlineOffer.hidden = false;
+    });
+  }
+
   if (window.caches && window.OfflineTanakh) {
     offlineSection.hidden = false;
-    offlineSaved().then(function (saved) { showOfflineState(saved ? "offline.saved" : "offline.notSaved", saved); });
-    offlineSave.addEventListener("click", function () {
-      offlineSave.disabled = true;
-      showOfflineState("offline.saving", false);
-      saveOfflineTanakh()
-        .then(function () { showOfflineState("offline.saved", true); }, function () { showOfflineState("offline.failed", false); })
-        .then(function () { offlineSave.disabled = false; });
-    });
+    refreshOfflineSettings();
+    offlineSave.addEventListener("click", saveTextFromSettings);
     offlineDelete.addEventListener("click", function () {
-      deleteOfflineTanakh().then(function () { showOfflineState("offline.notSaved", false); });
+      offlineCacheOpen().then(function (cache) { return cache.delete(OFFLINE_FILE); }).then(function () {
+        offlineCorpus = null;
+        showOfflineState("offline.notSaved", false);
+        renderOfflineUsed();
+      });
     });
+    offlineBooksBox.addEventListener("toggle", function () { if (offlineBooksBox.open) loadOfflineBooks(); });
+    readerOfflineBtn.hidden = false;
+    readerOfflineBtn.addEventListener("click", function () { saveReaderBook(readerOfflineBtn); });
+    offlineDeleteAll.addEventListener("click", function () {
+      deleteOfflineTanakh().then(refreshOfflineSettings);
+    });
+    document.getElementById("offline-offer-save").addEventListener("click", function () {
+      offlineOffer.hidden = true;
+      localStorage.setItem(OFFLINE_OFFER_KEY, "done");
+      saveOfflineTanakh().then(function () {
+        toast(t(locale, "offline.saved"), 3500);
+        refreshOfflineSettings();
+      }, function () { toast(t(locale, "offline.failed"), 3500); });
+    });
+    document.getElementById("offline-offer-later").addEventListener("click", function () {
+      offlineOffer.hidden = true;
+      localStorage.setItem(OFFLINE_OFFER_KEY, "done");
+    });
+    try { maybeOfferOffline(); } catch (err) { /* no localStorage: no offer */ }
   }
 
   function jsonResponse(status, body) {
@@ -448,9 +695,41 @@
     });
   }
 
+  // Where a saved API answer is kept: its path with the query in a fixed order, so the same request
+  // finds it however the page built the query.
+  function storedKey(path) {
+    var url = new URL(path, location.href);
+    var params = Array.from(url.searchParams.entries()).sort(function (a, b) {
+      return a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0;
+    });
+    return "/offline" + url.pathname + "?" + new URLSearchParams(params).toString();
+  }
+
+  // An answer saved with a book (see saveOfflineBook). A commentary asked for in English falls back
+  // to the Hebrew one saved, as the server does for a book it has no English for.
+  function storedAnswer(path) {
+    return offlineCacheOpen().then(function (cache) {
+      return cache.match(storedKey(path)).then(function (hit) {
+        if (hit || path.indexOf("/api/commentary?") !== 0) return hit || null;
+        var url = new URL(path, location.href);
+        if (url.searchParams.get("lang") !== "en") return null;
+        url.searchParams.delete("lang");
+        return cache.match(storedKey(url.pathname + url.search)).then(function (he) { return he || null; });
+      });
+    }).catch(function () { return null; });
+  }
+
   // The device's answer to an API path, or null where it has none.
   function offlineAnswer(path, options) {
-    if ((options.method || "GET") !== "GET" || !OFFLINE_PATHS.test(path)) return Promise.resolve(null);
+    if ((options.method || "GET") !== "GET" || path.indexOf("/api/") !== 0) return Promise.resolve(null);
+    return storedAnswer(path).then(function (stored) {
+      if (stored) return stored;
+      if (!OFFLINE_PATHS.test(path)) return null;
+      return engineAnswer(path, options);
+    });
+  }
+
+  function engineAnswer(path, options) {
     var shipped = path.indexOf("/api/chapter?") === 0 ? shippedChapter(path) : Promise.reject(new Error("not a chapter"));
     return shipped.catch(function () {
       return loadOfflineCorpus().then(function (corpus) {

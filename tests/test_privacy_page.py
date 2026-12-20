@@ -61,6 +61,7 @@ COVERED_BY = {
     "pasuk-leshem:recent-limit": MARKS,
     "ot-va-ot:tour-seen": MARKS,
     "pasuk-leshem:installed": MARKS,
+    "pasuk-leshem:offline-offer": MARKS,
     "pasuk-leshem": SAVED,
     "pasuk-leshem-shell-v2": OFFLINE,
     "ot-va-ot-offline-v1": OFFLINE,

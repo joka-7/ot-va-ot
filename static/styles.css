@@ -1859,3 +1859,15 @@ mark.find-hit.current { background: color-mix(in srgb, var(--accent) 60%, transp
 .ai-chat-quote-open .ai-chat-quote-text { display: block; max-height: 12rem; overflow: auto; }
 .ai-chat-quote-actions { display: flex; gap: .4rem; margin-top: .4rem; }
 .ai-chat-quote-actions .copy { font-size: .8rem; }
+
+/* Saving for use with no network: the settings list, and the one-time offer. */
+.offline-books-box { margin: .6rem 0; }
+.offline-books-box summary { cursor: pointer; }
+.offline-with-all { display: block; margin: .5rem 0; font-size: .9rem; }
+.offline-books { list-style: none; margin: 0; padding: 0; max-height: 40vh; overflow-y: auto; }
+.offline-book { display: flex; align-items: center; gap: .5rem; padding: .25rem 0; }
+.offline-book-name { flex: 1; }
+.offline-book-state { font-size: .8rem; color: var(--text-soft); }
+.offline-offer { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: .75rem 0; padding: .6rem .8rem; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--accent-soft); color: var(--accent-text); }
+.offline-offer span { flex: 1 1 14rem; }
+.offline-offer[hidden] { display: none; }
