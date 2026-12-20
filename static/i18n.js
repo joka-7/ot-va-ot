@@ -415,6 +415,7 @@ var I18N = (function () {
 
       "offline.title": "אין חיבור. ",
       "offline.heading": "שימוש בלי אינטרנט",
+      "offline.keepAhead": "לשמור לבד את הלימוד של הימים הקרובים",
       "offline.explain": "שמירת התנ״ך בטלפון, כדי שהקריאה והחיפוש יעבדו גם בלי חיבור. תופס כ-5MB, בלי רש״י ופירושים.",
       "offline.save": "שמירה בטלפון",
       "offline.delete": "מחיקה מהטלפון",
@@ -878,6 +879,7 @@ var I18N = (function () {
 
       "offline.title": "No connection. ",
       "offline.heading": "Use without internet",
+      "offline.keepAhead": "Keep the coming days of study ready on this device",
       "offline.explain": "Save the Tanakh on this device so reading and search work with no connection. Takes about 5 MB, without Rashi or commentaries.",
       "offline.save": "Save on this device",
       "offline.delete": "Remove from this device",
@@ -1341,6 +1343,7 @@ var I18N = (function () {
 
       "offline.title": "Pas de connexion. ",
       "offline.heading": "Utiliser sans internet",
+      "offline.keepAhead": "Garder prête l’étude des prochains jours sur cet appareil",
       "offline.explain": "Enregistrer le Tanakh sur cet appareil pour lire et chercher sans connexion. Environ 5 Mo, sans Rachi ni commentaires.",
       "offline.save": "Enregistrer sur cet appareil",
       "offline.delete": "Supprimer de cet appareil",

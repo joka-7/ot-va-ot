@@ -6959,7 +6959,21 @@
     .then(disarmHealthWaking);
 
   // Once the page has settled, keep the weeks' chapters ready on the device.
-  setTimeout(function () { keepAheadReady(0); }, 3000);
+  // The coming days are kept ready only when the visitor turns it on in the settings
+  // ("pasuk-leshem:keep-ahead"), because it downloads without a tap each time the page opens.
+  var KEEP_AHEAD_KEY = "pasuk-leshem:keep-ahead";
+  function keepAheadOn() {
+    try { return localStorage.getItem(KEEP_AHEAD_KEY) === "on"; } catch (err) { return false; }
+  }
+  var keepAheadToggle = document.getElementById("offline-keep-ahead");
+  if (keepAheadToggle) {
+    keepAheadToggle.checked = keepAheadOn();
+    keepAheadToggle.addEventListener("change", function () {
+      try { localStorage.setItem(KEEP_AHEAD_KEY, keepAheadToggle.checked ? "on" : "off"); } catch (err) { /* not kept */ }
+      if (keepAheadToggle.checked) keepAheadReady(0);
+    });
+  }
+  if (keepAheadOn()) setTimeout(function () { keepAheadReady(0); }, 3000);
 
   var initialPosition = readerPositionFromHash();
   var initial = fromHash();
