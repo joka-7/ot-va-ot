@@ -18,7 +18,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
-from scripts import build_offline
+from scripts import build_offline, build_offline_sizes
 
 HARNESS = Path(__file__).with_name("offline_harness.js")
 NODE = shutil.which("node")
@@ -123,3 +123,19 @@ def test_the_file_carries_every_verse_and_no_commentary():
 
     assert sum(len(c) for book in data["books"] for c in book["chapters"]) == 23206
     assert all("rashi" not in book for book in data["books"])
+
+
+def test_the_committed_sizes_are_current():
+    """The settings show these sizes before anything is saved, so they follow the data."""
+    committed = build_offline_sizes.TARGET.read_text(encoding="utf-8")
+    assert committed == build_offline_sizes.render(build_offline.load_dataset())
+
+
+def test_every_book_has_a_size():
+    sizes = json.loads(build_offline_sizes.TARGET.read_text(encoding="utf-8"))
+    books = TestClient(app).get("/api/books").json()["books"]
+    assert {book["he"] for book in books} == set(sizes["books"])
+    for with_targum, with_everything in sizes["books"].values():
+        assert 0 < with_targum <= with_everything
+    assert sizes["text"] > 0
+    assert sizes["ahead"] > 0

@@ -282,7 +282,6 @@
           <div class="reader-icons" id="reader-tools" hidden>
             <button type="button" class="ibtn" id="reader-save" aria-pressed="false" data-i18n-aria-label="reader.save"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 3h12v18l-6-4.5L6 21z"/></svg></button>
             <button type="button" class="ibtn" id="reader-share" data-i18n-aria-label="share.link"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 12v7a1 1 0 001 1h14a1 1 0 001-1v-7M12 15V3m0 0L8 7m4-4l4 4"/></svg></button>
-            <button type="button" class="ibtn" id="reader-offline" data-i18n-aria-label="offline.reader" hidden><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 18h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6.1 9.5 4.25 4.25 0 0 0 7 18z"/><path d="M12 10v5m0 0l-2-2m2 2l2-2"/></svg></button>
             <button type="button" class="ibtn" id="reader-download" data-i18n-aria-label="reader.download"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3v12m0 0l-4.5-4.5M12 15l4.5-4.5M4 20h16"/></svg></button>
             <details class="reader-saved" id="reader-saved">
               <summary class="ibtn" data-i18n-aria-label="reader.savedList"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 6h14M5 12h14M5 18h9"/></svg></summary>
@@ -299,6 +298,7 @@
             <button type="button" class="abtn" id="reader-times-plus" data-i18n-aria-label="reader.timesMore" aria-label="עוד פעם">+</button>
           </span>
           <button type="button" class="abtn abtn-kavanu" id="reader-kavanu" hidden><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 14L4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3"/></svg><span data-i18n="reader.kavanuDone">סיימתי · חזרה לאז קבענו</span></button>
+          <button type="button" class="abtn" id="reader-offline" hidden><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 18h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6.1 9.5 4.25 4.25 0 0 0 7 18z"/><path d="M12 10v5m0 0l-2-2m2 2l2-2"/></svg><span id="reader-offline-label"></span></button>
           <button type="button" class="abtn" id="reader-day-switch" hidden><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 14L4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3"/></svg><span id="reader-day-switch-label"></span></button>
         <details class="reader-note-box" id="reader-note-box">
           <summary id="reader-note-summary"><span data-i18n="reader.noteTitle">הערה</span><span class="note-count" id="reader-note-count" hidden></span></summary>
@@ -432,6 +432,33 @@
         <p class="settings-hint settings-explain" data-i18n="drive.hint">הפרקים והחיפושים ששמרת נשמרים גם בתיקייה הפרטית של האפליקציה ב-Google Drive שלך, ומופיעים בכל מכשיר שתתחבר בו. הם עוברים ישירות מהדפדפן שלך לדרייב שלך, ואנחנו לא רואים אותם. ההגדרות, רשימת האחרונים ומפתחות ה-AI לא נשלחים.</p>
       </section>
 
+      <section class="settings-section" id="offline-section" hidden>
+        <h3 class="settings-section-title" data-i18n="offline.heading">שימוש בלי אינטרנט</h3>
+        <p class="settings-hint settings-explain" data-i18n="offline.explain">אפשר לשמור תוכן בטלפון, כדי לקרוא ולחפש גם בלי חיבור. שום דבר לא יורד עד שלוחצים על כפתור שמירה, וליד כל דבר כתוב כמה מקום הוא תופס.</p>
+        <div class="offline-part">
+          <strong class="offline-part-title" id="offline-text-title">כל התנ״ך, לקריאה ולחיפוש (כ-5.2 MB)</strong>
+          <p class="offline-hint" data-i18n="offline.textHint">הפסוקים בלבד, בלי רש״י ופירושים.</p>
+          <p class="offline-hint" id="offline-status" data-i18n="offline.notSaved" aria-live="polite">התנ״ך לא שמור בטלפון.</p>
+          <button type="button" class="copy" id="offline-save" data-i18n="offline.save">שמירה בטלפון</button>
+          <button type="button" class="copy" id="offline-delete" data-i18n="offline.delete" hidden>מחיקה מהטלפון</button>
+        </div>
+        <details class="offline-part offline-books-box" id="offline-books-box">
+          <summary class="offline-part-title" data-i18n="offline.books">ספר מסוים, עם רש״י ותרגום</summary>
+          <p class="offline-hint" data-i18n="offline.booksHint">כל ספר נשמר לבד, בלחיצה על "שמירה" לידו. ליד כל ספר כתוב כמה הוא תופס.</p>
+          <label class="offline-check"><input type="checkbox" id="offline-with-all"> <span data-i18n="offline.withAll">לכלול גם את כל הפירושים והמדרשים</span></label>
+          <p class="offline-hint offline-sub" data-i18n="offline.withAllHint">הסימון לא מוריד כלום. הוא רק קובע מה יישמר כשלוחצים "שמירה" ליד ספר, והגדלים ברשימה משתנים בהתאם.</p>
+          <ul class="offline-books" id="offline-books"></ul>
+        </details>
+        <div class="offline-part">
+          <label class="offline-check"><input type="checkbox" id="offline-keep-ahead"> <span id="offline-keep-ahead-label">להוריד לבד את הלימוד של השבוע הזה והבא</span></label>
+          <p class="offline-hint offline-sub" data-i18n="offline.keepAheadHint">כשזה מסומן, האתר מוריד את הפרקים האלה בכל פתיחה, בלי ללחוץ על כלום.</p>
+          <label class="offline-check offline-sub"><input type="checkbox" id="offline-keep-ahead-wifi"> <span data-i18n="offline.wifiOnly">רק כשיש Wi-Fi</span></label>
+          <p class="offline-hint offline-sub" id="offline-wifi-note"></p>
+        </div>
+        <p class="offline-hint" id="offline-used" hidden></p>
+        <button type="button" class="copy" id="offline-delete-all" data-i18n="offline.deleteAll">מחיקת כל מה שנשמר</button>
+      </section>
+
       <section class="settings-section">
         <h3 class="settings-section-title" data-i18n="aiSettings.heading">הגדרות AI</h3>
         <p class="ai-settings-desc settings-explain" data-i18n="aiSettings.description">
@@ -464,21 +491,6 @@
         <p class="install-hint" id="install-hint" hidden></p>
       </section>
 
-      <section class="settings-section" id="offline-section" hidden>
-        <h3 class="settings-section-title" data-i18n="offline.heading">שימוש בלי אינטרנט</h3>
-        <p class="install-hint" data-i18n="offline.explain">שמירת התנ״ך בטלפון, כדי שהקריאה והחיפוש יעבדו גם בלי חיבור. תופס כ-5MB, בלי רש״י ופירושים.</p>
-        <p class="install-hint" id="offline-status" data-i18n="offline.notSaved" aria-live="polite">התנ״ך לא שמור בטלפון.</p>
-        <button type="button" class="copy" id="offline-save" data-i18n="offline.save">שמירה בטלפון</button>
-        <button type="button" class="copy" id="offline-delete" data-i18n="offline.delete" hidden>מחיקה מהטלפון</button>
-        <details class="offline-books-box" id="offline-books-box">
-          <summary data-i18n="offline.books">ספרים, עם רש״י ותרגום</summary>
-          <label class="offline-with-all"><input type="checkbox" id="offline-keep-ahead"> <span data-i18n="offline.keepAhead">לשמור לבד את הלימוד של הימים הקרובים</span></label>
-        <label class="offline-with-all"><input type="checkbox" id="offline-with-all"> <span data-i18n="offline.withAll">כולל כל הפירושים והמדרשים (גדול בהרבה)</span></label>
-          <ul class="offline-books" id="offline-books"></ul>
-        </details>
-        <p class="install-hint" id="offline-used" hidden></p>
-        <button type="button" class="copy" id="offline-delete-all" data-i18n="offline.deleteAll">מחיקת כל מה שנשמר</button>
-      </section>
 
       <section class="settings-section">
         <h3 class="settings-section-title" data-i18n="tour.title">מה יש באפליקציה</h3>

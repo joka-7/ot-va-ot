@@ -476,7 +476,7 @@
     });
   }
 
-  function bookName(book) {
+  function offlineBookName(book) {
     return locale === "he" ? book.he : book[locale] || book.en;
   }
 
@@ -495,7 +495,41 @@
     }).catch(function () {});
   }
 
-  // One row a book: its name, what is saved, and a button to save it or delete it.
+  // How much each choice takes (scripts/build_offline_sizes.py), shown before anything is tapped.
+  var OFFLINE_SIZES_FILE = "/offline/sizes.json";
+  var offlineSizes = null; // {text, ahead, books: {he: [with targum, with everything]}}, once loaded
+
+  function loadOfflineSizes() {
+    if (offlineSizes) return Promise.resolve(offlineSizes);
+    return fetch(OFFLINE_SIZES_FILE).then(function (response) {
+      if (!response.ok) throw new Error("sizes " + response.status);
+      return response.json();
+    }).then(function (sizes) { offlineSizes = sizes; return sizes; });
+  }
+
+  function aboutSize(bytes) {
+    return bytes ? t(locale, "offline.about", { size: OfflineStore.formatMb(bytes) }) : "";
+  }
+
+  function withSize(text, bytes) {
+    return bytes ? text + " (" + aboutSize(bytes) + ")" : text;
+  }
+
+  function offlineBookSize(bookHe, all) {
+    var pair = offlineSizes && offlineSizes.books[bookHe];
+    return pair ? pair[all ? 1 : 0] : 0;
+  }
+
+  // The labels that carry a size: the whole text, the coming days, the reader's button.
+  function renderOfflineSizes() {
+    document.getElementById("offline-text-title").textContent =
+      withSize(t(locale, "offline.textTitle"), offlineSizes && offlineSizes.text);
+    document.getElementById("offline-keep-ahead-label").textContent =
+      withSize(t(locale, "offline.keepAhead"), offlineSizes && offlineSizes.ahead);
+    renderReaderOffline();
+  }
+
+  // One row a book: its name, its size (what is saved, or what saving would take), and a button.
   function renderOfflineBooks() {
     if (!offlineBookList) return;
     offlineStore.units().then(function (units) {
@@ -503,8 +537,8 @@
       offlineBookList.books.forEach(function (book) {
         var row = el("li", "offline-book");
         var saved = units[book.he];
-        row.appendChild(el("span", "offline-book-name", bookName(book)));
-        var state = el("span", "offline-book-state", saved ? OfflineStore.formatMb(saved.bytes) : "");
+        row.appendChild(el("span", "offline-book-name", offlineBookName(book)));
+        var state = el("span", "offline-book-state", saved ? OfflineStore.formatMb(saved.bytes) : aboutSize(offlineBookSize(book.he, offlineWithAll.checked)));
         row.appendChild(state);
         var button = el("button", "copy", t(locale, saved ? "offline.bookDelete" : "offline.bookSave"));
         button.type = "button";
@@ -530,10 +564,33 @@
 
   var offlineBooksBox = document.getElementById("offline-books-box");
   var readerOfflineBtn = document.getElementById("reader-offline");
+  var readerOfflineLabel = document.getElementById("reader-offline-label");
+  var offlineSavedBooks = {}; // the saved books, as the store last said, for the reader's button
+
+  // The reader's button names the book it shows and what saving it takes, or that it is saved.
+  function renderReaderOffline() {
+    if (!readerData) return;
+    var bookHe = readerData.book.he;
+    var name = offlineBookName(readerData.book);
+    readerOfflineLabel.textContent = offlineSavedBooks[bookHe]
+      ? t(locale, "offline.readerSavedLabel", { book: name })
+      : withSize(t(locale, "offline.readerSave", { book: name }), offlineBookSize(bookHe, offlineWithAll.checked));
+  }
+
+  function refreshReaderOffline() {
+    if (!offlineStore || !offlineStore.supported) return;
+    offlineStore.units().then(function (units) {
+      offlineSavedBooks = units;
+      renderReaderOffline();
+    });
+  }
 
   function refreshOfflineSettings() {
     offlineSaved().then(function (saved) { showOfflineState(saved ? "offline.saved" : "offline.notSaved", saved); });
     renderOfflineUsed();
+    renderOfflineSizes();
+    loadOfflineSizes().then(renderOfflineSizes, function () { /* sizes need the network: labels stay without them */ });
+    refreshReaderOffline();
     if (offlineBooksBox.open) loadOfflineBooks();
   }
 
@@ -557,7 +614,7 @@
   function saveReaderBook(button) {
     if (!readerData) return;
     var bookHe = readerData.book.he;
-    var name = bookName(readerData.book);
+    var name = offlineBookName(readerData.book);
     offlineStore.units().then(function (units) {
       if (units[bookHe]) {
         toast(t(locale, "offline.readerAlready", { book: name }), 3500);
@@ -569,7 +626,7 @@
         toast(t(locale, "offline.readerSaved", { book: name }), 3500);
       }, function () {
         toast(t(locale, "offline.failed"), 3500);
-      }).then(function () { button.disabled = false; });
+      }).then(function () { button.disabled = false; refreshReaderOffline(); });
     });
   }
 
@@ -605,6 +662,7 @@
     offlineBooksBox.addEventListener("toggle", function () { if (offlineBooksBox.open) loadOfflineBooks(); });
     readerOfflineBtn.hidden = false;
     readerOfflineBtn.addEventListener("click", function () { saveReaderBook(readerOfflineBtn); });
+    offlineWithAll.addEventListener("change", function () { renderOfflineBooks(); renderReaderOffline(); });
     offlineDeleteAll.addEventListener("click", function () {
       offlineStore.removeAll().then(function () { offlineCorpus = null; refreshOfflineSettings(); });
     });
@@ -5360,6 +5418,7 @@
   }
 
   function renderReaderChapter(data) {
+    renderReaderOffline();
     readerPageEl.textContent = "";
     readerCitationEl.textContent = savedTitle({ title: data.ref, data: data });
     var position = positionNote(data);
@@ -6960,20 +7019,21 @@
 
   // Once the page has settled, keep the weeks' chapters ready on the device.
   // The coming days are kept ready only when the visitor turns it on in the settings
-  // ("pasuk-leshem:keep-ahead"), because it downloads without a tap each time the page opens.
-  var KEEP_AHEAD_KEY = "pasuk-leshem:keep-ahead";
-  function keepAheadOn() {
-    try { return localStorage.getItem(KEEP_AHEAD_KEY) === "on"; } catch (err) { return false; }
-  }
-  var keepAheadToggle = document.getElementById("offline-keep-ahead");
-  if (keepAheadToggle) {
-    keepAheadToggle.checked = keepAheadOn();
-    keepAheadToggle.addEventListener("change", function () {
-      try { localStorage.setItem(KEEP_AHEAD_KEY, keepAheadToggle.checked ? "on" : "off"); } catch (err) { /* not kept */ }
-      if (keepAheadToggle.checked) keepAheadReady(0);
+  // ("pasuk-leshem:keep-ahead"), because it downloads without a tap each time the page opens, and
+  // by default only on Wi-Fi ("pasuk-leshem:keep-ahead-wifi"), where the browser can tell.
+  if (window.OfflineStore) {
+    var keepAheadSetting = OfflineStore.keepAheadSetting({
+      key: "pasuk-leshem:keep-ahead",
+      toggle: document.getElementById("offline-keep-ahead"),
+      wifi: document.getElementById("offline-keep-ahead-wifi"),
+      note: document.getElementById("offline-wifi-note"),
+      text: function (key) { return t(locale, key); },
+      run: function () { keepAheadReady(0); },
     });
+    window.addEventListener(LOCALE_CHANGED_EVENT, keepAheadSetting.sync);
   }
-  if (keepAheadOn()) setTimeout(function () { keepAheadReady(0); }, 3000);
+  // Defined above, before LOCALE_CHANGED_EVENT was: the labels with a size follow the language.
+  if (!offlineSection.hidden) window.addEventListener(LOCALE_CHANGED_EVENT, function () { renderOfflineSizes(); renderOfflineBooks(); });
 
   var initialPosition = readerPositionFromHash();
   var initial = fromHash();

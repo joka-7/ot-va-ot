@@ -181,7 +181,79 @@
     return (bytes / 1048576).toFixed(bytes < 1048576 ? 2 : 1) + " MB";
   }
 
-  var api = { create: create, keyOf: keyOf, formatMb: formatMb };
+  // The connection's kind, where the browser tells it ("wifi", "cellular", "ethernet"...). Only
+  // Chrome on Android does; Safari (every iPhone) and Firefox say nothing, and then this is "".
+  function connectionType() {
+    var connection = typeof navigator !== "undefined" && navigator.connection;
+    return (connection && connection.type) || "";
+  }
+
+  function onWifi() {
+    var type = connectionType();
+    return type === "wifi" || type === "ethernet";
+  }
+
+  /**
+   * The settings' "keep the coming days ready" checkbox and its "only on Wi-Fi" one. Both are
+   * kept in localStorage under `options.key` and `options.key + "-wifi"`: the first is off until
+   * the visitor ticks it, the second on. `options.run()` downloads; it is called when the page
+   * opens, when the box is ticked and when the connection changes, and only while both allow it:
+   * with "only on Wi-Fi" on and a browser that does not tell, nothing downloads by itself.
+   * `options.note` shows `options.text(key)` for "offline.wifiKnown" or "offline.wifiUnknown".
+   *
+   * @return {{sync: function(): void, allowed: function(): boolean}}
+   */
+  function keepAheadSetting(options) {
+    var wifiKey = options.key + "-wifi";
+    function read(key, fallback) {
+      try {
+        var value = localStorage.getItem(key);
+        return value === null ? fallback : value === "on";
+      } catch (err) { return fallback; }
+    }
+    function write(key, on) {
+      try { localStorage.setItem(key, on ? "on" : "off"); } catch (err) { /* not kept */ }
+    }
+    function allowed() {
+      return read(options.key, false) && (!read(wifiKey, true) || onWifi());
+    }
+    function sync() {
+      if (options.toggle) options.toggle.checked = read(options.key, false);
+      if (options.wifi) {
+        options.wifi.checked = read(wifiKey, true);
+        options.wifi.disabled = !read(options.key, false);
+      }
+      if (options.note) options.note.textContent = options.text(connectionType() ? "offline.wifiKnown" : "offline.wifiUnknown");
+    }
+    function runIfAllowed() { if (allowed()) options.run(); }
+    if (options.toggle) {
+      options.toggle.addEventListener("change", function () {
+        write(options.key, options.toggle.checked);
+        sync();
+        runIfAllowed();
+      });
+    }
+    if (options.wifi) {
+      options.wifi.addEventListener("change", function () {
+        write(wifiKey, options.wifi.checked);
+        runIfAllowed();
+      });
+    }
+    var connection = typeof navigator !== "undefined" && navigator.connection;
+    if (connection && connection.addEventListener) connection.addEventListener("change", runIfAllowed);
+    sync();
+    if (allowed()) setTimeout(options.run, 3000);
+    return { sync: sync, allowed: allowed };
+  }
+
+  var api = {
+    create: create,
+    keyOf: keyOf,
+    formatMb: formatMb,
+    connectionType: connectionType,
+    onWifi: onWifi,
+    keepAheadSetting: keepAheadSetting,
+  };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.OfflineStore = api;
 })(typeof self !== "undefined" ? self : this);

@@ -1861,9 +1861,13 @@ mark.find-hit.current { background: color-mix(in srgb, var(--accent) 60%, transp
 .ai-chat-quote-actions .copy { font-size: .8rem; }
 
 /* Saving for use with no network: the settings list, and the one-time offer. */
-.offline-books-box { margin: .6rem 0; }
+.offline-part { margin: .9rem 0; padding: .7rem .8rem; border: 1px solid var(--line); border-radius: var(--radius-sm); }
+.offline-part-title { display: block; font-weight: 600; }
 .offline-books-box summary { cursor: pointer; }
-.offline-with-all { display: block; margin: .5rem 0; font-size: .9rem; }
+.offline-hint { margin: .35rem 0; font-size: .85rem; color: var(--text-soft); }
+.offline-check { display: block; margin: .5rem 0 .2rem; font-size: .9rem; }
+.offline-sub { margin-inline-start: 1.6rem; }
+.offline-check input:disabled + span { opacity: .5; }
 .offline-books { list-style: none; margin: 0; padding: 0; max-height: 40vh; overflow-y: auto; }
 .offline-book { display: flex; align-items: center; gap: .5rem; padding: .25rem 0; }
 .offline-book-name { flex: 1; }
