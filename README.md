@@ -66,9 +66,12 @@ screen and a blank one.
 
 ### With no connection
 
-The worker also keeps `static/offline/tanakh.json`, every verse with its niqqud and cantillation
-(5.2 MB, about 1.3 MB gzipped; no Rashi or commentaries), built by `python -m scripts.build_offline`.
-When the API can't be reached, `static/offline.js` answers `/api/search`, `/api/phrase` (Hebrew),
+The settings offer to save `static/offline/tanakh.json` on the device: every verse with its
+niqqud and cantillation (5.2 MB, about 1.3 MB gzipped; no Rashi or commentaries), built by
+`python -m scripts.build_offline`. Nothing is saved without that tap. The page keeps it in its own
+cache (`ot-va-ot-offline-v1`), which a deploy leaves alone, asks the browser to keep it
+(`navigator.storage.persist()`), and offers to delete it. Once it is saved and the API can't be
+reached, `static/offline.js` answers `/api/search`, `/api/phrase` (Hebrew),
 `/api/chapter` and `/api/books` from it in the server's own shapes, so name search, text search
 and reading keep working with no network. A Torah chapter still comes from `static/chapters/`, with
 Rashi. A search answered on the device says so above its results. Commentaries, the English

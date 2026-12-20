@@ -1,7 +1,8 @@
 /*
  * אות ואות — the Tanakh on the device, for when the server can't be reached.
  *
- * static/offline/tanakh.json (scripts/build_offline.py) holds every verse. This file answers
+ * static/offline/tanakh.json (scripts/build_offline.py) holds every verse; the visitor saves it
+ * on the device from the settings (static/app.js), never without asking. This file answers
  * four API calls from it, in the shapes the server gives, so the page needs no other change
  * to keep reading and searching with no network:
  *

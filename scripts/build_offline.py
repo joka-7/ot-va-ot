@@ -2,9 +2,10 @@
 """Write ``static/offline/tanakh.json``: the whole Tanakh, for reading and searching with no server.
 
 The page reads this file only when the API cannot be reached, and answers ``/api/search``,
-``/api/phrase``, ``/api/chapter`` and ``/api/books`` from it with ``static/offline.js``. The
-service worker keeps a copy, so after one visit the Tanakh is on the device. Rashi and the other
-commentaries are left out: they would more than double the file, and they stay on the server.
+``/api/phrase``, ``/api/chapter`` and ``/api/books`` from it with ``static/offline.js``,
+once the visitor has saved it on the device from the settings; it is never saved without
+asking. Rashi and the other commentaries are left out: they would more than double the file,
+and they stay on the server.
 
     python -m scripts.build_offline
 """

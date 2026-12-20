@@ -63,6 +63,7 @@ COVERED_BY = {
     "pasuk-leshem:installed": MARKS,
     "pasuk-leshem": SAVED,
     "pasuk-leshem-shell-v2": OFFLINE,
+    "ot-va-ot-offline-v1": OFFLINE,
     "kavanu-return": RETURN,
 }
 

@@ -31,8 +31,8 @@ chapter.
 - *AI without a key of ours.* The header's chat button talks to a language model from the visitor's own browser with a key they add; the server only builds the prompt (`app/ai.py`) and never holds a key. The key picker is the one built part of the page (`frontend/` -> `static/vendor/model-picker/`, committed and drift-checked in CI).
 - *Installable, and the Tanakh works offline.* The PWA shell (`static/manifest.json`,
   `static/sw.js`) lets a phone add it to the home screen and paints
-  instantly from the cached shell. The worker also keeps the verse text
-  (`static/offline/tanakh.json`), and when the API can't be reached
+  instantly from the cached shell. A visitor can save the verse text
+  (`static/offline/tanakh.json`) from the settings, never without asking, and when the API can't be reached
   `static/offline.js` answers search, text search and chapters from it in the
   API's shapes. Commentaries, translation and the AI need the server.
 - *A CDN has nothing to wake.* The same `static/` directory is deployed

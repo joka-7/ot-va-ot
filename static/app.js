@@ -357,23 +357,80 @@
   });
 
   // --- The Tanakh on the device ------------------------------------------------
-  // With no network, or no server after the wake budget, a search, a chapter or the book list is
-  // answered here from offline/tanakh.json (scripts/build_offline.py) by offline.js, in the
-  // server's own shapes. The service worker keeps the file, so one visit puts it on the device.
-  // A Torah chapter comes from its shipped file first, which has Rashi; elsewhere the device has
-  // only the verses. Commentaries, the English translation and the AI stay on the server.
+  // The visitor can save offline/tanakh.json (scripts/build_offline.py) on the device from the
+  // settings; nothing is saved without that tap. Once saved, a search, a chapter or the book list
+  // that the server can't answer (no network, or no server after the wake budget) is answered here
+  // by offline.js, in the server's own shapes. A Torah chapter comes from its shipped file first,
+  // which has Rashi; elsewhere the device has only the verses. Commentaries, the English
+  // translation and the AI stay on the server.
   var OFFLINE_PATHS = /^\/api\/(search|phrase|chapter|books)(\?|$)/;
+  var OFFLINE_CACHE = "ot-va-ot-offline-v1"; // kept apart from the shell's cache, so a deploy keeps it
+  var OFFLINE_FILE = "/offline/tanakh.json";
   var offlineCorpus = null;
 
+  function offlineCacheOpen() {
+    if (!window.caches) return Promise.reject(new Error("no Cache Storage"));
+    return window.caches.open(OFFLINE_CACHE);
+  }
+
+  // The saved copy, or a rejection when the visitor has not saved it.
   function loadOfflineCorpus() {
     if (!offlineCorpus) {
-      offlineCorpus = fetch("/offline/tanakh.json").then(function (response) {
-        if (!response.ok || !window.OfflineTanakh) throw new Error("no offline Tanakh");
+      offlineCorpus = offlineCacheOpen().then(function (cache) { return cache.match(OFFLINE_FILE); }).then(function (response) {
+        if (!response || !window.OfflineTanakh) throw new Error("the Tanakh is not saved on this device");
         return response.json();
       }).then(function (data) { return new window.OfflineTanakh.Corpus(data); });
       offlineCorpus.catch(function () { offlineCorpus = null; }); // tried again next time
     }
     return offlineCorpus;
+  }
+
+  function offlineSaved() {
+    return offlineCacheOpen().then(function (cache) { return cache.match(OFFLINE_FILE); })
+      .then(function (response) { return Boolean(response); }, function () { return false; });
+  }
+
+  function saveOfflineTanakh() {
+    return fetch(OFFLINE_FILE, { cache: "no-store" }).then(function (response) {
+      if (!response.ok) throw new Error("offline file " + response.status);
+      return offlineCacheOpen().then(function (cache) { return cache.put(OFFLINE_FILE, response); });
+    }).then(function () {
+      offlineCorpus = null;
+      // Ask once that the browser keep it when space runs short; it may refuse.
+      if (navigator.storage && navigator.storage.persist) return navigator.storage.persist().catch(function () {});
+    });
+  }
+
+  function deleteOfflineTanakh() {
+    offlineCorpus = null;
+    return window.caches ? window.caches.delete(OFFLINE_CACHE) : Promise.resolve(false);
+  }
+
+  var offlineSection = document.getElementById("offline-section");
+  var offlineStatus = document.getElementById("offline-status");
+  var offlineSave = document.getElementById("offline-save");
+  var offlineDelete = document.getElementById("offline-delete");
+
+  function showOfflineState(key, saved) {
+    offlineStatus.setAttribute("data-i18n", key);
+    offlineStatus.textContent = t(locale, key);
+    offlineSave.hidden = saved;
+    offlineDelete.hidden = !saved;
+  }
+
+  if (window.caches && window.OfflineTanakh) {
+    offlineSection.hidden = false;
+    offlineSaved().then(function (saved) { showOfflineState(saved ? "offline.saved" : "offline.notSaved", saved); });
+    offlineSave.addEventListener("click", function () {
+      offlineSave.disabled = true;
+      showOfflineState("offline.saving", false);
+      saveOfflineTanakh()
+        .then(function () { showOfflineState("offline.saved", true); }, function () { showOfflineState("offline.failed", false); })
+        .then(function () { offlineSave.disabled = false; });
+    });
+    offlineDelete.addEventListener("click", function () {
+      deleteOfflineTanakh().then(function () { showOfflineState("offline.notSaved", false); });
+    });
   }
 
   function jsonResponse(status, body) {
