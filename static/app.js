@@ -356,8 +356,397 @@
       .then(function () { feedbackSend.disabled = false; });
   });
 
+  // --- The Tanakh on the device ------------------------------------------------
+  // The visitor can save offline/tanakh.json (scripts/build_offline.py) on the device from the
+  // settings; nothing is saved without that tap. Once saved, a search, a chapter or the book list
+  // that the server can't answer (no network, or no server after the wake budget) is answered here
+  // by offline.js, in the server's own shapes. A Torah chapter comes from its shipped file first,
+  // which has Rashi; elsewhere the device has only the verses. Commentaries, the English
+  // translation and the AI stay on the server.
+  var OFFLINE_PATHS = /^\/api\/(search|phrase|chapter|books)(\?|$)/;
+  var OFFLINE_CACHE = "ot-va-ot-offline-v1"; // kept apart from the shell's cache, so a deploy keeps it
+  var OFFLINE_FILE = "/offline/tanakh.json";
+  var offlineCorpus = null;
+
+  // The shared saver (static/offline-store.js): books are saved through it, and the text file is
+  // kept in the same cache.
+  var offlineStore = window.OfflineStore
+    ? window.OfflineStore.create(OFFLINE_CACHE, function (path) { return networkFetch(path, {}); })
+    : null;
+
+  function offlineCacheOpen() {
+    if (!offlineStore || !offlineStore.supported) return Promise.reject(new Error("no Cache Storage"));
+    return offlineStore.open();
+  }
+
+  // The saved copy, or a rejection when the visitor has not saved it.
+  function loadOfflineCorpus() {
+    if (!offlineCorpus) {
+      offlineCorpus = offlineCacheOpen().then(function (cache) { return cache.match(OFFLINE_FILE); }).then(function (response) {
+        if (!response || !window.OfflineTanakh) throw new Error("the Tanakh is not saved on this device");
+        return response.json();
+      }).then(function (data) { return new window.OfflineTanakh.Corpus(data); });
+      offlineCorpus.catch(function () { offlineCorpus = null; }); // tried again next time
+    }
+    return offlineCorpus;
+  }
+
+  function offlineSaved() {
+    return offlineCacheOpen().then(function (cache) { return cache.match(OFFLINE_FILE); })
+      .then(function (response) { return Boolean(response); }, function () { return false; });
+  }
+
+  function saveOfflineTanakh() {
+    return fetch(OFFLINE_FILE, { cache: "no-store" }).then(function (response) {
+      if (!response.ok) throw new Error("offline file " + response.status);
+      return offlineCacheOpen().then(function (cache) { return cache.put(OFFLINE_FILE, response); });
+    }).then(function () {
+      offlineCorpus = null;
+      // Ask once that the browser keep it when space runs short; it may refuse.
+      if (navigator.storage && navigator.storage.persist) return navigator.storage.persist().catch(function () {});
+    });
+  }
+
+  // --- Saving for use with no network ------------------------------------------
+  // Nothing is saved without the visitor's tap. The settings list each kind of content, for the
+  // whole Tanakh, with its size: the text (all of search, and reading), Rashi, each targum, the
+  // English, and every other commentary on a row of its own. The ones ticked are saved by one
+  // button. The reader's "save on this device" opens the same rows for the book it shows. Each
+  // choice is kept as the API's own answers, one a chapter; the first visit offers once to save the text.
+  var OFFLINE_OFFER_KEY = "pasuk-leshem:offline-offer";
+  var OFFLINE_MAIN_PARTS = ["text", "rashi", "onkelos", "targum-jonathan", "english"];
+  var OFFLINE_SIZES_FILE = "/offline/sizes.json";
+  var offlineSection = document.getElementById("offline-section");
+  var offlineUsed = document.getElementById("offline-used");
+  var offlineDeleteAll = document.getElementById("offline-delete-all");
+  var offlineOffer = document.getElementById("offline-offer");
+  var offlineProgress = document.getElementById("offline-progress");
+  var offlineDialog = document.getElementById("offline-dialog");
+  var offlineDialogProgress = document.getElementById("offline-dialog-progress");
+  var readerOfflineBtn = document.getElementById("reader-offline");
+  var offlineBookList = null; // GET /api/books, once loaded
+  var offlineSizes = null; // static/offline/sizes.json (scripts/build_offline_sizes.py), once loaded
+  var offlineDialogBook = null; // the reader's book while its window is open
+
+  function loadOfflineBookList() {
+    if (offlineBookList) return Promise.resolve(offlineBookList);
+    return networkFetch("/api/books", {}).then(function (response) {
+      if (!response.ok) throw new Error("books " + response.status);
+      return response.json();
+    }).then(function (books) { offlineBookList = books; return books; });
+  }
+
+  function loadOfflineSizes() {
+    if (offlineSizes) return Promise.resolve(offlineSizes);
+    return fetch(OFFLINE_SIZES_FILE).then(function (response) {
+      if (!response.ok) throw new Error("sizes " + response.status);
+      return response.json();
+    }).then(function (sizes) { offlineSizes = sizes; return sizes; });
+  }
+
+  function offlineBookName(book) {
+    return locale === "he" ? book.he : book[locale] || book.en;
+  }
+
+  function aboutSize(bytes) {
+    return bytes ? t(locale, "offline.about", { size: OfflineStore.formatMb(bytes) }) : "";
+  }
+
+  // A part's name in the page's language: the text, Rashi and the English by their own label, a
+  // commentary by the name sizes.json gives it (so it shows before the server answers).
+  function offlinePartName(part) {
+    if (part === "text" || part === "rashi" || part === "english") return t(locale, "offline.part." + part);
+    var sized = offlineSizes && offlineSizes.parts[part];
+    return sized && sized.name ? sized.name[locale] || sized.name.he : part;
+  }
+
+  // What a part takes: for the whole Tanakh, or for one book.
+  function offlinePartSize(part, bookHe) {
+    if (!offlineSizes) return 0;
+    if (part === "text") return bookHe ? 0 : offlineSizes.text;
+    var sized = offlineSizes.parts[part];
+    if (!sized) return 0;
+    return bookHe ? sized.books[bookHe] || 0 : sized.bytes;
+  }
+
+  // A saved part is a unit: "part:<part>" for the whole Tanakh, "<part>|<book>" for one book.
+  function offlineUnit(part, bookHe) { return bookHe ? part + "|" + bookHe : "part:" + part; }
+
+  function offlinePartFromId(id) {
+    var cut = id.indexOf("|");
+    return cut === -1 ? { part: id.replace(/^part:/, ""), book: null } : { part: id.slice(0, cut), book: id.slice(cut + 1) };
+  }
+
+  // The API answers a part needs for one book, one a chapter.
+  function offlinePartPaths(part, book) {
+    var paths = [];
+    for (var chapter = 1; chapter <= book.chapters; chapter++) {
+      var base = { book: book.he, chapter: String(chapter) };
+      if (part === "rashi") paths.push("/api/chapter?" + new URLSearchParams(base));
+      else if (part === "english") paths.push("/api/chapter/translation?" + new URLSearchParams(base));
+      else paths.push("/api/commentary?" + new URLSearchParams(Object.assign(base, { commentary: part })));
+    }
+    return paths;
+  }
+
+  // Save one choice: the text file, or a part's answers for one book or every book it covers.
+  function saveOfflinePart(id, onProgress) {
+    var choice = offlinePartFromId(id);
+    if (choice.part === "text") return saveOfflineTanakh();
+    return Promise.all([loadOfflineBookList(), loadOfflineSizes().catch(function () { return null; })]).then(function (loaded) {
+      var covered = loaded[1] && loaded[1].parts[choice.part] ? loaded[1].parts[choice.part].books : null;
+      var paths = ["/api/books"];
+      loaded[0].books.forEach(function (book) {
+        if (choice.book ? book.he !== choice.book : covered && !covered[book.he]) return;
+        paths = paths.concat(offlinePartPaths(choice.part, book));
+      });
+      return offlineStore.save(offlineUnit(choice.part, choice.book), paths, { onProgress: onProgress });
+    });
+  }
+
+  function deleteOfflinePart(id) {
+    var choice = offlinePartFromId(id);
+    var done = choice.part === "text"
+      ? offlineCacheOpen().then(function (cache) { offlineCorpus = null; return cache.delete(OFFLINE_FILE); })
+      : offlineStore.remove(id.indexOf("|") === -1 ? offlineUnit(choice.part) : id);
+    return done.then(refreshOfflineSettings);
+  }
+
+  function renderOfflineUsed() {
+    offlineStore.used().then(function (bytes) {
+      if (bytes === null) return;
+      offlineUsed.hidden = false;
+      offlineUsed.textContent = t(locale, "offline.used", { size: OfflineStore.formatMb(bytes) });
+    });
+  }
+
+  // Save what was ticked, one after another, with the progress shown under the button.
+  function runOfflineSave(items, progress) {
+    offlineSettingsChooser.busy(true);
+    offlineDialogChooser.busy(true);
+    progress.hidden = false;
+    var queue = items.map(function (item) {
+      return { id: item.id, label: item.label, save: function (onProgress) { return saveOfflinePart(item.id, onProgress); } };
+    });
+    return OfflineStore.saveEach(queue, function (i, count, item, done, total) {
+      progress.textContent = t(locale, "offline.savingEach", { name: item.label, n: i + 1, count: count })
+        + (total ? " " + Math.round((done / total) * 100) + "%" : "");
+    }).then(function (result) {
+      offlineSettingsChooser.busy(false);
+      offlineDialogChooser.busy(false);
+      progress.textContent = result.failed
+        ? t(locale, "offline.savedSome", { saved: result.saved, count: queue.length })
+        : t(locale, "offline.savedEach", { count: result.saved });
+      return refreshOfflineSettings();
+    });
+  }
+
+  // A download tapped on a connection the browser names and that is not Wi-Fi asks first. Where
+  // the browser doesn't tell (most but Chrome on Android), it goes ahead. Rejects on "cancel".
+  function confirmWithoutWifi(items) {
+    var type = OfflineStore.connectionType();
+    if (!type || type === "unknown" || type === "none" || OfflineStore.onWifi()) return Promise.resolve();
+    var dialog = document.getElementById("offline-wifi-confirm");
+    var bytes = items.reduce(function (sum, item) { return sum + (item.bytes || 0); }, 0);
+    document.getElementById("offline-wifi-confirm-text").textContent = t(locale, "offline.noWifiConfirm", { size: OfflineStore.formatMb(bytes) });
+    return new Promise(function (resolve, reject) {
+      function answer(yes) {
+        dialog.querySelector("#offline-wifi-confirm-yes").onclick = null;
+        dialog.querySelector("#offline-wifi-confirm-no").onclick = null;
+        if (dialog.close) dialog.close(); else dialog.removeAttribute("open");
+        if (yes) resolve(); else reject(new Error("cancelled"));
+      }
+      dialog.querySelector("#offline-wifi-confirm-yes").onclick = function () { answer(true); };
+      dialog.querySelector("#offline-wifi-confirm-no").onclick = function () { answer(false); };
+      dialog.oncancel = function (event) { event.preventDefault(); answer(false); };
+      if (dialog.showModal) dialog.showModal(); else dialog.setAttribute("open", "");
+    });
+  }
+
+  function offlineChooser(prefix, progress) {
+    return OfflineStore.chooser({
+      summary: document.getElementById(prefix + "-selected"),
+      button: document.getElementById(prefix + "-save"),
+      text: function (key, vars) { return t(locale, key, vars); },
+      format: function (bytes) { return aboutSize(bytes) || OfflineStore.formatMb(0); },
+      formatSaved: OfflineStore.formatMb,
+      onSave: function (items) {
+        return confirmWithoutWifi(items).then(function () { return runOfflineSave(items, progress); });
+      },
+      onDelete: deleteOfflinePart,
+    });
+  }
+  var offlineSettingsChooser = window.OfflineStore && offlineChooser("offline", offlineProgress);
+  var offlineDialogChooser = window.OfflineStore && offlineChooser("offline-dialog", offlineDialogProgress);
+
+  // The settings' rows: the main parts, then every other commentary under "more".
+  function renderOfflineSettings(textSaved, units) {
+    function row(part) {
+      var unit = units[offlineUnit(part)];
+      var saved = part === "text" ? (textSaved ? offlinePartSize("text") : null) : unit ? unit.bytes : null;
+      return { name: offlinePartName(part), parts: [{ id: offlineUnit(part), label: offlinePartName(part), bytes: offlinePartSize(part), saved: saved }] };
+    }
+    offlineSettingsChooser.render(document.getElementById("offline-parts"), OFFLINE_MAIN_PARTS.map(row));
+    var more = offlineSizes ? Object.keys(offlineSizes.parts).filter(function (part) {
+      return OFFLINE_MAIN_PARTS.indexOf(part) === -1;
+    }) : [];
+    offlineSettingsChooser.render(document.getElementById("offline-more-parts"), more.map(row));
+  }
+
+  // The reader's window: the same parts, for the book it shows.
+  function renderOfflineDialog(units) {
+    if (!offlineDialogBook) return;
+    var bookHe = offlineDialogBook.he;
+    document.getElementById("offline-dialog-title").textContent = t(locale, "offline.dialogTitle", { book: offlineBookName(offlineDialogBook) });
+    // The main parts first, in the settings' order, then the other commentaries on this book.
+    var parts = offlineSizes ? Object.keys(offlineSizes.parts).filter(function (part) { return offlinePartSize(part, bookHe); }) : ["rashi", "english"];
+    parts.sort(function (a, b) {
+      var ia = OFFLINE_MAIN_PARTS.indexOf(a);
+      var ib = OFFLINE_MAIN_PARTS.indexOf(b);
+      return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+    });
+    offlineDialogChooser.render(document.getElementById("offline-dialog-parts"), parts.map(function (part) {
+      var whole = units[offlineUnit(part)];
+      var own = units[offlineUnit(part, bookHe)];
+      // Saved for the whole Tanakh: shown so, and its delete is for the whole Tanakh.
+      if (whole && !own) {
+        var label = offlinePartName(part) + " (" + t(locale, "offline.wholeTanakh") + ")";
+        return { name: label, parts: [{ id: offlineUnit(part), label: label, bytes: 0, saved: whole.bytes }] };
+      }
+      return { name: offlinePartName(part), parts: [{ id: offlineUnit(part, bookHe), label: offlinePartName(part), bytes: offlinePartSize(part, bookHe), saved: own ? own.bytes : null }] };
+    }));
+  }
+
+  function refreshOfflineSettings() {
+    renderOfflineUsed();
+    return Promise.all([
+      offlineSaved(),
+      offlineStore.units(),
+      loadOfflineSizes().catch(function () { return null; }),
+    ]).then(function (loaded) {
+      renderOfflineSettings(loaded[0], loaded[1]);
+      renderOfflineDialog(loaded[1]);
+      document.getElementById("offline-keep-ahead-label").textContent = t(locale, "offline.keepAhead")
+        + (offlineSizes ? " (" + aboutSize(offlineSizes.ahead) + ")" : "");
+    });
+  }
+
+  function openOfflineDialog() {
+    if (!readerData) return;
+    offlineDialogBook = readerData.book;
+    offlineDialogProgress.hidden = true;
+    offlineDialogChooser.clear();
+    refreshOfflineSettings();
+    if (offlineDialog.showModal) offlineDialog.showModal();
+    else offlineDialog.setAttribute("open", "");
+  }
+
+  function closeOfflineDialog() {
+    offlineDialogBook = null;
+    if (offlineDialog.close) offlineDialog.close();
+    else offlineDialog.removeAttribute("open");
+  }
+
+  // On the first visit only: offer to save the text. It is never shown again, answered or not.
+  function maybeOfferOffline() {
+    if (!navigator.onLine || localStorage.getItem(OFFLINE_OFFER_KEY)) return;
+    localStorage.setItem(OFFLINE_OFFER_KEY, "done");
+    offlineSaved().then(function (saved) {
+      if (!saved) offlineOffer.hidden = false;
+    });
+  }
+
+  if (offlineStore && offlineStore.supported && window.OfflineTanakh) {
+    offlineSection.hidden = false;
+    readerOfflineBtn.hidden = false;
+    refreshOfflineSettings();
+    readerOfflineBtn.addEventListener("click", openOfflineDialog);
+    document.getElementById("offline-dialog-close").addEventListener("click", closeOfflineDialog);
+    offlineDialog.addEventListener("close", function () { offlineDialogBook = null; });
+    offlineDeleteAll.addEventListener("click", function () {
+      offlineStore.removeAll().then(function () { offlineCorpus = null; refreshOfflineSettings(); });
+    });
+    document.getElementById("offline-offer-save").addEventListener("click", function () {
+      offlineOffer.hidden = true;
+      localStorage.setItem(OFFLINE_OFFER_KEY, "done");
+      saveOfflineTanakh().then(function () {
+        toast(t(locale, "offline.saved"), 3500);
+        refreshOfflineSettings();
+      }, function () { toast(t(locale, "offline.failed"), 3500); });
+    });
+    document.getElementById("offline-offer-later").addEventListener("click", function () {
+      offlineOffer.hidden = true;
+      localStorage.setItem(OFFLINE_OFFER_KEY, "done");
+    });
+    try { maybeOfferOffline(); } catch (err) { /* no localStorage: no offer */ }
+  }
+
+  function jsonResponse(status, body) {
+    return new Response(JSON.stringify(body), { status: status, headers: { "Content-Type": "application/json" } });
+  }
+
+  function shippedChapter(path) {
+    var params = new URL(path, location.href).searchParams;
+    var english = STATIC_CHAPTER_BOOKS[params.get("book") || ""];
+    if (!english) return Promise.reject(new Error("no chapter file"));
+    return loadShippedBook(english).then(function (book) {
+      var page = book[params.get("chapter") || ""];
+      if (!page) throw new Error("no such chapter in the file");
+      return jsonResponse(200, page);
+    });
+  }
+
+  // An answer saved with a book (see saveOfflineBook). A commentary asked for in English falls back
+  // to the Hebrew one saved, as the server does for a book it has no English for.
+  function storedAnswer(path) {
+    if (!offlineStore) return Promise.resolve(null);
+    return offlineStore.answer(path).then(function (hit) {
+      if (hit || path.indexOf("/api/commentary?") !== 0) return hit;
+      var url = new URL(path, location.href);
+      if (url.searchParams.get("lang") !== "en") return null;
+      url.searchParams.delete("lang");
+      return offlineStore.answer(url.pathname + url.search);
+    });
+  }
+
+  // The device's answer to an API path, or null where it has none.
+  function offlineAnswer(path, options) {
+    if ((options.method || "GET") !== "GET" || path.indexOf("/api/") !== 0) return Promise.resolve(null);
+    return storedAnswer(path).then(function (stored) {
+      if (stored) return stored;
+      if (!OFFLINE_PATHS.test(path)) return null;
+      return engineAnswer(path, options);
+    });
+  }
+
+  function engineAnswer(path, options) {
+    var shipped = path.indexOf("/api/chapter?") === 0 ? shippedChapter(path) : Promise.reject(new Error("not a chapter"));
+    return shipped.catch(function () {
+      return loadOfflineCorpus().then(function (corpus) {
+        if (options.signal && options.signal.aborted) throw new DOMException("aborted", "AbortError");
+        var answer = window.OfflineTanakh.answer(corpus, path);
+        // A search answered here says so, so the page can tell the reader why commentaries are missing.
+        if (answer && answer.status === 200 && /^\/api\/(search|phrase)/.test(path)) answer.body.offline = true;
+        return answer ? jsonResponse(answer.status, answer.body) : null;
+      }, function () { return null; });
+    });
+  }
+
   function apiFetch(path, options) {
     options = options || {};
+    return networkFetch(path, options).then(function (response) {
+      if (GATEWAY_STATUSES.indexOf(response.status) === -1) return response;
+      return offlineAnswer(path, options).then(function (local) { return local || response; });
+    }, function (error) {
+      if (error && error.name === "AbortError") throw error;
+      return offlineAnswer(path, options).then(function (local) {
+        if (local) return local;
+        throw error;
+      });
+    });
+  }
+
+  function networkFetch(path, options) {
     // With no connection at all there is no server to wake: fail now rather than retry.
     if (navigator.onLine === false && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
       return Promise.reject(new Error("offline"));
@@ -1318,6 +1707,41 @@
   });
   syncThemeButtons();
 
+  // The reading text's size: small, normal (none stored) or large. Only the verses and the
+  // commentaries follow it (styles.css, --read-scale).
+  var TEXT_SIZE_KEY = "pasuk-leshem:text-size";
+  var textSizeSwitch = document.getElementById("text-size-switch");
+
+  function storedTextSize() {
+    try {
+      var value = localStorage.getItem(TEXT_SIZE_KEY);
+      return value === "small" || value === "large" ? value : "";
+    } catch (err) {
+      return "";
+    }
+  }
+
+  function applyTextSize(size) {
+    if (size) document.documentElement.setAttribute("data-text-size", size);
+    else document.documentElement.removeAttribute("data-text-size");
+    Array.prototype.forEach.call(textSizeSwitch.querySelectorAll(".lang-btn"), function (button) {
+      var isActive = button.dataset.size === size;
+      button.classList.toggle("active", isActive);
+      button.setAttribute("aria-pressed", isActive ? "true" : "false");
+    });
+  }
+
+  textSizeSwitch.addEventListener("click", function (event) {
+    var button = event.target.closest(".lang-btn");
+    if (!button) return;
+    try {
+      if (button.dataset.size) localStorage.setItem(TEXT_SIZE_KEY, button.dataset.size);
+      else localStorage.removeItem(TEXT_SIZE_KEY);
+    } catch (err) { /* not kept, still shown */ }
+    applyTextSize(button.dataset.size);
+  });
+  applyTextSize(storedTextSize());
+
   // --- Settings dialog ---------------------------------------------------------
   //
   // Holds the language switcher (moved out of the header banner). Native
@@ -2276,6 +2700,7 @@
         lastSearchAnyOrder = anyOrder;
         lastSearchLang = data.query && data.query.lang === "en" ? "en" : "he";
         render(data);
+        if (data.offline) results.insertBefore(notice(t(locale, "offline.title"), t(locale, "offline.search"), "empty"), results.firstChild);
         rememberRecentSearch();
         syncSearchSaveButton();
         results.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -6627,7 +7052,22 @@
     .then(disarmHealthWaking);
 
   // Once the page has settled, keep the weeks' chapters ready on the device.
-  setTimeout(function () { keepAheadReady(0); }, 3000);
+  // The coming days are kept ready only when the visitor turns it on in the settings
+  // ("pasuk-leshem:keep-ahead"), because it downloads without a tap each time the page opens, and
+  // by default only on Wi-Fi ("pasuk-leshem:keep-ahead-wifi"), where the browser can tell.
+  if (window.OfflineStore) {
+    var keepAheadSetting = OfflineStore.keepAheadSetting({
+      key: "pasuk-leshem:keep-ahead",
+      toggle: document.getElementById("offline-keep-ahead"),
+      wifi: document.getElementById("offline-keep-ahead-wifi"),
+      note: document.getElementById("offline-wifi-note"),
+      text: function (key) { return t(locale, key); },
+      run: function () { keepAheadReady(0); },
+    });
+    window.addEventListener(LOCALE_CHANGED_EVENT, keepAheadSetting.sync);
+  }
+  // Defined above, before LOCALE_CHANGED_EVENT was: the labels with a size follow the language.
+  if (!offlineSection.hidden) window.addEventListener(LOCALE_CHANGED_EVENT, refreshOfflineSettings);
 
   var initialPosition = readerPositionFromHash();
   var initial = fromHash();

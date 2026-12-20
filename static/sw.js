@@ -20,7 +20,7 @@
  * The API is deliberately excluded: a search result is not the app, and a stale
  * one would be worse than an honest error.
  */
-var CACHE = "pasuk-leshem-shell-v1";
+var CACHE = "pasuk-leshem-shell-v2";
 
 // Enough to render the page and have it ask for data. The font files and icons are
 // not listed -- they get cached opportunistically below if and when they are used.
@@ -30,6 +30,8 @@ var SHELL = [
   "/config.js",
   "/i18n.js",
   "/drive-sync.js",
+  "/offline.js",
+  "/offline-store.js",
   "/app.js",
   "/styles.css",
   "/fonts/fonts.css",
@@ -38,6 +40,10 @@ var SHELL = [
   "/weeks.json",
   "/daily.json",
 ];
+
+// The Tanakh the visitor chose to save for use with no network (static/app.js keeps it, only
+// after a tap in the settings). Not the shell: this worker never adds to it, and never drops it.
+var OFFLINE_CACHE = "ot-va-ot-offline-v1";
 
 self.addEventListener("install", function (event) {
   event.waitUntil(
@@ -57,7 +63,7 @@ self.addEventListener("activate", function (event) {
       .keys()
       .then(function (keys) {
         return Promise.all(
-          keys.map(function (key) { return key === CACHE ? null : caches.delete(key); })
+          keys.map(function (key) { return key === CACHE || key === OFFLINE_CACHE ? null : caches.delete(key); })
         );
       })
       .then(function () { return self.clients.claim(); })
@@ -76,7 +82,9 @@ self.addEventListener("fetch", function (event) {
   if (
     request.method !== "GET" ||
     url.origin !== self.location.origin ||
-    url.pathname.indexOf("/api/") === 0
+    url.pathname.indexOf("/api/") === 0 ||
+    // Saved only on the visitor's tap, into its own cache by the page; never copied here.
+    url.pathname.indexOf("/offline/") === 0
   ) {
     return;
   }
