@@ -541,6 +541,28 @@
     });
   }
 
+  // A download tapped on a connection the browser names and that is not Wi-Fi asks first. Where
+  // the browser doesn't tell (most but Chrome on Android), it goes ahead. Rejects on "cancel".
+  function confirmWithoutWifi(items) {
+    var type = OfflineStore.connectionType();
+    if (!type || type === "unknown" || type === "none" || OfflineStore.onWifi()) return Promise.resolve();
+    var dialog = document.getElementById("offline-wifi-confirm");
+    var bytes = items.reduce(function (sum, item) { return sum + (item.bytes || 0); }, 0);
+    document.getElementById("offline-wifi-confirm-text").textContent = t(locale, "offline.noWifiConfirm", { size: OfflineStore.formatMb(bytes) });
+    return new Promise(function (resolve, reject) {
+      function answer(yes) {
+        dialog.querySelector("#offline-wifi-confirm-yes").onclick = null;
+        dialog.querySelector("#offline-wifi-confirm-no").onclick = null;
+        if (dialog.close) dialog.close(); else dialog.removeAttribute("open");
+        if (yes) resolve(); else reject(new Error("cancelled"));
+      }
+      dialog.querySelector("#offline-wifi-confirm-yes").onclick = function () { answer(true); };
+      dialog.querySelector("#offline-wifi-confirm-no").onclick = function () { answer(false); };
+      dialog.oncancel = function (event) { event.preventDefault(); answer(false); };
+      if (dialog.showModal) dialog.showModal(); else dialog.setAttribute("open", "");
+    });
+  }
+
   function offlineChooser(prefix, progress) {
     return OfflineStore.chooser({
       summary: document.getElementById(prefix + "-selected"),
@@ -548,7 +570,9 @@
       text: function (key, vars) { return t(locale, key, vars); },
       format: function (bytes) { return aboutSize(bytes) || OfflineStore.formatMb(0); },
       formatSaved: OfflineStore.formatMb,
-      onSave: function (items) { return runOfflineSave(items, progress); },
+      onSave: function (items) {
+        return confirmWithoutWifi(items).then(function () { return runOfflineSave(items, progress); });
+      },
       onDelete: deleteOfflinePart,
     });
   }
