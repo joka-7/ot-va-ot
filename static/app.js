@@ -3325,8 +3325,23 @@
     });
   }
 
+  // A kept item the visitor removes is told to Drive as a deletion. Nothing else is: an item that is
+  // only missing here (the browser dropped this site's storage) comes back from Drive.
+  function driveDeleted(id) {
+    if (drive) drive.markDeleted(id);
+  }
+
   function savedDelete(id) {
-    return savedRequest("readwrite", function (store) { return store.delete(id); }).then(function (result) {
+    var wasKept = false;
+    return savedRequest("readwrite", function (store) {
+      var read = store.get(id);
+      read.onsuccess = function () {
+        wasKept = Boolean(read.result && read.result.kept);
+        store["delete"](id);
+      };
+      return read;
+    }).then(function (result) {
+      if (wasKept) driveDeleted(id);
       if (drive) drive.changed();
       return result;
     });
@@ -3873,6 +3888,7 @@
       });
     } else {
       delete notes[target.key];
+      driveDeleted(NOTES_SYNC_PREFIX + target.key);
     }
     if (!writeNotes(notes)) {
       flashFailed(readerNoteSummary, "reader.saveFailed", syncNoteBox);
@@ -4228,6 +4244,7 @@
         return loadReaderCommentary(commentary.id, data).catch(function () { return null; });
       })).then(function () { return savedPut(savedItem(data, true)); });
     step.then(function () {
+      if (wasSaved) driveDeleted(savedKey(data));
       syncSaveButton();
       renderSavedList();
       toast(t(locale, wasSaved ? "reader.toastUnsaved" : "reader.toastSaved"));
@@ -4843,6 +4860,7 @@
       };
       return read;
     }).then(pruneRecent).then(function () {
+      if (!nowSaved) driveDeleted(fresh.id);
       syncSearchSaveButton();
       renderSearchSavedList();
       toast(t(locale, nowSaved ? "reader.toastSaved" : "reader.toastUnsaved"));
