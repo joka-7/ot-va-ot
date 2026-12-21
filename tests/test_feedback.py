@@ -48,11 +48,11 @@ class TestFeedbackConfig:
     @pytest.mark.parametrize(
         ("environ", "expected"),
         [
-            ({}, FeedbackConfig(None, "default/repo", "repo")),
-            ({"FEEDBACK_GITHUB_TOKEN": "  "}, FeedbackConfig(None, "default/repo", "repo")),
+            ({}, FeedbackConfig(None, "default/repo", "repo", False)),
+            ({"FEEDBACK_GITHUB_TOKEN": "  "}, FeedbackConfig(None, "default/repo", "repo", False)),
             (
                 {"FEEDBACK_GITHUB_TOKEN": " t ", "FEEDBACK_GITHUB_REPO": "a/b"},
-                FeedbackConfig("t", "a/b", "repo"),
+                FeedbackConfig("t", "a/b", "repo", True),
             ),
         ],
     )
@@ -89,9 +89,19 @@ class TestIssuePayload:
 
         assert body.startswith("**App:** my-app\n")
 
-    def test_never_puts_an_email_in_the_public_issue(self):
+    def test_leaves_the_email_out_unless_the_repository_is_private(self):
         body = issue_payload(report(contact="me@example.com"), "my-app")["body"]
+
         assert "me@example.com" not in body
+
+    def test_puts_the_email_in_a_fence_in_a_private_repository(self):
+        body = issue_payload(report(contact=" me@example.com "), "my-app", True)["body"]
+
+        assert "**Contact:**\n```\nme@example.com\n```" in body
+
+    def test_skips_the_contact_section_when_no_email_was_given(self):
+        body = issue_payload(report(contact="  "), "my-app", True)["body"]
+
         assert "Contact" not in body
 
 

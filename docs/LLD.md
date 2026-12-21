@@ -315,8 +315,10 @@ removes it), and marking a page again starts from one. Nothing is sent to a serv
 repository, because each issue's title and body name the app, taken from the default repository's name). `file_feedback` posts the issue with
 `urllib` in a thread and raises `FeedbackNotConfiguredError` or `FeedbackDeliveryError`;
 `main.py` turns those into 503 and 502, and never returns the token or GitHub's answer. The
-visitor's text and contact go inside code fences (`issue_payload`), so links and `@mentions`
-in them do nothing. `feedback_limiter` in `main.py` is separate from the API-wide limit.
+visitor's text goes inside a code fence (`issue_payload`), so links and `@mentions` in it do nothing.
+The optional email is written into the issue (also fenced) only where `FEEDBACK_GITHUB_REPO` is set
+explicitly, which must name a private repository; with the default (this app's public repository)
+it is dropped. `feedback_limiter` in `main.py` is separate from the API-wide limit.
 
 ## Reader tools — AI icons and the passage card, in `static/app.js`
 
