@@ -135,6 +135,7 @@
   // "anyOrder" only applies to text: all the words, in any order, rather than
   // next to each other.
   var mode = "name";
+  var activeView = "search";
   var anyOrder = false;
 
   // Where a text search looks, kept on the device and not part of a search's link:
@@ -1645,6 +1646,7 @@
       modeButtons[m].setAttribute("aria-pressed", isMode ? "true" : "false");
     }
     examplesName.hidden = mode !== "name";
+    syncFooterAbout();
     examplesText.hidden = mode !== "text";
     anyOrderLabel.hidden = mode !== "text";
     syncSearchLang();
@@ -5272,7 +5274,14 @@
     return link;
   }
 
+  // "More about the custom" explains the name search, so it shows only there (not for a phrase search or the other views).
+  function syncFooterAbout() {
+    document.querySelector(".footer-about").hidden = !(activeView === "search" && mode === "name");
+  }
+
   function showView(name) {
+    activeView = name;
+    syncFooterAbout();
     var searching = name === "search";
     form.hidden = !searching;
     results.hidden = !searching;
