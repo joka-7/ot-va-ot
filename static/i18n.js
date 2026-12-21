@@ -502,6 +502,7 @@ var I18N = (function () {
       "feedback.rateLimited": "שלחתם הרבה הודעות. נסו שוב בעוד דקה.",
       "feedback.unavailable": "השליחה מהאפליקציה לא זמינה כרגע. אפשר לכתוב לנו במייל: joka.dev.7@gmail.com",
       "footer.link.feedback": "משוב",
+      "footer.sendFeedback": "שלח משוב",
       "footer.verses": { one: "פסוק אחד", two: "שני פסוקים", other: "{n} פסוקים" },
     },
 
@@ -988,6 +989,7 @@ var I18N = (function () {
       "feedback.rateLimited": "You have sent many messages. Try again in a minute.",
       "feedback.unavailable": "Sending from the app is not available right now. You can email us at joka.dev.7@gmail.com",
       "footer.link.feedback": "Feedback",
+      "footer.sendFeedback": "Send feedback",
       "footer.verses": { one: "1 verse", other: "{n} verses" },
     },
 
@@ -1474,6 +1476,7 @@ var I18N = (function () {
       "feedback.rateLimited": "Vous avez envoyé beaucoup de messages. Réessayez dans une minute.",
       "feedback.unavailable": "L'envoi depuis l'application n'est pas disponible. Vous pouvez nous écrire à joka.dev.7@gmail.com",
       "footer.link.feedback": "Avis",
+      "footer.sendFeedback": "Envoyer un avis",
       "footer.verses": { one: "1 verset", other: "{n} versets" },
     },
   };

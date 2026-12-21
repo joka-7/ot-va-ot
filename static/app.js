@@ -314,11 +314,14 @@
   var feedbackSend = document.getElementById("feedback-send");
   var FEEDBACK_ERRORS = { 429: "feedback.rateLimited", 501: "feedback.unavailable" };
 
-  document.getElementById("feedback-link").addEventListener("click", function (event) {
-    event.preventDefault();
-    feedbackStatus.textContent = "";
-    if (typeof feedbackDialog.showModal === "function") feedbackDialog.showModal();
-    else feedbackDialog.setAttribute("open", "");
+  // Opened from the settings footer link and from the button at the bottom of the page.
+  ["feedback-link", "footer-feedback"].forEach(function (id) {
+    document.getElementById(id).addEventListener("click", function (event) {
+      event.preventDefault();
+      feedbackStatus.textContent = "";
+      if (typeof feedbackDialog.showModal === "function") feedbackDialog.showModal();
+      else feedbackDialog.setAttribute("open", "");
+    });
   });
   document.getElementById("feedback-close").addEventListener("click", function () {
     if (typeof feedbackDialog.close === "function") feedbackDialog.close();
