@@ -44,8 +44,7 @@ class FeedbackReport(BaseModel):
 
     kind: Literal["bug", "idea", "question"]
     message: str = Field(min_length=5, max_length=2000)
-    # No longer asked for and never put in the public issue;
-    # still accepted so an older cached page can send.
+    # An optional email for a reply; only written into an issue in a private repository.
     contact: str = Field(default="", max_length=200)
     website: str = Field(default="", max_length=200)  # a field people never see; a bot fills it
 
@@ -59,18 +58,22 @@ class FeedbackConfig:
         repository: ``owner/name`` of the repository that receives them.
         app: This app's name, put in each issue so a repository shared by several apps
             shows where a report came from.
+        contact_private: Whether the repository is private, so a visitor's email may be written
+            into the issue. True only where FEEDBACK_GITHUB_REPO is set explicitly.
     """
 
     token: str | None
     repository: str
     app: str
+    contact_private: bool = False
 
     @classmethod
     def from_environ(cls, environ: Mapping[str, str], default_repository: str) -> FeedbackConfig:
         """The token in FEEDBACK_GITHUB_TOKEN and the repository in FEEDBACK_GITHUB_REPO."""
         token = environ.get("FEEDBACK_GITHUB_TOKEN", "").strip() or None
         repository = environ.get("FEEDBACK_GITHUB_REPO", "").strip() or default_repository
-        return cls(token, repository, default_repository.rsplit("/", 1)[-1])
+        explicit = bool(environ.get("FEEDBACK_GITHUB_REPO", "").strip())
+        return cls(token, repository, default_repository.rsplit("/", 1)[-1], explicit)
 
 
 def _fenced(text: str) -> str:
@@ -80,11 +83,18 @@ def _fenced(text: str) -> str:
     return f"{fence}\n{text}\n{fence}"
 
 
-def issue_payload(report: FeedbackReport, app: str) -> dict[str, str]:
-    """The issue's title and body for a report from the app called ``app``."""
+def issue_payload(report: FeedbackReport, app: str, with_contact: bool = False) -> dict[str, str]:
+    """The issue's title and body for a report from the app called ``app``.
+
+    The visitor's email goes in only when ``with_contact`` is set: the issue must then be
+    in a private repository, because anyone can read a public one.
+    """
     first_line = next((line.strip() for line in report.message.splitlines() if line.strip()), "")
     title = first_line if len(first_line) <= TITLE_LENGTH else first_line[: TITLE_LENGTH - 1] + "…"
     body = [f"**App:** {app}", f"**Type:** {KIND_LABELS[report.kind]}", "", _fenced(report.message)]
+    contact = report.contact.strip()
+    if with_contact and contact:
+        body += ["", "**Contact:**", _fenced(contact)]
     body += ["", "_Sent from the in-app feedback form._"]
     return {"title": f"[{app}] [{KIND_LABELS[report.kind]}] {title}", "body": "\n".join(body)}
 
@@ -122,7 +132,7 @@ async def file_feedback(
         raise FeedbackNotConfiguredError
     request = urllib.request.Request(
         f"{GITHUB_API}/repos/{config.repository}/issues",
-        data=json.dumps(issue_payload(report, config.app)).encode("utf-8"),
+        data=json.dumps(issue_payload(report, config.app, config.contact_private)).encode("utf-8"),
         headers={
             "Authorization": f"Bearer {config.token}",
             "Accept": "application/vnd.github+json",
