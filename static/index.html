@@ -331,6 +331,7 @@
   </main>
 
   <footer class="footer wrap">
+    <button type="button" class="footer-feedback" id="footer-feedback" data-i18n="footer.sendFeedback">שלח משוב</button>
     <details class="footer-credits">
       <summary data-i18n="footer.creditsTitle">זכויות</summary>
       <p id="footer-attribution">
@@ -375,6 +376,9 @@
       </label>
       <label class="feedback-field"><span data-i18n="feedback.message">ההודעה</span>
         <textarea class="select" id="feedback-message" rows="5" maxlength="2000" required></textarea>
+      </label>
+      <label class="feedback-field"><span data-i18n="feedback.contact">מייל לתשובה (לא חובה; רק מפתח האתר יראה אותו)</span>
+        <input type="email" class="select" id="feedback-contact" maxlength="200" autocomplete="email">
       </label>
       <input type="text" id="feedback-website" class="feedback-trap" tabindex="-1" autocomplete="off" aria-hidden="true">
       <p class="feedback-status" id="feedback-status" role="status" aria-live="polite"></p>

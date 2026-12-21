@@ -494,6 +494,7 @@ var I18N = (function () {
       "feedback.kindBug": "תקלה",
       "feedback.kindQuestion": "שאלה",
       "feedback.message": "ההודעה",
+      "feedback.contact": "מייל לתשובה (לא חובה; רק מפתח האתר יראה אותו)",
       "feedback.send": "שליחה",
       "feedback.sending": "שולח…",
       "feedback.thanks": "תודה, ההודעה נשלחה.",
@@ -502,6 +503,7 @@ var I18N = (function () {
       "feedback.rateLimited": "שלחתם הרבה הודעות. נסו שוב בעוד דקה.",
       "feedback.unavailable": "השליחה מהאפליקציה לא זמינה כרגע. אפשר לכתוב לנו במייל: joka.dev.7@gmail.com",
       "footer.link.feedback": "משוב",
+      "footer.sendFeedback": "שלח משוב",
       "footer.verses": { one: "פסוק אחד", two: "שני פסוקים", other: "{n} פסוקים" },
     },
 
@@ -980,6 +982,7 @@ var I18N = (function () {
       "feedback.kindBug": "Problem",
       "feedback.kindQuestion": "Question",
       "feedback.message": "Message",
+      "feedback.contact": "Email for a reply (optional; only the site's developer sees it)",
       "feedback.send": "Send",
       "feedback.sending": "Sending…",
       "feedback.thanks": "Thank you, your message was sent.",
@@ -988,6 +991,7 @@ var I18N = (function () {
       "feedback.rateLimited": "You have sent many messages. Try again in a minute.",
       "feedback.unavailable": "Sending from the app is not available right now. You can email us at joka.dev.7@gmail.com",
       "footer.link.feedback": "Feedback",
+      "footer.sendFeedback": "Send feedback",
       "footer.verses": { one: "1 verse", other: "{n} verses" },
     },
 
@@ -1466,6 +1470,7 @@ var I18N = (function () {
       "feedback.kindBug": "Problème",
       "feedback.kindQuestion": "Question",
       "feedback.message": "Message",
+      "feedback.contact": "E-mail pour la réponse (facultatif ; visible seulement par le développeur du site)",
       "feedback.send": "Envoyer",
       "feedback.sending": "Envoi…",
       "feedback.thanks": "Merci, votre message a été envoyé.",
@@ -1474,6 +1479,7 @@ var I18N = (function () {
       "feedback.rateLimited": "Vous avez envoyé beaucoup de messages. Réessayez dans une minute.",
       "feedback.unavailable": "L'envoi depuis l'application n'est pas disponible. Vous pouvez nous écrire à joka.dev.7@gmail.com",
       "footer.link.feedback": "Avis",
+      "footer.sendFeedback": "Envoyer un avis",
       "footer.verses": { one: "1 verset", other: "{n} versets" },
     },
   };
