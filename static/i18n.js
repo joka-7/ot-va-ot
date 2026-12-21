@@ -434,6 +434,7 @@ var I18N = (function () {
       "offline.part.english": "תרגום לאנגלית",
       "offline.isSaved": "נשמר",
       "offline.remove": "מחיקה",
+      "offline.selectAll": "סמן הכול",
       "offline.readerButton": "שמירה בטלפון",
       "offline.dialogTitle": "שמירת {book} בטלפון",
       "offline.dialogHint": "מסמנים מה לשמור מהספר הזה ולוחצים על הכפתור. רק הכפתור מוריד.",
@@ -504,6 +505,7 @@ var I18N = (function () {
       "feedback.unavailable": "השליחה מהאפליקציה לא זמינה כרגע. אפשר לכתוב לנו במייל: joka.dev.7@gmail.com",
       "footer.link.feedback": "משוב",
       "footer.sendFeedback": "שלח משוב",
+      "footer.dedication": "לעילוי נשמת",
       "footer.verses": { one: "פסוק אחד", two: "שני פסוקים", other: "{n} פסוקים" },
     },
 
@@ -922,6 +924,7 @@ var I18N = (function () {
       "offline.part.english": "English translation",
       "offline.isSaved": "Saved",
       "offline.remove": "Remove",
+      "offline.selectAll": "Select all",
       "offline.readerButton": "Save on this device",
       "offline.dialogTitle": "Save {book} on this device",
       "offline.dialogHint": "Tick what to save from this book and tap the button. Only the button downloads.",
@@ -992,6 +995,7 @@ var I18N = (function () {
       "feedback.unavailable": "Sending from the app is not available right now. You can email us at joka.dev.7@gmail.com",
       "footer.link.feedback": "Feedback",
       "footer.sendFeedback": "Send feedback",
+      "footer.dedication": "In memory of",
       "footer.verses": { one: "1 verse", other: "{n} verses" },
     },
 
@@ -1410,6 +1414,7 @@ var I18N = (function () {
       "offline.part.english": "Traduction anglaise",
       "offline.isSaved": "Enregistré",
       "offline.remove": "Supprimer",
+      "offline.selectAll": "Tout sélectionner",
       "offline.readerButton": "Enregistrer sur l’appareil",
       "offline.dialogTitle": "Enregistrer {book} sur cet appareil",
       "offline.dialogHint": "Cochez ce qu’il faut enregistrer de ce livre et appuyez sur le bouton. Seul le bouton télécharge.",
@@ -1480,6 +1485,7 @@ var I18N = (function () {
       "feedback.unavailable": "L'envoi depuis l'application n'est pas disponible. Vous pouvez nous écrire à joka.dev.7@gmail.com",
       "footer.link.feedback": "Avis",
       "footer.sendFeedback": "Envoyer un avis",
+      "footer.dedication": "À la mémoire de",
       "footer.verses": { one: "1 verset", other: "{n} versets" },
     },
   };

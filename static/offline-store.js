@@ -333,7 +333,7 @@
    * `options.button` show how many parts are ticked and what they take; the button calls
    * `options.onSave(items)` with `[{id, label, bytes}]`, and a delete calls `options.onDelete(id)`.
    * `options.text(key, vars)` gives "offline.selected", "offline.saveSelected", "offline.isSaved"
-   * and "offline.remove"; `options.format(bytes)` writes a size to come and `options.formatSaved`
+   * "offline.remove" and "offline.selectAll"; `options.format(bytes)` writes a size to come and `options.formatSaved`
    * (if given) a saved one. Nothing downloads but the button.
    *
    * Rows: `{name, parts: [{id, label, bytes, saved}]}`, where `saved` is the saved size, or null.
@@ -384,7 +384,36 @@
         item.appendChild(parts);
         container.appendChild(item);
       });
+      addSelectAll(container);
       picks.render();
+    }
+    // A "select all" row at the top of a list with two or more parts to choose. It only ticks the
+    // boxes (each box's own change handler keeps the totals); nothing downloads but the button.
+    function addSelectAll(container) {
+      var boxes = Array.prototype.slice.call(container.querySelectorAll("input.offline-pick"));
+      if (boxes.length < 2) return;
+      var all = document.createElement("input");
+      all.type = "checkbox";
+      all.className = "offline-pick offline-pick-all";
+      all.disabled = busy;
+      var label = el("label", "offline-choice-name");
+      label.appendChild(all);
+      label.appendChild(document.createTextNode(" " + options.text("offline.selectAll")));
+      var item = el("li", "offline-book offline-select-all");
+      item.appendChild(label);
+      container.insertBefore(item, container.firstChild);
+      function sync() { all.checked = boxes.every(function (box) { return box.checked; }); }
+      all.addEventListener("change", function () {
+        var on = all.checked; // each box's change handler runs sync(), which may flip this box meanwhile
+        boxes.forEach(function (box) {
+          if (box.checked === on || box.disabled) return;
+          box.checked = on;
+          box.dispatchEvent(new Event("change"));
+        });
+        sync();
+      });
+      boxes.forEach(function (box) { box.addEventListener("change", sync); });
+      sync();
     }
     if (options.button) {
       options.button.addEventListener("click", function () {
