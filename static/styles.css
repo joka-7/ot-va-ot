@@ -1139,6 +1139,12 @@ mark.match { background: var(--name-bg);  color: var(--name);  font-weight: 700;
   border: 0;
   cursor: pointer;
 }
+.chat-saved-row { border-bottom: 1px solid var(--line); }
+.chat-saved-open { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: .1rem; padding: .5rem .6rem; }
+.chat-saved-title { font-weight: 600; }
+.chat-saved-meta { font-size: .8rem; color: var(--text-faint); }
+.chat-saved-current { background: var(--surface-2, rgba(127, 127, 127, .14)); border-radius: var(--radius); }
+.chat-saved-sure { color: var(--danger, #b3261e); font-weight: 700; }
 .reader-saved-panel { min-width: 14rem; max-height: 60vh; overflow-y: auto; }
 .reader-card {
   background: var(--surface);
@@ -1457,6 +1463,7 @@ mark.match { background: var(--name-bg);  color: var(--name);  font-weight: 700;
 .ai-chat-dialog[open] { display: flex; flex-direction: column; }
 .ai-chat-form { display: flex; flex-direction: column; min-height: 0; }
 
+.ai-chat-messages[hidden] { display: none; }
 .ai-chat-messages {
   flex: 1;
   min-height: 8rem;
