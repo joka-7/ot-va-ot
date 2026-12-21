@@ -21,7 +21,7 @@ from app.feedback import (
 from app.main import app
 from app.rate_limit import RateLimitConfig, RateLimiter
 
-CONFIG = FeedbackConfig("token-value", "owner/repo")
+CONFIG = FeedbackConfig("token-value", "owner/repo", "my-app")
 
 
 def report(**fields):
@@ -48,11 +48,11 @@ class TestFeedbackConfig:
     @pytest.mark.parametrize(
         ("environ", "expected"),
         [
-            ({}, FeedbackConfig(None, "default/repo")),
-            ({"FEEDBACK_GITHUB_TOKEN": "  "}, FeedbackConfig(None, "default/repo")),
+            ({}, FeedbackConfig(None, "default/repo", "repo")),
+            ({"FEEDBACK_GITHUB_TOKEN": "  "}, FeedbackConfig(None, "default/repo", "repo")),
             (
                 {"FEEDBACK_GITHUB_TOKEN": " t ", "FEEDBACK_GITHUB_REPO": "a/b"},
-                FeedbackConfig("t", "a/b"),
+                FeedbackConfig("t", "a/b", "repo"),
             ),
         ],
     )
@@ -62,26 +62,35 @@ class TestFeedbackConfig:
 
 class TestIssuePayload:
     def test_titles_the_issue_by_kind_and_first_line(self):
-        payload = issue_payload(report(kind="idea", message="\n  Add a dark mode\nplease"))
+        payload = issue_payload(
+            report(kind="idea", message="\n  Add a dark mode\nplease"), "my-app"
+        )
 
-        assert payload["title"] == "[idea] Add a dark mode"
+        assert payload["title"] == "[my-app] [idea] Add a dark mode"
 
     def test_shortens_a_long_title(self):
-        payload = issue_payload(report(message="word " * 40))
+        payload = issue_payload(report(message="word " * 40), "my-app")
 
-        assert len(payload["title"]) <= len("[bug] ") + 70
+        assert len(payload["title"]) <= len("[my-app] [bug] ") + 70
         assert payload["title"].endswith("…")
 
     def test_keeps_the_visitors_text_inside_a_code_fence(self):
-        body = issue_payload(report(message="@someone see [x](http://evil) ```` end"))["body"]
+        body = issue_payload(report(message="@someone see [x](http://evil) ```` end"), "my-app")[
+            "body"
+        ]
 
-        fence = body.split("\n")[2]
+        fence = body.split("\n")[3]
         assert set(fence) == {"`"}
         assert len(fence) > 4  # longer than the longest run in the text
         assert body.count(fence) == 2
 
+    def test_names_the_app_the_report_came_from(self):
+        body = issue_payload(report(), "my-app")["body"]
+
+        assert body.startswith("**App:** my-app\n")
+
     def test_never_puts_an_email_in_the_public_issue(self):
-        body = issue_payload(report(contact="me@example.com"))["body"]
+        body = issue_payload(report(contact="me@example.com"), "my-app")["body"]
         assert "me@example.com" not in body
         assert "Contact" not in body
 
@@ -104,9 +113,11 @@ class TestFileFeedback:
 
         assert request.full_url == "https://api.github.com/repos/owner/repo/issues"
         assert request.get_header("Authorization") == "Bearer token-value"
-        assert json.loads(request.data)["title"] == "[bug] The page jumps"
+        assert json.loads(request.data)["title"] == "[my-app] [bug] The page jumps"
 
-    @pytest.mark.parametrize("config", [FeedbackConfig(None, "a/b"), FeedbackConfig("t", "a b")])
+    @pytest.mark.parametrize(
+        "config", [FeedbackConfig(None, "a/b", "x"), FeedbackConfig("t", "a b", "x")]
+    )
     def test_refuses_without_a_token_or_with_a_bad_repository(self, config):
         with pytest.raises(FeedbackNotConfiguredError):
             self.run(config)
