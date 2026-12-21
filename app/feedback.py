@@ -57,17 +57,20 @@ class FeedbackConfig:
     Attributes:
         token: A GitHub token allowed to create issues, or ``None`` where none is set.
         repository: ``owner/name`` of the repository that receives them.
+        app: This app's name, put in each issue so a repository shared by several apps
+            shows where a report came from.
     """
 
     token: str | None
     repository: str
+    app: str
 
     @classmethod
     def from_environ(cls, environ: Mapping[str, str], default_repository: str) -> FeedbackConfig:
         """The token in FEEDBACK_GITHUB_TOKEN and the repository in FEEDBACK_GITHUB_REPO."""
         token = environ.get("FEEDBACK_GITHUB_TOKEN", "").strip() or None
         repository = environ.get("FEEDBACK_GITHUB_REPO", "").strip() or default_repository
-        return cls(token, repository)
+        return cls(token, repository, default_repository.rsplit("/", 1)[-1])
 
 
 def _fenced(text: str) -> str:
@@ -77,13 +80,13 @@ def _fenced(text: str) -> str:
     return f"{fence}\n{text}\n{fence}"
 
 
-def issue_payload(report: FeedbackReport) -> dict[str, str]:
-    """The issue's title and body for a report."""
+def issue_payload(report: FeedbackReport, app: str) -> dict[str, str]:
+    """The issue's title and body for a report from the app called ``app``."""
     first_line = next((line.strip() for line in report.message.splitlines() if line.strip()), "")
     title = first_line if len(first_line) <= TITLE_LENGTH else first_line[: TITLE_LENGTH - 1] + "…"
-    body = [f"**Type:** {KIND_LABELS[report.kind]}", "", _fenced(report.message)]
+    body = [f"**App:** {app}", f"**Type:** {KIND_LABELS[report.kind]}", "", _fenced(report.message)]
     body += ["", "_Sent from the in-app feedback form._"]
-    return {"title": f"[{KIND_LABELS[report.kind]}] {title}", "body": "\n".join(body)}
+    return {"title": f"[{app}] [{KIND_LABELS[report.kind]}] {title}", "body": "\n".join(body)}
 
 
 def send_request(request: urllib.request.Request) -> int:
@@ -119,7 +122,7 @@ async def file_feedback(
         raise FeedbackNotConfiguredError
     request = urllib.request.Request(
         f"{GITHUB_API}/repos/{config.repository}/issues",
-        data=json.dumps(issue_payload(report)).encode("utf-8"),
+        data=json.dumps(issue_payload(report, config.app)).encode("utf-8"),
         headers={
             "Authorization": f"Bearer {config.token}",
             "Accept": "application/vnd.github+json",

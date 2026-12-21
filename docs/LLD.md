@@ -311,7 +311,8 @@ removes it), and marking a page again starts from one. Nothing is sent to a serv
 
 `FeedbackReport` is the validated form; `FeedbackConfig.from_environ` reads
 `FEEDBACK_GITHUB_TOKEN` (a token that can only create issues; unset = feedback off) and
-`FEEDBACK_GITHUB_REPO` (default: this app's repository). `file_feedback` posts the issue with
+`FEEDBACK_GITHUB_REPO` (default: this app's repository; several apps can share one private
+repository, because each issue's title and body name the app, taken from the default repository's name). `file_feedback` posts the issue with
 `urllib` in a thread and raises `FeedbackNotConfiguredError` or `FeedbackDeliveryError`;
 `main.py` turns those into 503 and 502, and never returns the token or GitHub's answer. The
 visitor's text and contact go inside code fences (`issue_payload`), so links and `@mentions`
