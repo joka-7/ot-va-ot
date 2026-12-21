@@ -2324,6 +2324,7 @@
     chatSavedEl.hidden = true;
     chatMessagesEl.hidden = false;
     syncChatSaveButton();
+    syncChatSavedCount();
     if (typeof chatDialog.showModal === "function") {
       chatDialog.showModal();
     } else {
@@ -2400,16 +2401,30 @@
     });
   }
 
+  // Once kept, the button only says so (a second tap must not delete the chat); a kept chat is removed
+  // from the saved list.
   function syncChatSaveButton() {
     var kept = Boolean(chatSavedId);
     chatSaveBtn.setAttribute("aria-pressed", kept ? "true" : "false");
     chatSaveBtn.textContent = t(locale, kept ? "chat.saved" : "chat.save");
-    chatSaveBtn.disabled = !chatTurns.length;
+    chatSaveBtn.disabled = kept || !chatTurns.length;
+  }
+
+  // "Saved chats (3)": how many are kept, so a saved chat is seen to have been added.
+  function syncChatSavedCount() {
+    savedAll().then(function (items) {
+      var count = items.filter(function (item) { return item.kind === "chat" && item.kept; }).length;
+      chatSavedToggle.textContent = t(locale, "chat.savedList") + (count ? " (" + count + ")" : "");
+    }).catch(function () {});
   }
 
   chatSaveBtn.addEventListener("click", function () {
-    var action = chatSavedId ? savedDelete(chatSavedId).then(function () { chatSavedId = null; }) : keepChat();
-    action.then(syncChatSaveButton).catch(function () {
+    if (chatSavedId) return;
+    keepChat().then(function () {
+      syncChatSaveButton();
+      syncChatSavedCount();
+      toast(t(locale, "chat.savedToast"), 3500);
+    }).catch(function () {
       chatSaveBtn.textContent = "!"; // not kept: the browser refused the write
     });
   });
@@ -2432,30 +2447,52 @@
     scrollChatToEnd();
   }
 
+  // One saved chat as a row of its own: the first question, then its date and length. The chat open
+  // now is marked, and a delete needs a second tap.
+  function savedChatRow(item) {
+    var row = el("div", "reader-saved-row chat-saved-row");
+    row.classList.toggle("chat-saved-current", item.id === chatSavedId);
+    var opener = el("button", "reader-saved-open chat-saved-open");
+    opener.type = "button";
+    opener.appendChild(el("span", "chat-saved-title", item.title));
+    var meta = [];
+    if (item.id === chatSavedId) meta.push(t(locale, "chat.current"));
+    if (item.savedAt) meta.push(new Date(item.savedAt).toLocaleDateString(locale, { day: "numeric", month: "short", year: "numeric" }));
+    meta.push(t(locale, "chat.messageCount", { n: item.data.turns.length }));
+    opener.appendChild(el("span", "chat-saved-meta", meta.join(" · ")));
+    opener.addEventListener("click", function () { restoreChat(item); });
+    var remove = el("button", "reader-saved-remove chat-saved-remove", "✕");
+    remove.type = "button";
+    remove.setAttribute("aria-label", t(locale, "reader.delete"));
+    remove.addEventListener("click", function () {
+      if (!remove.classList.contains("chat-saved-sure")) {
+        remove.classList.add("chat-saved-sure");
+        remove.textContent = t(locale, "chat.deleteSure");
+        setTimeout(function () {
+          remove.classList.remove("chat-saved-sure");
+          remove.textContent = "✕";
+        }, 4000);
+        return;
+      }
+      savedDelete(item.id).then(function () {
+        if (chatSavedId === item.id) { chatSavedId = null; syncChatSaveButton(); }
+        renderSavedChats();
+        syncChatSavedCount();
+      }).catch(function () { remove.textContent = "!"; });
+    });
+    row.appendChild(opener);
+    row.appendChild(remove);
+    return row;
+  }
+
+  // The newest rows show, as many as the "rows to show" setting says; the rest wait behind a button.
   function renderSavedChats() {
     savedAll().then(function (items) {
       var chats = items.filter(function (item) { return item.kind === "chat" && item.kept; });
       chats.sort(function (a, b) { return b.savedAt - a.savedAt; });
       chatSavedEl.textContent = "";
-      if (!chats.length) chatSavedEl.appendChild(el("p", "reader-saved-heading", t(locale, "chat.savedEmpty")));
-      chats.forEach(function (item) {
-        var row = el("div", "reader-saved-row");
-        var opener = el("button", "reader-saved-open", item.title);
-        opener.type = "button";
-        opener.addEventListener("click", function () { restoreChat(item); });
-        var remove = el("button", "reader-saved-remove", "✕");
-        remove.type = "button";
-        remove.setAttribute("aria-label", t(locale, "reader.delete"));
-        remove.addEventListener("click", function () {
-          savedDelete(item.id).then(function () {
-            if (chatSavedId === item.id) { chatSavedId = null; syncChatSaveButton(); }
-            renderSavedChats();
-          }).catch(function () { remove.textContent = "!"; });
-        });
-        row.appendChild(opener);
-        row.appendChild(remove);
-        chatSavedEl.appendChild(row);
-      });
+      chatSavedEl.appendChild(el("p", "reader-saved-heading", t(locale, chats.length ? "chat.savedCount" : "chat.savedEmpty", { n: chats.length })));
+      appendLimited(chatSavedEl, chats.map(savedChatRow), "chats", renderSavedChats);
     }).catch(function () {});
   }
 
