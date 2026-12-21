@@ -510,7 +510,7 @@ var I18N = (function () {
       "feedback.unavailable": "השליחה מהאפליקציה לא זמינה כרגע. אפשר לכתוב לנו במייל: joka.dev.7@gmail.com",
       "footer.link.feedback": "משוב",
       "footer.sendFeedback": "שלח משוב",
-      "footer.dedication": "לעילוי נשמת",
+      "footer.memorialTitle": "לע״נ",
       "footer.verses": { one: "פסוק אחד", two: "שני פסוקים", other: "{n} פסוקים" },
     },
 
@@ -1005,7 +1005,7 @@ var I18N = (function () {
       "feedback.unavailable": "Sending from the app is not available right now. You can email us at joka.dev.7@gmail.com",
       "footer.link.feedback": "Feedback",
       "footer.sendFeedback": "Send feedback",
-      "footer.dedication": "In memory of",
+      "footer.memorialTitle": "In memory",
       "footer.verses": { one: "1 verse", other: "{n} verses" },
     },
 
@@ -1500,7 +1500,7 @@ var I18N = (function () {
       "feedback.unavailable": "L'envoi depuis l'application n'est pas disponible. Vous pouvez nous écrire à joka.dev.7@gmail.com",
       "footer.link.feedback": "Avis",
       "footer.sendFeedback": "Envoyer un avis",
-      "footer.dedication": "À la mémoire de",
+      "footer.memorialTitle": "À la mémoire",
       "footer.verses": { one: "1 verset", other: "{n} versets" },
     },
   };
