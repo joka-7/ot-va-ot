@@ -599,9 +599,17 @@
       <div class="ai-chat-tools">
         <button type="button" class="copy" id="ai-chat-save" aria-pressed="false" data-i18n="chat.save">שמירת השיחה</button>
         <button type="button" class="copy" id="ai-chat-saved-toggle" data-i18n="chat.savedList">שיחות שמורות</button>
+        <button type="button" class="copy" id="ai-chat-select" data-i18n="chat.select">בחירה</button>
       </div>
       <div class="ai-chat-saved" id="ai-chat-saved" hidden></div>
       <div class="ai-chat-messages" id="ai-chat-messages"></div>
+      <div class="ai-chat-actions" id="ai-chat-actions" hidden>
+        <span class="ai-chat-picked" id="ai-chat-picked"></span>
+        <button type="button" class="copy" id="ai-chat-pick-all" data-i18n="chat.pickAll">הכול</button>
+        <button type="button" class="submit" id="ai-chat-copy" data-i18n="chat.copy">העתקה</button>
+        <button type="button" class="submit" id="ai-chat-share" data-i18n="chat.share">שיתוף</button>
+        <button type="button" class="copy" id="ai-chat-select-done" data-i18n-aria-label="chat.selectDone" aria-label="יציאה מבחירה">✕</button>
+      </div>
       <div class="ai-chat-composer">
         <textarea
           class="input ai-chat-input" id="ai-chat-input" rows="1" dir="rtl"

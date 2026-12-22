@@ -2184,6 +2184,9 @@
   var chatSendBtn = document.getElementById("ai-chat-send");
   var chatSaveBtn = document.getElementById("ai-chat-save");
   var chatSavedToggle = document.getElementById("ai-chat-saved-toggle");
+  var chatSelectBtn = document.getElementById("ai-chat-select");
+  var chatActionsEl = document.getElementById("ai-chat-actions");
+  var chatPickedEl = document.getElementById("ai-chat-picked");
   var chatSavedEl = document.getElementById("ai-chat-saved");
   var chatTurns = []; // the exchange so far: [{role, content}, ...]
   var chatOpen = false;
@@ -2195,6 +2198,142 @@
   function chatBubble(role, text) {
     return el("p", "ai-chat-bubble ai-chat-bubble-" + role, text);
   }
+
+  // --- Copy and share parts of the chat -----------------------------------
+  // A tap on a message offers copy / share / select more; "בחירה" picks several messages (or all).
+  var CHAT_BUBBLES = ".ai-chat-bubble-user, .ai-chat-bubble-assistant";
+  var CHAT_SKIPPED = ".ai-chat-intro, .ai-chat-bubble-pending";
+
+  function chatBubbles() {
+    return Array.prototype.filter.call(chatMessagesEl.querySelectorAll(CHAT_BUBBLES), function (bubble) {
+      return !bubble.matches(CHAT_SKIPPED);
+    });
+  }
+
+  function bubbleText(bubble) {
+    var copy = bubble.cloneNode(true);
+    Array.prototype.forEach.call(copy.querySelectorAll(".ai-chat-search"), function (button) { button.remove(); });
+    return copy.textContent.trim();
+  }
+
+  // One message is copied as it is; several carry who said what.
+  function chatPayload(bubbles) {
+    if (bubbles.length === 1) return bubbleText(bubbles[0]);
+    return bubbles.map(function (bubble) {
+      var who = bubble.classList.contains("ai-chat-bubble-user") ? "chat.roleUser" : "chat.roleAi";
+      return t(locale, who) + ": " + bubbleText(bubble);
+    }).join("\n\n");
+  }
+
+  function copyChatText(text) {
+    function legacy() {
+      var area = document.createElement("textarea");
+      area.value = text;
+      area.setAttribute("readonly", "");
+      area.style.position = "fixed";
+      area.style.opacity = "0";
+      document.body.appendChild(area);
+      area.select();
+      var ok = false;
+      try { ok = document.execCommand("copy"); } catch (err) { ok = false; }
+      document.body.removeChild(area);
+      toast(t(locale, ok ? "copy.toastCopied" : "copy.toastFailed"));
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { toast(t(locale, "copy.toastCopied")); }, legacy);
+    } else {
+      legacy();
+    }
+  }
+
+  // The OS share sheet where there is one; otherwise the same copy, so it is never a dead end.
+  function shareChatText(text) {
+    if (!navigator.share) {
+      copyChatText(text);
+      return;
+    }
+    navigator.share({ text: text }).catch(function (err) {
+      if (err && err.name === "AbortError") return; // the visitor cancelled the share sheet
+      copyChatText(text);
+    });
+  }
+
+  function closeChatMenu() {
+    var menu = chatMessagesEl.querySelector(".chat-menu");
+    if (menu) menu.remove();
+  }
+
+  function syncChatPicked() {
+    var picked = chatMessagesEl.querySelectorAll(".chat-picked").length;
+    chatPickedEl.textContent = t(locale, "chat.picked", { n: picked });
+    document.getElementById("ai-chat-copy").disabled = !picked;
+    document.getElementById("ai-chat-share").disabled = !picked;
+  }
+
+  function enterChatSelect(first) {
+    closeChatMenu();
+    chatMessagesEl.classList.add("chat-selecting");
+    chatDialog.classList.add("chat-selecting");
+    chatActionsEl.hidden = false;
+    if (first) first.classList.add("chat-picked");
+    syncChatPicked();
+  }
+
+  function exitChatSelect() {
+    chatMessagesEl.classList.remove("chat-selecting");
+    chatDialog.classList.remove("chat-selecting");
+    chatActionsEl.hidden = true;
+    Array.prototype.forEach.call(chatMessagesEl.querySelectorAll(".chat-picked"), function (bubble) {
+      bubble.classList.remove("chat-picked");
+    });
+  }
+
+  function openChatMenu(bubble) {
+    closeChatMenu();
+    var role = bubble.classList.contains("ai-chat-bubble-user") ? "user" : "assistant";
+    var menu = el("div", "chat-menu chat-menu-" + role);
+    [["chat.copy", function () { copyChatText(bubbleText(bubble)); closeChatMenu(); }],
+      ["chat.share", function () { shareChatText(bubbleText(bubble)); closeChatMenu(); }],
+      ["chat.pickMore", function () { enterChatSelect(bubble); }]].forEach(function (entry) {
+      var button = el("button", "copy", t(locale, entry[0]));
+      button.type = "button";
+      button.addEventListener("click", entry[1]);
+      menu.appendChild(button);
+    });
+    bubble.after(menu);
+  }
+
+  chatMessagesEl.addEventListener("click", function (event) {
+    var bubble = event.target.closest(CHAT_BUBBLES);
+    if (!bubble || bubble.matches(CHAT_SKIPPED) || event.target.closest("button, a")) return;
+    if (String(window.getSelection())) return; // the visitor is selecting text, not tapping
+    if (chatMessagesEl.classList.contains("chat-selecting")) {
+      bubble.classList.toggle("chat-picked");
+      syncChatPicked();
+    } else if (bubble.nextElementSibling && bubble.nextElementSibling.classList.contains("chat-menu")) {
+      closeChatMenu();
+    } else {
+      openChatMenu(bubble);
+    }
+  });
+
+  chatSelectBtn.addEventListener("click", function () {
+    if (chatMessagesEl.hidden || !chatBubbles().length) return;
+    enterChatSelect(null);
+  });
+  document.getElementById("ai-chat-select-done").addEventListener("click", exitChatSelect);
+  document.getElementById("ai-chat-pick-all").addEventListener("click", function () {
+    var bubbles = chatBubbles();
+    var every = bubbles.every(function (bubble) { return bubble.classList.contains("chat-picked"); });
+    bubbles.forEach(function (bubble) { bubble.classList.toggle("chat-picked", !every); });
+    syncChatPicked();
+  });
+  document.getElementById("ai-chat-copy").addEventListener("click", function () {
+    copyChatText(chatPayload(chatBubbles().filter(function (bubble) { return bubble.classList.contains("chat-picked"); })));
+  });
+  document.getElementById("ai-chat-share").addEventListener("click", function () {
+    shareChatText(chatPayload(chatBubbles().filter(function (bubble) { return bubble.classList.contains("chat-picked"); })));
+  });
 
   // An answer's "SEARCH: term" lines become buttons that run that search; the rest stays text.
   function assistantBubble(text) {
@@ -2302,7 +2441,11 @@
       ? t(locale, "chat.introPage", { citation: chatPage.citation })
       : t(locale, "chat.intro");
     // The passage card already says what the question is about, so the greeting is left out.
-    if (!chatSelectionText) chatMessagesEl.appendChild(chatBubble("assistant", intro));
+    if (!chatSelectionText) {
+      var greeting = chatBubble("assistant", intro);
+      greeting.classList.add("ai-chat-intro");
+      chatMessagesEl.appendChild(greeting);
+    }
     chatInput.value = "";
     autosizeTextarea(chatInput);
     showChatDialog();
@@ -2321,6 +2464,7 @@
   }
 
   function showChatDialog() {
+    exitChatSelect();
     chatOpen = true;
     chatInput.placeholder = t(locale, chatSelectionText ? "chat.placeholderPassage" : "chat.placeholder");
     chatSavedEl.hidden = true;
@@ -2432,6 +2576,7 @@
   });
 
   function restoreChat(item) {
+    exitChatSelect();
     var data = item.data;
     chatSavedId = item.id;
     chatTurns = data.turns;
