@@ -2225,7 +2225,7 @@
     }).join("\n\n");
   }
 
-  function copyChatText(text) {
+  function copyText(text) {
     function legacy() {
       var area = document.createElement("textarea");
       area.value = text;
@@ -2247,14 +2247,14 @@
   }
 
   // The OS share sheet where there is one; otherwise the same copy, so it is never a dead end.
-  function shareChatText(text) {
+  function shareText(text) {
     if (!navigator.share) {
-      copyChatText(text);
+      copyText(text);
       return;
     }
     navigator.share({ text: text }).catch(function (err) {
       if (err && err.name === "AbortError") return; // the visitor cancelled the share sheet
-      copyChatText(text);
+      copyText(text);
     });
   }
 
@@ -2292,8 +2292,8 @@
     closeChatMenu();
     var role = bubble.classList.contains("ai-chat-bubble-user") ? "user" : "assistant";
     var menu = el("div", "chat-menu chat-menu-" + role);
-    [["chat.copy", function () { copyChatText(bubbleText(bubble)); closeChatMenu(); }],
-      ["chat.share", function () { shareChatText(bubbleText(bubble)); closeChatMenu(); }],
+    [["chat.copy", function () { copyText(bubbleText(bubble)); closeChatMenu(); }],
+      ["chat.share", function () { shareText(bubbleText(bubble)); closeChatMenu(); }],
       ["chat.pickMore", function () { enterChatSelect(bubble); }]].forEach(function (entry) {
       var button = el("button", "copy", t(locale, entry[0]));
       button.type = "button";
@@ -2329,10 +2329,10 @@
     syncChatPicked();
   });
   document.getElementById("ai-chat-copy").addEventListener("click", function () {
-    copyChatText(chatPayload(chatBubbles().filter(function (bubble) { return bubble.classList.contains("chat-picked"); })));
+    copyText(chatPayload(chatBubbles().filter(function (bubble) { return bubble.classList.contains("chat-picked"); })));
   });
   document.getElementById("ai-chat-share").addEventListener("click", function () {
-    shareChatText(chatPayload(chatBubbles().filter(function (bubble) { return bubble.classList.contains("chat-picked"); })));
+    shareText(chatPayload(chatBubbles().filter(function (bubble) { return bubble.classList.contains("chat-picked"); })));
   });
 
   // An answer's "SEARCH: term" lines become buttons that run that search; the rest stays text.
@@ -5974,9 +5974,134 @@
   readerSaveBtn.addEventListener("click", toggleSaved);
   readerDoneBtn.addEventListener("click", toggleDone);
   readerDownloadBtn.addEventListener("click", downloadReaderPage);
-  readerShareBtn.addEventListener("click", function () {
-    if (readerPosition) shareLink(pageUrl(readerHash(readerPosition)), readerCitationEl.textContent);
+  // --- Copy and share the text being read -------------------------------------------------------
+  // A tap on a passage offers copy and share for it; the share button also offers the whole page;
+  // text the visitor selects gets a bar at the bottom. Every copy ends with where it is from.
+  var READER_UNIT = ".reader-verse";
+  var READER_BAR_HIDE_MS = 600; // a tap on the bar clears the selection first; the bar outlives it for this long
+  var readerSelectionText = "";
+  var readerBarTimer = null;
+
+  function verseNumber(unit) {
+    var number = unit.querySelector(".reader-verse-num");
+    return number ? number.textContent.trim() : unit.dataset.verse;
+  }
+
+  function verseText(unit) {
+    var verse = unit.querySelector(".verse");
+    return (verse ? verse.textContent : unit.textContent).trim();
+  }
+
+  function readerCitationText() {
+    return readerCitationEl.textContent;
+  }
+
+  function withSource(text, source) {
+    return text + "\n\n— " + source;
+  }
+
+  function readerCopyUnits() {
+    return Array.prototype.slice.call(readerPageEl.querySelectorAll(READER_UNIT));
+  }
+
+  function closeReaderCopyRow() {
+    Array.prototype.forEach.call(document.querySelectorAll(".copy-row"), function (row) {
+      if (row.previousElementSibling) row.previousElementSibling.classList.remove("copy-row-anchor");
+      row.remove();
+    });
+  }
+
+  function openReaderCopyRow(anchor, entries) {
+    closeReaderCopyRow();
+    var row = el("div", "copy-row");
+    entries.forEach(function (entry) {
+      var button = el("button", "copy", t(locale, entry[0]));
+      button.type = "button";
+      button.addEventListener("click", function () {
+        closeReaderCopyRow();
+        entry[1]();
+      });
+      row.appendChild(button);
+    });
+    if (!anchor.classList.contains("reader-head")) anchor.classList.add("copy-row-anchor");
+    anchor.after(row);
+  }
+
+  readerPageEl.addEventListener("click", function (event) {
+    var unit = event.target.closest(READER_UNIT);
+    if (!unit || event.target.closest("a, button, summary, details, input, textarea")) return;
+    if (String(window.getSelection())) return; // the visitor is selecting text, not tapping
+    if (unit.classList.contains("copy-row-anchor")) {
+      closeReaderCopyRow();
+      return;
+    }
+    openReaderCopyRow(unit, [
+      ["reader.copyVerse", function () { copyText(withSource(verseText(unit), readerCitationEl.textContent + ":" + verseNumber(unit))); }],
+      ["reader.share", function () { shareText(withSource(verseText(unit), readerCitationEl.textContent + ":" + verseNumber(unit))); }],
+    ]);
   });
+
+  document.addEventListener("click", function (event) {
+    if (!event.target.closest(".copy-row, .copy-row-anchor, #reader-share")) closeReaderCopyRow();
+  });
+
+  var readerSelectionBar = el("div", "reader-selection-bar");
+  readerSelectionBar.hidden = true;
+  var readerSelectionLabels = [];
+  var readerSelectionLabel = el("span", "reader-selection-label");
+  readerSelectionBar.appendChild(readerSelectionLabel);
+  [["reader.copy", copyText], ["reader.share", shareText]].forEach(function (entry) {
+    var button = el("button", "submit");
+    readerSelectionLabels.push([button, entry[0]]);
+    button.type = "button";
+    button.addEventListener("click", function () {
+      if (!readerSelectionText) return;
+      entry[1](withSource(readerSelectionText, readerCitationText()));
+      readerSelectionBar.hidden = true;
+    });
+    readerSelectionBar.appendChild(button);
+  });
+  readerSelectionBar.addEventListener("mousedown", function (event) { event.preventDefault(); });
+  document.body.appendChild(readerSelectionBar);
+
+  document.addEventListener("selectionchange", function () {
+    var selection = window.getSelection();
+    var text = selection ? selection.toString().trim() : "";
+    var inside = text && selection.anchorNode && readerPageEl.contains(selection.anchorNode);
+    clearTimeout(readerBarTimer);
+    if (inside) {
+      readerSelectionText = text;
+      readerSelectionLabel.textContent = t(locale, "reader.selected");
+      readerSelectionLabels.forEach(function (entry) { entry[0].textContent = t(locale, entry[1]); });
+      readerSelectionBar.hidden = false;
+      return;
+    }
+    readerBarTimer = setTimeout(function () {
+      readerSelectionBar.hidden = true;
+      readerSelectionText = "";
+    }, READER_BAR_HIDE_MS);
+  });
+
+  // The share button offers the address, as it always did, and the text of the whole page.
+  readerShareBtn.addEventListener("click", function () {
+    if (!readerPosition) return;
+    var head = readerShareBtn.closest(".reader-head");
+    if (head.nextElementSibling && head.nextElementSibling.classList.contains("copy-row")) {
+      closeReaderCopyRow();
+      return;
+    }
+    openReaderCopyRow(head, [
+      ["reader.shareLinkOption", function () { if (readerPosition) shareLink(pageUrl(readerHash(readerPosition)), readerCitationEl.textContent); }],
+      ["reader.copyPage", function () { copyText(withSource(readerPageText(), readerCitationText())); }],
+      ["reader.sharePage", function () { shareText(withSource(readerPageText(), readerCitationText())); }],
+    ]);
+  });
+
+  function readerPageText() {
+    var units = readerCopyUnits();
+    if (!units.length) return readerPageEl.textContent.trim();
+    return units.map(function (unit) { return verseNumber(unit) + " " + verseText(unit); }).join("\n");
+  }
   document.addEventListener("click", function (event) {
     if (!event.target.closest("#reader-saved")) readerSavedEl.open = false;
   });

@@ -1489,6 +1489,26 @@ mark.match { background: var(--name-bg);  color: var(--name);  font-weight: 700;
 .ai-chat-bubble-user { align-self: flex-end; background: var(--accent-soft); color: var(--accent-text); }
 .ai-chat-bubble-pending { opacity: .65; }
 .chat-menu { display: flex; gap: .4rem; margin-top: -.2rem; }
+.copy-row { display: flex; gap: .4rem; flex-wrap: wrap; margin: .2rem 0 .6rem; }
+.copy-row button { padding: .3rem .8rem; font-size: .8rem; min-height: 0; }
+.copy-row-anchor { background: var(--accent-soft); border-radius: var(--radius-sm); }
+.reader-selection-bar {
+  position: fixed;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  padding: .6rem .8rem calc(.6rem + env(safe-area-inset-bottom));
+  background: var(--surface, #fff);
+  border-top: 1px solid var(--border, rgba(0, 0, 0, .15));
+  box-shadow: 0 -3px 12px rgba(0, 0, 0, .12);
+  user-select: none;
+}
+.reader-selection-bar[hidden] { display: none; }
+.reader-selection-label { flex: 1; font-size: .85rem; }
+.reader-selection-bar button { padding: .45rem 1rem; font-size: .85rem; min-height: 0; }
 .chat-menu.chat-menu-user { align-self: flex-end; }
 .chat-menu.chat-menu-assistant { align-self: flex-start; }
 .chat-menu button { padding: .3rem .8rem; font-size: .8rem; }
