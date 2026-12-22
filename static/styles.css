@@ -1487,6 +1487,28 @@ mark.match { background: var(--name-bg);  color: var(--name);  font-weight: 700;
 .ai-chat-bubble-assistant { align-self: flex-start; background: var(--surface-2); color: var(--text); }
 .ai-chat-bubble-user { align-self: flex-end; background: var(--accent-soft); color: var(--accent-text); }
 .ai-chat-bubble-pending { opacity: .65; }
+.chat-menu { display: flex; gap: .4rem; margin-top: -.2rem; }
+.chat-menu.chat-menu-user { align-self: flex-end; }
+.chat-menu.chat-menu-assistant { align-self: flex-start; }
+.chat-menu button { padding: .3rem .8rem; font-size: .8rem; }
+.ai-chat-messages.chat-selecting .ai-chat-bubble { cursor: pointer; }
+.ai-chat-messages.chat-selecting .ai-chat-bubble::before {
+  content: "";
+  display: inline-block;
+  box-sizing: border-box;
+  width: .8rem;
+  height: .8rem;
+  margin-inline-end: .7rem;
+  border: 1.5px solid var(--muted, #8a8576);
+  border-radius: 50%;
+  vertical-align: middle;
+}
+.ai-chat-messages.chat-selecting .ai-chat-bubble.chat-picked::before { background: var(--accent); border-color: var(--accent); }
+.ai-chat-actions { display: flex; align-items: center; gap: .4rem; padding-top: .5rem; border-top: 1px solid var(--border, rgba(0, 0, 0, .12)); }
+.ai-chat-actions[hidden] { display: none; }
+.ai-chat-picked { flex: 1; font-size: .85rem; white-space: nowrap; }
+.ai-chat-actions button { padding: .4rem .7rem; font-size: .85rem; min-height: 0; }
+.ai-chat-dialog.chat-selecting .ai-chat-composer { display: none; }
 .ai-chat-bubble-error {
   align-self: stretch;
   max-width: 100%;
