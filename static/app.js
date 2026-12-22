@@ -2317,6 +2317,27 @@
     }
   });
 
+  // What goes to an outside AI: the messages picked, or else the whole conversation. No key is used:
+  // the favourite app opens with the text copied, or the list of apps shows.
+  var chatExternalBtn = document.getElementById("ai-chat-external");
+  var chatExternalWrap = document.getElementById("ai-chat-external-wrap");
+
+  chatExternalBtn.addEventListener("click", function () {
+    if (chatMessagesEl.hidden || !chatBubbles().length) return;
+    var picked = chatBubbles().filter(function (bubble) { return bubble.classList.contains("chat-picked"); });
+    var text = chatPayload(picked.length ? picked : chatBubbles());
+    var favorite = loadExternalChatFavorite();
+    if (favorite) {
+      copyToClipboard(text);
+      toast(t(locale, "external.copiedToast"), 7000);
+      window.open(favorite.buildUrl ? favorite.buildUrl(text) : favorite.homeUrl, "_blank", "noopener,noreferrer");
+      return;
+    }
+    chatExternalWrap.innerHTML = "";
+    chatExternalWrap.appendChild(externalChatLinks(text));
+    chatExternalWrap.hidden = !chatExternalWrap.hidden;
+  });
+
   chatSelectBtn.addEventListener("click", function () {
     if (chatMessagesEl.hidden || !chatBubbles().length) return;
     enterChatSelect(null);
@@ -2465,6 +2486,7 @@
 
   function showChatDialog() {
     exitChatSelect();
+    chatExternalWrap.hidden = true;
     chatOpen = true;
     chatInput.placeholder = t(locale, chatSelectionText ? "chat.placeholderPassage" : "chat.placeholder");
     chatSavedEl.hidden = true;
