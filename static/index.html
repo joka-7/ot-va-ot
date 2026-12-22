@@ -331,8 +331,6 @@
   </main>
 
   <footer class="footer wrap">
-    <button type="button" class="footer-feedback" id="footer-feedback" data-i18n="footer.sendFeedback">שלח משוב</button>
-    <p class="footer-dedication" data-i18n="footer.dedication">לעילוי נשמת</p>
     <details class="footer-credits">
       <summary data-i18n="footer.creditsTitle">זכויות</summary>
       <p id="footer-attribution">
@@ -340,7 +338,20 @@
         <a href="https://github.com/Sefaria/Sefaria-Export" rel="noopener noreferrer" target="_blank">Sefaria</a>
        , נחלת הכלל.
       </p>
+      <details class="footer-memorial">
+        <summary data-i18n="footer.memorialTitle">לע״נ</summary>
+        <span class="footer-dedication">לעילוי נשמת</span>
+        <span class="footer-dedication">אליקים געציל בן אלחנן</span>
+        <span class="footer-dedication">ברכה מירה בת שלמה</span>
+        <span class="footer-dedication">דוד בן חיים אריה</span>
+        <span class="footer-dedication">טובה בת גרשון חנוך</span>
+        <span class="footer-dedication">יצחק מאיר בן שמעון</span>
+        <span class="footer-dedication">אודל ריבה (רבקה) בת אברהם צבי</span>
+        <span class="footer-dedication">אברהם בן מנחם זאב</span>
+        <span class="footer-dedication">ב״ר</span>
+      </details>
     </details>
+    <button type="button" class="footer-feedback" id="footer-feedback" data-i18n="footer.sendFeedback">שלח משוב</button>
     <details class="how-it-works footer-about">
       <summary data-i18n="footer.aboutTitle">עוד על המנהג</summary>
       <div dir="rtl" lang="he">
@@ -589,9 +600,17 @@
       <div class="ai-chat-tools">
         <button type="button" class="copy" id="ai-chat-save" aria-pressed="false" data-i18n="chat.save">שמירת השיחה</button>
         <button type="button" class="copy" id="ai-chat-saved-toggle" data-i18n="chat.savedList">שיחות שמורות</button>
+        <button type="button" class="copy" id="ai-chat-select" data-i18n="chat.select">בחירה</button>
       </div>
       <div class="ai-chat-saved" id="ai-chat-saved" hidden></div>
       <div class="ai-chat-messages" id="ai-chat-messages"></div>
+      <div class="ai-chat-actions" id="ai-chat-actions" hidden>
+        <span class="ai-chat-picked" id="ai-chat-picked"></span>
+        <button type="button" class="copy" id="ai-chat-pick-all" data-i18n="chat.pickAll">הכול</button>
+        <button type="button" class="submit" id="ai-chat-copy" data-i18n="chat.copy">העתקה</button>
+        <button type="button" class="submit" id="ai-chat-share" data-i18n="chat.share">שיתוף</button>
+        <button type="button" class="copy" id="ai-chat-select-done" data-i18n-aria-label="chat.selectDone" aria-label="יציאה מבחירה">✕</button>
+      </div>
       <div class="ai-chat-composer">
         <textarea
           class="input ai-chat-input" id="ai-chat-input" rows="1" dir="rtl"

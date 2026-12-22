@@ -135,6 +135,7 @@
   // "anyOrder" only applies to text: all the words, in any order, rather than
   // next to each other.
   var mode = "name";
+  var activeView = "search";
   var anyOrder = false;
 
   // Where a text search looks, kept on the device and not part of a search's link:
@@ -1645,6 +1646,7 @@
       modeButtons[m].setAttribute("aria-pressed", isMode ? "true" : "false");
     }
     examplesName.hidden = mode !== "name";
+    syncFooterAbout();
     examplesText.hidden = mode !== "text";
     anyOrderLabel.hidden = mode !== "text";
     syncSearchLang();
@@ -2182,6 +2184,9 @@
   var chatSendBtn = document.getElementById("ai-chat-send");
   var chatSaveBtn = document.getElementById("ai-chat-save");
   var chatSavedToggle = document.getElementById("ai-chat-saved-toggle");
+  var chatSelectBtn = document.getElementById("ai-chat-select");
+  var chatActionsEl = document.getElementById("ai-chat-actions");
+  var chatPickedEl = document.getElementById("ai-chat-picked");
   var chatSavedEl = document.getElementById("ai-chat-saved");
   var chatTurns = []; // the exchange so far: [{role, content}, ...]
   var chatOpen = false;
@@ -2193,6 +2198,142 @@
   function chatBubble(role, text) {
     return el("p", "ai-chat-bubble ai-chat-bubble-" + role, text);
   }
+
+  // --- Copy and share parts of the chat -----------------------------------
+  // A tap on a message offers copy / share / select more; "בחירה" picks several messages (or all).
+  var CHAT_BUBBLES = ".ai-chat-bubble-user, .ai-chat-bubble-assistant";
+  var CHAT_SKIPPED = ".ai-chat-intro, .ai-chat-bubble-pending";
+
+  function chatBubbles() {
+    return Array.prototype.filter.call(chatMessagesEl.querySelectorAll(CHAT_BUBBLES), function (bubble) {
+      return !bubble.matches(CHAT_SKIPPED);
+    });
+  }
+
+  function bubbleText(bubble) {
+    var copy = bubble.cloneNode(true);
+    Array.prototype.forEach.call(copy.querySelectorAll(".ai-chat-search"), function (button) { button.remove(); });
+    return copy.textContent.trim();
+  }
+
+  // One message is copied as it is; several carry who said what.
+  function chatPayload(bubbles) {
+    if (bubbles.length === 1) return bubbleText(bubbles[0]);
+    return bubbles.map(function (bubble) {
+      var who = bubble.classList.contains("ai-chat-bubble-user") ? "chat.roleUser" : "chat.roleAi";
+      return t(locale, who) + ": " + bubbleText(bubble);
+    }).join("\n\n");
+  }
+
+  function copyText(text) {
+    function legacy() {
+      var area = document.createElement("textarea");
+      area.value = text;
+      area.setAttribute("readonly", "");
+      area.style.position = "fixed";
+      area.style.opacity = "0";
+      document.body.appendChild(area);
+      area.select();
+      var ok = false;
+      try { ok = document.execCommand("copy"); } catch (err) { ok = false; }
+      document.body.removeChild(area);
+      toast(t(locale, ok ? "copy.toastCopied" : "copy.toastFailed"));
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { toast(t(locale, "copy.toastCopied")); }, legacy);
+    } else {
+      legacy();
+    }
+  }
+
+  // The OS share sheet where there is one; otherwise the same copy, so it is never a dead end.
+  function shareText(text) {
+    if (!navigator.share) {
+      copyText(text);
+      return;
+    }
+    navigator.share({ text: text }).catch(function (err) {
+      if (err && err.name === "AbortError") return; // the visitor cancelled the share sheet
+      copyText(text);
+    });
+  }
+
+  function closeChatMenu() {
+    var menu = chatMessagesEl.querySelector(".chat-menu");
+    if (menu) menu.remove();
+  }
+
+  function syncChatPicked() {
+    var picked = chatMessagesEl.querySelectorAll(".chat-picked").length;
+    chatPickedEl.textContent = t(locale, "chat.picked", { n: picked });
+    document.getElementById("ai-chat-copy").disabled = !picked;
+    document.getElementById("ai-chat-share").disabled = !picked;
+  }
+
+  function enterChatSelect(first) {
+    closeChatMenu();
+    chatMessagesEl.classList.add("chat-selecting");
+    chatDialog.classList.add("chat-selecting");
+    chatActionsEl.hidden = false;
+    if (first) first.classList.add("chat-picked");
+    syncChatPicked();
+  }
+
+  function exitChatSelect() {
+    chatMessagesEl.classList.remove("chat-selecting");
+    chatDialog.classList.remove("chat-selecting");
+    chatActionsEl.hidden = true;
+    Array.prototype.forEach.call(chatMessagesEl.querySelectorAll(".chat-picked"), function (bubble) {
+      bubble.classList.remove("chat-picked");
+    });
+  }
+
+  function openChatMenu(bubble) {
+    closeChatMenu();
+    var role = bubble.classList.contains("ai-chat-bubble-user") ? "user" : "assistant";
+    var menu = el("div", "chat-menu chat-menu-" + role);
+    [["chat.copy", function () { copyText(bubbleText(bubble)); closeChatMenu(); }],
+      ["chat.share", function () { shareText(bubbleText(bubble)); closeChatMenu(); }],
+      ["chat.pickMore", function () { enterChatSelect(bubble); }]].forEach(function (entry) {
+      var button = el("button", "copy", t(locale, entry[0]));
+      button.type = "button";
+      button.addEventListener("click", entry[1]);
+      menu.appendChild(button);
+    });
+    bubble.after(menu);
+  }
+
+  chatMessagesEl.addEventListener("click", function (event) {
+    var bubble = event.target.closest(CHAT_BUBBLES);
+    if (!bubble || bubble.matches(CHAT_SKIPPED) || event.target.closest("button, a")) return;
+    if (String(window.getSelection())) return; // the visitor is selecting text, not tapping
+    if (chatMessagesEl.classList.contains("chat-selecting")) {
+      bubble.classList.toggle("chat-picked");
+      syncChatPicked();
+    } else if (bubble.nextElementSibling && bubble.nextElementSibling.classList.contains("chat-menu")) {
+      closeChatMenu();
+    } else {
+      openChatMenu(bubble);
+    }
+  });
+
+  chatSelectBtn.addEventListener("click", function () {
+    if (chatMessagesEl.hidden || !chatBubbles().length) return;
+    enterChatSelect(null);
+  });
+  document.getElementById("ai-chat-select-done").addEventListener("click", exitChatSelect);
+  document.getElementById("ai-chat-pick-all").addEventListener("click", function () {
+    var bubbles = chatBubbles();
+    var every = bubbles.every(function (bubble) { return bubble.classList.contains("chat-picked"); });
+    bubbles.forEach(function (bubble) { bubble.classList.toggle("chat-picked", !every); });
+    syncChatPicked();
+  });
+  document.getElementById("ai-chat-copy").addEventListener("click", function () {
+    copyText(chatPayload(chatBubbles().filter(function (bubble) { return bubble.classList.contains("chat-picked"); })));
+  });
+  document.getElementById("ai-chat-share").addEventListener("click", function () {
+    shareText(chatPayload(chatBubbles().filter(function (bubble) { return bubble.classList.contains("chat-picked"); })));
+  });
 
   // An answer's "SEARCH: term" lines become buttons that run that search; the rest stays text.
   function assistantBubble(text) {
@@ -2300,7 +2441,11 @@
       ? t(locale, "chat.introPage", { citation: chatPage.citation })
       : t(locale, "chat.intro");
     // The passage card already says what the question is about, so the greeting is left out.
-    if (!chatSelectionText) chatMessagesEl.appendChild(chatBubble("assistant", intro));
+    if (!chatSelectionText) {
+      var greeting = chatBubble("assistant", intro);
+      greeting.classList.add("ai-chat-intro");
+      chatMessagesEl.appendChild(greeting);
+    }
     chatInput.value = "";
     autosizeTextarea(chatInput);
     showChatDialog();
@@ -2319,11 +2464,13 @@
   }
 
   function showChatDialog() {
+    exitChatSelect();
     chatOpen = true;
     chatInput.placeholder = t(locale, chatSelectionText ? "chat.placeholderPassage" : "chat.placeholder");
     chatSavedEl.hidden = true;
     chatMessagesEl.hidden = false;
     syncChatSaveButton();
+    syncChatSavedCount();
     if (typeof chatDialog.showModal === "function") {
       chatDialog.showModal();
     } else {
@@ -2400,21 +2547,36 @@
     });
   }
 
+  // Once kept, the button only says so (a second tap must not delete the chat); a kept chat is removed
+  // from the saved list.
   function syncChatSaveButton() {
     var kept = Boolean(chatSavedId);
     chatSaveBtn.setAttribute("aria-pressed", kept ? "true" : "false");
     chatSaveBtn.textContent = t(locale, kept ? "chat.saved" : "chat.save");
-    chatSaveBtn.disabled = !chatTurns.length;
+    chatSaveBtn.disabled = kept || !chatTurns.length;
+  }
+
+  // "Saved chats (3)": how many are kept, so a saved chat is seen to have been added.
+  function syncChatSavedCount() {
+    savedAll().then(function (items) {
+      var count = items.filter(function (item) { return item.kind === "chat" && item.kept; }).length;
+      chatSavedToggle.textContent = t(locale, "chat.savedList") + (count ? " (" + count + ")" : "");
+    }).catch(function () {});
   }
 
   chatSaveBtn.addEventListener("click", function () {
-    var action = chatSavedId ? savedDelete(chatSavedId).then(function () { chatSavedId = null; }) : keepChat();
-    action.then(syncChatSaveButton).catch(function () {
+    if (chatSavedId) return;
+    keepChat().then(function () {
+      syncChatSaveButton();
+      syncChatSavedCount();
+      toast(t(locale, "chat.savedToast"), 3500);
+    }).catch(function () {
       chatSaveBtn.textContent = "!"; // not kept: the browser refused the write
     });
   });
 
   function restoreChat(item) {
+    exitChatSelect();
     var data = item.data;
     chatSavedId = item.id;
     chatTurns = data.turns;
@@ -2432,30 +2594,52 @@
     scrollChatToEnd();
   }
 
+  // One saved chat as a row of its own: the first question, then its date and length. The chat open
+  // now is marked, and a delete needs a second tap.
+  function savedChatRow(item) {
+    var row = el("div", "reader-saved-row chat-saved-row");
+    row.classList.toggle("chat-saved-current", item.id === chatSavedId);
+    var opener = el("button", "reader-saved-open chat-saved-open");
+    opener.type = "button";
+    opener.appendChild(el("span", "chat-saved-title", item.title));
+    var meta = [];
+    if (item.id === chatSavedId) meta.push(t(locale, "chat.current"));
+    if (item.savedAt) meta.push(new Date(item.savedAt).toLocaleDateString(locale, { day: "numeric", month: "short", year: "numeric" }));
+    meta.push(t(locale, "chat.messageCount", { n: item.data.turns.length }));
+    opener.appendChild(el("span", "chat-saved-meta", meta.join(" · ")));
+    opener.addEventListener("click", function () { restoreChat(item); });
+    var remove = el("button", "reader-saved-remove chat-saved-remove", "✕");
+    remove.type = "button";
+    remove.setAttribute("aria-label", t(locale, "reader.delete"));
+    remove.addEventListener("click", function () {
+      if (!remove.classList.contains("chat-saved-sure")) {
+        remove.classList.add("chat-saved-sure");
+        remove.textContent = t(locale, "chat.deleteSure");
+        setTimeout(function () {
+          remove.classList.remove("chat-saved-sure");
+          remove.textContent = "✕";
+        }, 4000);
+        return;
+      }
+      savedDelete(item.id).then(function () {
+        if (chatSavedId === item.id) { chatSavedId = null; syncChatSaveButton(); }
+        renderSavedChats();
+        syncChatSavedCount();
+      }).catch(function () { remove.textContent = "!"; });
+    });
+    row.appendChild(opener);
+    row.appendChild(remove);
+    return row;
+  }
+
+  // The newest rows show, as many as the "rows to show" setting says; the rest wait behind a button.
   function renderSavedChats() {
     savedAll().then(function (items) {
       var chats = items.filter(function (item) { return item.kind === "chat" && item.kept; });
       chats.sort(function (a, b) { return b.savedAt - a.savedAt; });
       chatSavedEl.textContent = "";
-      if (!chats.length) chatSavedEl.appendChild(el("p", "reader-saved-heading", t(locale, "chat.savedEmpty")));
-      chats.forEach(function (item) {
-        var row = el("div", "reader-saved-row");
-        var opener = el("button", "reader-saved-open", item.title);
-        opener.type = "button";
-        opener.addEventListener("click", function () { restoreChat(item); });
-        var remove = el("button", "reader-saved-remove", "✕");
-        remove.type = "button";
-        remove.setAttribute("aria-label", t(locale, "reader.delete"));
-        remove.addEventListener("click", function () {
-          savedDelete(item.id).then(function () {
-            if (chatSavedId === item.id) { chatSavedId = null; syncChatSaveButton(); }
-            renderSavedChats();
-          }).catch(function () { remove.textContent = "!"; });
-        });
-        row.appendChild(opener);
-        row.appendChild(remove);
-        chatSavedEl.appendChild(row);
-      });
+      chatSavedEl.appendChild(el("p", "reader-saved-heading", t(locale, chats.length ? "chat.savedCount" : "chat.savedEmpty", { n: chats.length })));
+      appendLimited(chatSavedEl, chats.map(savedChatRow), "chats", renderSavedChats);
     }).catch(function () {});
   }
 
@@ -3288,8 +3472,23 @@
     });
   }
 
+  // A kept item the visitor removes is told to Drive as a deletion. Nothing else is: an item that is
+  // only missing here (the browser dropped this site's storage) comes back from Drive.
+  function driveDeleted(id) {
+    if (drive) drive.markDeleted(id);
+  }
+
   function savedDelete(id) {
-    return savedRequest("readwrite", function (store) { return store.delete(id); }).then(function (result) {
+    var wasKept = false;
+    return savedRequest("readwrite", function (store) {
+      var read = store.get(id);
+      read.onsuccess = function () {
+        wasKept = Boolean(read.result && read.result.kept);
+        store["delete"](id);
+      };
+      return read;
+    }).then(function (result) {
+      if (wasKept) driveDeleted(id);
       if (drive) drive.changed();
       return result;
     });
@@ -3836,6 +4035,7 @@
       });
     } else {
       delete notes[target.key];
+      driveDeleted(NOTES_SYNC_PREFIX + target.key);
     }
     if (!writeNotes(notes)) {
       flashFailed(readerNoteSummary, "reader.saveFailed", syncNoteBox);
@@ -4191,6 +4391,7 @@
         return loadReaderCommentary(commentary.id, data).catch(function () { return null; });
       })).then(function () { return savedPut(savedItem(data, true)); });
     step.then(function () {
+      if (wasSaved) driveDeleted(savedKey(data));
       syncSaveButton();
       renderSavedList();
       toast(t(locale, wasSaved ? "reader.toastUnsaved" : "reader.toastSaved"));
@@ -4806,6 +5007,7 @@
       };
       return read;
     }).then(pruneRecent).then(function () {
+      if (!nowSaved) driveDeleted(fresh.id);
       syncSearchSaveButton();
       renderSearchSavedList();
       toast(t(locale, nowSaved ? "reader.toastSaved" : "reader.toastUnsaved"));
@@ -5217,7 +5419,14 @@
     return link;
   }
 
+  // "More about the custom" explains the name search, so it shows only there (not for a phrase search or the other views).
+  function syncFooterAbout() {
+    document.querySelector(".footer-about").hidden = !(activeView === "search" && mode === "name");
+  }
+
   function showView(name) {
+    activeView = name;
+    syncFooterAbout();
     var searching = name === "search";
     form.hidden = !searching;
     results.hidden = !searching;
@@ -5765,9 +5974,134 @@
   readerSaveBtn.addEventListener("click", toggleSaved);
   readerDoneBtn.addEventListener("click", toggleDone);
   readerDownloadBtn.addEventListener("click", downloadReaderPage);
-  readerShareBtn.addEventListener("click", function () {
-    if (readerPosition) shareLink(pageUrl(readerHash(readerPosition)), readerCitationEl.textContent);
+  // --- Copy and share the text being read -------------------------------------------------------
+  // A tap on a passage offers copy and share for it; the share button also offers the whole page;
+  // text the visitor selects gets a bar at the bottom. Every copy ends with where it is from.
+  var READER_UNIT = ".reader-verse";
+  var READER_BAR_HIDE_MS = 600; // a tap on the bar clears the selection first; the bar outlives it for this long
+  var readerSelectionText = "";
+  var readerBarTimer = null;
+
+  function verseNumber(unit) {
+    var number = unit.querySelector(".reader-verse-num");
+    return number ? number.textContent.trim() : unit.dataset.verse;
+  }
+
+  function verseText(unit) {
+    var verse = unit.querySelector(".verse");
+    return (verse ? verse.textContent : unit.textContent).trim();
+  }
+
+  function readerCitationText() {
+    return readerCitationEl.textContent;
+  }
+
+  function withSource(text, source) {
+    return text + "\n\n— " + source;
+  }
+
+  function readerCopyUnits() {
+    return Array.prototype.slice.call(readerPageEl.querySelectorAll(READER_UNIT));
+  }
+
+  function closeReaderCopyRow() {
+    Array.prototype.forEach.call(document.querySelectorAll(".copy-row"), function (row) {
+      if (row.previousElementSibling) row.previousElementSibling.classList.remove("copy-row-anchor");
+      row.remove();
+    });
+  }
+
+  function openReaderCopyRow(anchor, entries) {
+    closeReaderCopyRow();
+    var row = el("div", "copy-row");
+    entries.forEach(function (entry) {
+      var button = el("button", "copy", t(locale, entry[0]));
+      button.type = "button";
+      button.addEventListener("click", function () {
+        closeReaderCopyRow();
+        entry[1]();
+      });
+      row.appendChild(button);
+    });
+    if (!anchor.classList.contains("reader-head")) anchor.classList.add("copy-row-anchor");
+    anchor.after(row);
+  }
+
+  readerPageEl.addEventListener("click", function (event) {
+    var unit = event.target.closest(READER_UNIT);
+    if (!unit || event.target.closest("a, button, summary, details, input, textarea")) return;
+    if (String(window.getSelection())) return; // the visitor is selecting text, not tapping
+    if (unit.classList.contains("copy-row-anchor")) {
+      closeReaderCopyRow();
+      return;
+    }
+    openReaderCopyRow(unit, [
+      ["reader.copyVerse", function () { copyText(withSource(verseText(unit), readerCitationEl.textContent + ":" + verseNumber(unit))); }],
+      ["reader.share", function () { shareText(withSource(verseText(unit), readerCitationEl.textContent + ":" + verseNumber(unit))); }],
+    ]);
   });
+
+  document.addEventListener("click", function (event) {
+    if (!event.target.closest(".copy-row, .copy-row-anchor, #reader-share")) closeReaderCopyRow();
+  });
+
+  var readerSelectionBar = el("div", "reader-selection-bar");
+  readerSelectionBar.hidden = true;
+  var readerSelectionLabels = [];
+  var readerSelectionLabel = el("span", "reader-selection-label");
+  readerSelectionBar.appendChild(readerSelectionLabel);
+  [["reader.copy", copyText], ["reader.share", shareText]].forEach(function (entry) {
+    var button = el("button", "submit");
+    readerSelectionLabels.push([button, entry[0]]);
+    button.type = "button";
+    button.addEventListener("click", function () {
+      if (!readerSelectionText) return;
+      entry[1](withSource(readerSelectionText, readerCitationText()));
+      readerSelectionBar.hidden = true;
+    });
+    readerSelectionBar.appendChild(button);
+  });
+  readerSelectionBar.addEventListener("mousedown", function (event) { event.preventDefault(); });
+  document.body.appendChild(readerSelectionBar);
+
+  document.addEventListener("selectionchange", function () {
+    var selection = window.getSelection();
+    var text = selection ? selection.toString().trim() : "";
+    var inside = text && selection.anchorNode && readerPageEl.contains(selection.anchorNode);
+    clearTimeout(readerBarTimer);
+    if (inside) {
+      readerSelectionText = text;
+      readerSelectionLabel.textContent = t(locale, "reader.selected");
+      readerSelectionLabels.forEach(function (entry) { entry[0].textContent = t(locale, entry[1]); });
+      readerSelectionBar.hidden = false;
+      return;
+    }
+    readerBarTimer = setTimeout(function () {
+      readerSelectionBar.hidden = true;
+      readerSelectionText = "";
+    }, READER_BAR_HIDE_MS);
+  });
+
+  // The share button offers the address, as it always did, and the text of the whole page.
+  readerShareBtn.addEventListener("click", function () {
+    if (!readerPosition) return;
+    var head = readerShareBtn.closest(".reader-head");
+    if (head.nextElementSibling && head.nextElementSibling.classList.contains("copy-row")) {
+      closeReaderCopyRow();
+      return;
+    }
+    openReaderCopyRow(head, [
+      ["reader.shareLinkOption", function () { if (readerPosition) shareLink(pageUrl(readerHash(readerPosition)), readerCitationEl.textContent); }],
+      ["reader.copyPage", function () { copyText(withSource(readerPageText(), readerCitationText())); }],
+      ["reader.sharePage", function () { shareText(withSource(readerPageText(), readerCitationText())); }],
+    ]);
+  });
+
+  function readerPageText() {
+    var units = readerCopyUnits();
+    if (!units.length) return readerPageEl.textContent.trim();
+    return units.map(function (unit) { return verseNumber(unit) + " " + verseText(unit); }).join("\n");
+  }
   document.addEventListener("click", function (event) {
     if (!event.target.closest("#reader-saved")) readerSavedEl.open = false;
   });
