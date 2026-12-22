@@ -20,6 +20,8 @@
  * The API is deliberately excluded: a search result is not the app, and a stale
  * one would be worse than an honest error.
  */
+// How long a page or file may wait for the network before the saved copy is shown instead.
+var NETWORK_WAIT_MS = 4000;
 var CACHE = "pasuk-leshem-shell-v2";
 
 // Enough to render the page and have it ask for data. The font files and icons are
@@ -89,25 +91,29 @@ self.addEventListener("fetch", function (event) {
     return;
   }
 
-  event.respondWith(
-    fetch(request)
-      .then(function (response) {
-        if (response && response.ok) {
-          var copy = response.clone();
-          caches.open(CACHE).then(function (cache) { cache.put(request, copy); });
-        }
-        return response;
-      })
-      .catch(function () {
-        return caches.match(request).then(function (hit) {
-          if (hit) return hit;
-          // A navigation with nothing cached for that exact URL still deserves
-          // the app rather than the browser's offline page.
-          if (request.mode === "navigate") return caches.match("/index.html");
-          return Response.error();
-        });
-      })
-  );
+  var network = fetch(request).then(function (response) {
+    if (response && response.ok) {
+      var copy = response.clone();
+      caches.open(CACHE).then(function (cache) { cache.put(request, copy); });
+    }
+    return response;
+  });
+  function fromCache() {
+    return caches.match(request).then(function (hit) {
+      if (hit) return hit;
+      // A navigation with nothing cached for that exact URL still deserves
+      // the app rather than the browser's offline page.
+      if (request.mode === "navigate") return caches.match("/index.html");
+      return Response.error();
+    });
+  }
+  // A weak connection can hang for a long time instead of failing, and the app would sit on its splash
+  // screen. After a short wait the saved copy is shown; the request goes on and refreshes it.
+  var slow = new Promise(function (resolve) { setTimeout(resolve, NETWORK_WAIT_MS); })
+    .then(fromCache)
+    .then(function (hit) { return !hit || hit.type === "error" ? network : hit; });
+  event.waitUntil(network.catch(function () { /* the copy shown stays */ }));
+  event.respondWith(Promise.race([network.catch(fromCache), slow]));
 });
 
 // A tap on the daily reminder brings the app forward, or opens it.
