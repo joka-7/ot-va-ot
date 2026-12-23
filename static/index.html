@@ -207,6 +207,7 @@
       <div class="reader-card">
         <h2 class="reader-citation" id="daily-heading" aria-live="polite"></h2>
         <p class="daily-range" id="daily-range"></p>
+        <p class="daily-learned-log" id="daily-learned-log" hidden></p>
         <ul class="daily-list" id="daily-list" aria-live="polite"></ul>
         <div class="daily-actions">
           <button type="button" class="copy" id="daily-learned" aria-pressed="false" data-i18n="daily.markLearned">סיימתי ללמוד</button>
@@ -323,6 +324,14 @@
         </div>
         <article class="reader-page" id="reader-page" aria-live="polite" aria-busy="false"></article>
       </div>
+      <div class="reader-actions reader-actions-bottom">
+          <button type="button" class="abtn" id="reader-done-bottom" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8"/><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span id="reader-done-label-bottom" data-i18n="reader.done">סימון כנלמד</span></button>
+          <span class="done-times" id="reader-done-times-bottom" hidden>
+            <button type="button" class="abtn" id="reader-times-minus-bottom" data-i18n-aria-label="reader.timesLess" aria-label="פחות פעם">&minus;</button>
+            <span id="reader-times-label-bottom" aria-live="polite"></span>
+            <button type="button" class="abtn" id="reader-times-plus-bottom" data-i18n-aria-label="reader.timesMore" aria-label="עוד פעם">+</button>
+          </span>
+      </div>
       <div class="reader-nav">
         <button type="button" class="copy reader-prev" data-i18n="reader.previous">הקודם</button>
         <button type="button" class="copy reader-next" data-i18n="reader.next">הבא</button>
@@ -338,18 +347,30 @@
         <a href="https://github.com/Sefaria/Sefaria-Export" rel="noopener noreferrer" target="_blank">Sefaria</a>
        , נחלת הכלל.
       </p>
-      <details class="footer-memorial">
-        <summary data-i18n="footer.memorialTitle">לע״נ</summary>
-        <span class="footer-dedication">לעילוי נשמת</span>
-        <span class="footer-dedication">אליקים געציל בן אלחנן</span>
-        <span class="footer-dedication">ברכה מירה בת שלמה</span>
-        <span class="footer-dedication">דוד בן חיים אריה</span>
-        <span class="footer-dedication">טובה בת גרשון חנוך</span>
-        <span class="footer-dedication">יצחק מאיר בן שמעון</span>
-        <span class="footer-dedication">אודל ריבה (רבקה) בת אברהם צבי</span>
-        <span class="footer-dedication">אברהם בן מנחם זאב</span>
-        <span class="footer-dedication">ב״ר</span>
-      </details>
+      <div class="footer-dedications">
+        <details class="footer-memorial footer-healing">
+          <summary data-i18n="footer.healingTitle">לרפו״ש</summary>
+          <span class="footer-dedication">לרפואת</span>
+          <span class="footer-dedication">אסתר לאה בת פייגל</span>
+          <span class="footer-dedication">מעוז נריה בן הדס</span>
+          <span class="footer-dedication">רעות בת גילה</span>
+          <span class="footer-dedication">טל בת רחל</span>
+          <span class="footer-dedication">איתן דוד בן טובה</span>
+          <span class="footer-dedication">יונתן יצחק בן עתרת</span>
+        </details>
+        <details class="footer-memorial">
+          <summary data-i18n="footer.memorialTitle">לע״נ</summary>
+          <span class="footer-dedication">לעילוי נשמת</span>
+          <span class="footer-dedication">אליקים געציל בן אלחנן</span>
+          <span class="footer-dedication">ברכה מירה בת שלמה</span>
+          <span class="footer-dedication">דוד בן חיים אריה</span>
+          <span class="footer-dedication">טובה בת גרשון חנוך</span>
+          <span class="footer-dedication">יצחק מאיר בן שמעון</span>
+          <span class="footer-dedication">אודל ריבה (רבקה) בת אברהם צבי</span>
+          <span class="footer-dedication">אברהם בן מנחם זאב</span>
+          <span class="footer-dedication">ב״ר</span>
+        </details>
+      </div>
     </details>
     <button type="button" class="footer-feedback" id="footer-feedback" data-i18n="footer.sendFeedback">שלח משוב</button>
     <details class="how-it-works footer-about">
@@ -601,7 +622,9 @@
         <button type="button" class="copy" id="ai-chat-save" aria-pressed="false" data-i18n="chat.save">שמירת השיחה</button>
         <button type="button" class="copy" id="ai-chat-saved-toggle" data-i18n="chat.savedList">שיחות שמורות</button>
         <button type="button" class="copy" id="ai-chat-select" data-i18n="chat.select">בחירה</button>
+        <button type="button" class="copy" id="ai-chat-external" data-i18n="chat.external" data-i18n-aria-label="chat.externalAria" aria-label="שליחה ל-AI חיצוני">AI ↗</button>
       </div>
+      <div class="connections-external-wrap" id="ai-chat-external-wrap" hidden></div>
       <div class="ai-chat-saved" id="ai-chat-saved" hidden></div>
       <div class="ai-chat-messages" id="ai-chat-messages"></div>
       <div class="ai-chat-actions" id="ai-chat-actions" hidden>
