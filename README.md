@@ -705,6 +705,10 @@ The "Android" workflow builds a debug APK on every change to `mobile/` or `stati
 the key's SHA-1. The `.ics` reminder file opens Android's share sheet. Downloading results does not work inside the
 app yet.
 
+The signed APK is also published as a release, so the newest is always at
+<https://github.com/joka-7/ot-va-ot/releases/latest/download/ot-va-ot.apk>; the app's settings
+have a button that checks for a newer one. Android's cloud backup of the app is off.
+
 ```bash
 cd mobile && npm ci && npm test && npm run sync   # then ./gradlew assembleDebug in mobile/android
 python mobile/scripts/build-icons.py             # after changing static/icons/icon-512.png

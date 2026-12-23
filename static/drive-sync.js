@@ -8,6 +8,10 @@
  * localStorage with its expiry, so a reload or a new visit within the hour stays connected without a
  * tap; after that Google offers no silent renewal in a browser, so the visitor signs in again.
  *
+ * Apps that share a Google Cloud project share that folder, so each file is marked with its app
+ * (`prefix`) and another app's files are ignored. Files written before the mark existed have none and
+ * are read by all, as before.
+ *
  * One Drive file per saved item, named from a hash of the item's id, so two devices saving different
  * items never rewrite each other's file. Each file carries its item's `savedAt` in appProperties and
  * a deleted item stays behind as an empty file marked `del`, so a delete on one device is not undone
@@ -353,8 +357,11 @@
           (body.files || []).forEach(function (file) {
             var props = file.appProperties || {};
             var sa = Number(props.sa);
+            if (props.app && props.app !== options.prefix) return;
             if (NAME_PATTERN.test(file.name) && isFinite(sa)) {
-              remote[file.name] = { fileId: file.id, sa: sa, del: props.del === "1" };
+              // This app's marked file wins over an unmarked one of the same name.
+              if (remote[file.name] && remote[file.name].marked && !props.app) return;
+              remote[file.name] = { fileId: file.id, sa: sa, del: props.del === "1", marked: Boolean(props.app) };
             } else if (RECENT_NAME.test(file.name) && isFinite(sa)) {
               recentFiles[file.name] = { fileId: file.id, sa: sa };
             }
@@ -367,6 +374,9 @@
 
     function upload(name, fileId, sa, deleted, content) {
       var props = { sa: String(sa), del: deleted ? "1" : "0" };
+      // Only a new file, or this device's own recent list, is surely this app's; an older unmarked
+      // item may have been written by another app, so updating it leaves it unmarked.
+      if (!fileId || RECENT_NAME.test(name)) props.app = options.prefix;
       var metadata = fileId ? { appProperties: props } : { name: name, parents: ["appDataFolder"], appProperties: props };
       var form = multipart(metadata, content);
       var url = UPLOAD + "/files" + (fileId ? "/" + encodeURIComponent(fileId) : "") + "?uploadType=multipart";
