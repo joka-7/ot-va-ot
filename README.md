@@ -680,6 +680,26 @@ Deta all take it as-is. Vercel is a poor fit for *this* half: its Python runtime
 is serverless, so the 1.5 s corpus load would run on cold starts — which is
 exactly why only the static frontend goes there.
 
+## Android app
+
+`mobile/` packages `static/` as an Android app with Capacitor. The page's files are in the app;
+the API is still the Render service (`https://pasuk-leshem.onrender.com`), which allows the app's
+origin `https://localhost` -- if `ALLOWED_ORIGINS` is set in Render, add it there too.
+`mobile/src/native.js` replaces what a WebView lacks: Google sign-in for Drive sync, and the daily
+reminder, scheduled with Android so it fires with the app closed (it may be a few minutes late).
+
+The "Android" workflow builds a debug APK on every change to `mobile/` or `static/` (download the
+`ot-va-ot-debug-apk` artifact). Drive sync needs the signed APK
+(`ot-va-ot-signed-apk`, made on `dev` once the `ANDROID_KEYSTORE_B64`, `ANDROID_KEYSTORE_B64_2` and
+`ANDROID_KEY_PASSWORD` secrets are set) and an Android OAuth client for `io.github.joka7.otvaot` with
+the key's SHA-1. The `.ics` reminder file opens Android's share sheet. Downloading results does not work inside the
+app yet.
+
+```bash
+cd mobile && npm ci && npm test && npm run sync   # then ./gradlew assembleDebug in mobile/android
+python mobile/scripts/build-icons.py             # after changing static/icons/icon-512.png
+```
+
 ## Repository layout
 
 The full annotated tree is [`docs/STRUCTURE.md`](docs/STRUCTURE.md) — generated
@@ -693,7 +713,8 @@ ot-va-ot/
 ├── app/
 ├── data/
 ├── docs/
-├── frontend/    # Frontend/
+├── frontend/
+├── mobile/
 ├── scripts/
 ├── static/
 ├── tests/
@@ -701,13 +722,13 @@ ot-va-ot/
 ├── .ai-sync-state.json
 ├── .gitignore
 ├── .gitmodules
-├── AGENTS.md    # AGENTS.md
-├── CLAUDE.md    # AGENTS.md
+├── AGENTS.md
+├── CLAUDE.md
 ├── Dockerfile
-├── GEMINI.md    # AGENTS.md
+├── GEMINI.md
 ├── LICENSE
-├── README.md    # אות ואות — Tanakh verses for a name
-├── SECURITY.md  # Security Policy
+├── README.md             # אות ואות — Tanakh verses for a name
+├── SECURITY.md
 ├── ai-config.toml
 ├── pyproject.toml
 ├── pytest.ini

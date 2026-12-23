@@ -1027,7 +1027,8 @@
   }
 
   function pageUrl(hash) {
-    return location.origin + location.pathname + hash;
+    // The Android app's own address is not one anybody else can open (mobile/src/native.js).
+    return (window.PAGE_ORIGIN || location.origin) + location.pathname + hash;
   }
 
   /*
@@ -7074,10 +7075,16 @@
     });
   }
 
+  // The Android app schedules the saved reminders with the system (mobile/src/native.js).
+  function announceReminderChange() {
+    document.dispatchEvent(new CustomEvent("reminder-changed"));
+  }
+
   dailyReminderAppBtn.addEventListener("click", function () {
     if (readStoredReminder()) {
       try { localStorage.removeItem(REMINDER_STORAGE_KEY); } catch (err) { /* stays on until the next visit */ }
       armAppReminder();
+      announceReminderChange();
       renderReminderState();
       return;
     }
@@ -7096,6 +7103,7 @@
         return;
       }
       armAppReminder();
+      announceReminderChange();
       renderReminderState();
       toast(t(locale, "daily.reminderAppSet", { when: describeReminder(reminder) }), 4000);
     });
@@ -7103,6 +7111,11 @@
 
   // The file is saved the way the Az Kavanu app does; the link is attached so every browser keeps its name.
   function saveReminderFile(text) {
+    // The Android app has no downloads (mobile/src/native.js).
+    if (window.SHARE_FILE) {
+      window.SHARE_FILE("daily-reminder.ics", text);
+      return;
+    }
     var link = document.createElement("a");
     link.href = URL.createObjectURL(new Blob([text], { type: "text/calendar;charset=utf-8" }));
     link.download = "daily-reminder.ics";

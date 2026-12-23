@@ -299,6 +299,10 @@ number of times), the calendar alert and details. It can then be used three ways
   the service worker (`notificationclick` in `static/sw.js` brings the app forward). It only fires
   while the app is open in a browser; nothing runs on a server.
 
+In the Android app `mobile/src/native.js` hears the page's `reminder-changed` event and schedules the
+saved times with Android (`notificationsFor` in `mobile/src/reminders.js`, one weekly notification per
+time and weekday), so they fire with the app closed; alarms are inexact and can be a few minutes late.
+
 ## Times learned — `adjustDoneTimes` in `static/app.js`
 
 Beside the reader's "learned" mark, a plus and a minus count how many times a page was
