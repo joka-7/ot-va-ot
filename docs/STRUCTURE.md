@@ -183,11 +183,14 @@ ot-va-ot/
 │   │   ├── google-shim.js
 │   │   ├── native.js
 │   │   ├── reminders.js
-│   │   └── share-file.js
+│   │   ├── share-file.js
+│   │   ├── update-section.js
+│   │   └── update.js
 │   ├── tests/
 │   │   ├── google-shim.test.js
 │   │   ├── reminders.test.js
-│   │   └── share-file.test.js
+│   │   ├── share-file.test.js
+│   │   └── update.test.js
 │   ├── .gitignore
 │   ├── capacitor.config.json
 │   ├── package-lock.json
