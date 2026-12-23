@@ -876,7 +876,8 @@ mark.match { background: var(--name-bg);  color: var(--name);  font-weight: 700;
   margin: 0 0 .6rem; padding: 0; border: 0; background: none; cursor: pointer;
   color: var(--accent-text); font: inherit; font-size: .9rem; text-decoration: underline;
 }
-.footer-memorial { margin: .6rem 0 0; }
+.footer-dedications { display: flex; flex-wrap: wrap; align-items: flex-start; gap: .4rem 1.4rem; margin: .6rem 0 0; }
+.footer-memorial { margin: 0; }
 .footer-memorial summary { cursor: pointer; }
 .footer-dedication { display: block; margin: .1rem 0 0; font-size: .8rem; line-height: 1.3; }
 .footer-credits { margin: 0 0 .6rem; color: var(--text-faint); font-size: .85rem; }

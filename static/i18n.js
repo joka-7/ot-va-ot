@@ -532,6 +532,7 @@ var I18N = (function () {
       "footer.link.feedback": "משוב",
       "footer.sendFeedback": "שלח משוב",
       "footer.memorialTitle": "לע״נ",
+      "footer.healingTitle": "לרפו״ש",
       "footer.verses": { one: "פסוק אחד", two: "שני פסוקים", other: "{n} פסוקים" },
     },
 
@@ -1048,6 +1049,7 @@ var I18N = (function () {
       "footer.link.feedback": "Feedback",
       "footer.sendFeedback": "Send feedback",
       "footer.memorialTitle": "In memory",
+      "footer.healingTitle": "For healing",
       "footer.verses": { one: "1 verse", other: "{n} verses" },
     },
 
@@ -1564,6 +1566,7 @@ var I18N = (function () {
       "footer.link.feedback": "Avis",
       "footer.sendFeedback": "Envoyer un avis",
       "footer.memorialTitle": "À la mémoire",
+      "footer.healingTitle": "Pour la guérison",
       "footer.verses": { one: "1 verset", other: "{n} versets" },
     },
   };

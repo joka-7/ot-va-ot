@@ -557,6 +557,15 @@ class TestApi:
         for key in ("doneOnce", "doneTimes", "timesMore", "timesLess"):
             assert i18n.count(f'"reader.{key}":') == 3
 
+    def test_footer_has_the_healing_names_before_the_memorial_ones(self, client):
+        """The healing list comes first in the footer row, so it sits right of the memorial one."""
+        page = client.get("/").text
+        i18n = (Path(__file__).resolve().parent.parent / "static" / "i18n.js").read_text()
+
+        assert page.index("footer-healing") < page.index('data-i18n="footer.memorialTitle"')
+        assert "לרפואת" in page
+        assert i18n.count('"footer.healingTitle":') == 3
+
     def test_learned_mark_is_repeated_below_the_text_and_logged_in_the_calendar(self, client):
         """The learned mark repeats below the text; the calendar lists a day's learned pages."""
         page = client.get("/").text
