@@ -2264,6 +2264,8 @@
   }
 
   function syncChatPicked() {
+    // The links were made from the messages picked then; picking differently makes them stale.
+    chatExternalWrap.hidden = true;
     var picked = chatMessagesEl.querySelectorAll(".chat-picked").length;
     chatPickedEl.textContent = t(locale, "chat.picked", { n: picked });
     document.getElementById("ai-chat-copy").disabled = !picked;
@@ -2323,7 +2325,10 @@
   var chatExternalWrap = document.getElementById("ai-chat-external-wrap");
 
   chatExternalBtn.addEventListener("click", function () {
-    if (chatMessagesEl.hidden || !chatBubbles().length) return;
+    if (chatMessagesEl.hidden || !chatBubbles().length) {
+      toast(t(locale, "chat.externalEmpty"));
+      return;
+    }
     var picked = chatBubbles().filter(function (bubble) { return bubble.classList.contains("chat-picked"); });
     var text = chatPayload(picked.length ? picked : chatBubbles());
     var favorite = loadExternalChatFavorite();
@@ -2599,6 +2604,7 @@
 
   function restoreChat(item) {
     exitChatSelect();
+    chatExternalWrap.hidden = true;
     var data = item.data;
     chatSavedId = item.id;
     chatTurns = data.turns;
@@ -3836,9 +3842,18 @@
   // What "done" means for a chapter sent back to Az Kavanu.
   function markPageDone(data) {
     var done = readDone();
-    if (!done[savedKey(data)]) done[savedKey(data)] = new Date().toISOString();
+    var key = savedKey(data);
+    var times = readDoneTimes();
+    if (done[key]) {
+      // Learned again: one more time on the count, as the reader's plus does.
+      times[key] = Math.min(MAX_DONE_TIMES, doneTimesOf(key) + 1);
+    } else {
+      done[key] = new Date().toISOString();
+      delete times[key];
+    }
     try {
       localStorage.setItem(DONE_STORAGE_KEY, JSON.stringify(done));
+      writeDoneTimes(times);
     } catch (err) {
       /* the mark is not kept here; Az Kavanu still gets it */
     }
@@ -3896,8 +3911,8 @@
       delete done[key];
     } else {
       done[key] = new Date().toISOString();
-      forgetDoneTimes(key);
     }
+    forgetDoneTimes(key);
     try {
       localStorage.setItem(DONE_STORAGE_KEY, JSON.stringify(done));
     } catch (err) {
@@ -6442,7 +6457,7 @@
     var hebrewLeads = dailyKind === "hebrew";
     var number = el("span", "dafyomi-num", hebrewLeads ? hebrewText : String(date.getDate()));
     number.appendChild(el("span", "dafyomi-hebrew", " · " + (hebrewLeads ? gregorianText : hebrewText)));
-    if (learnedKeysOn(localDateKey(date)).length) {
+    if (learnedOn(localDateKey(date)).length) {
       var dot = el("span", "dafyomi-logged", "•");
       dot.title = t(locale, "daily.learnedOnDay");
       number.appendChild(dot);
@@ -6535,45 +6550,77 @@
     return open;
   }
 
-  // The chapters marked learned on one calendar date, from the reader's own done marks (key -> when it
-  // was marked): nothing extra is stored, so unmarking a chapter removes it from here too.
+  // What was marked learned on one calendar date, from the marks the reader and the daily calendar already
+  // keep (each remembers when it was made): nothing extra is stored, so unmarking removes the entry here too.
+  // An entry is {key} for a chapter of the reader, or {cycle, day} for a day marked in the calendar.
   var learnedLogCache = { raw: null, byDate: {} };
+  var LEARNED_CHAPTER_SHAPE = /^[^|]{1,60}\|[1-9]\d{0,2}$/;
+  var LEARNED_DAY_SHAPE = /^([\w-]+)\|(\d{4}-\d{2}-\d{2})$/;
 
-  function learnedKeysOn(date) {
-    var raw = localStorage.getItem(DONE_STORAGE_KEY);
-    if (raw !== learnedLogCache.raw) {
-      var byDate = {};
-      var done = readDone();
-      Object.keys(done).forEach(function (key) {
-        var when = new Date(done[key]);
-        if (isNaN(when.getTime())) return;
-        var day = localDateKey(when);
-        (byDate[day] = byDate[day] || []).push(key);
-      });
-      learnedLogCache = { raw: raw, byDate: byDate };
+  function learnedLogByDate() {
+    var byDate = {};
+    function add(when, entry) {
+      if (typeof when !== "string") return;
+      var time = new Date(when);
+      if (isNaN(time.getTime())) return;
+      var day = localDateKey(time);
+      (byDate[day] = byDate[day] || []).push(entry);
     }
+    var chapters = readDone();
+    Object.keys(chapters).forEach(function (key) {
+      if (LEARNED_CHAPTER_SHAPE.test(key)) add(chapters[key], { key: key });
+    });
+    var days = dailyDone();
+    Object.keys(days).forEach(function (mark) {
+      var parts = LEARNED_DAY_SHAPE.exec(mark);
+      if (parts) add(days[mark], { cycle: parts[1], day: parts[2] });
+    });
+    return byDate;
+  }
+
+  function learnedOn(date) {
+    var raw;
+    try {
+      raw = localStorage.getItem(DONE_STORAGE_KEY) + "\n" + localStorage.getItem(DAILY_DONE_KEY);
+    } catch (err) {
+      return []; // private browsing: nothing is logged
+    }
+    if (raw !== learnedLogCache.raw) learnedLogCache = { raw: raw, byDate: learnedLogByDate() };
     return learnedLogCache.byDate[date] || [];
   }
 
-  // "book|chapter": the book and the chapter, as the reader's title shows them.
-  function learnedKeyLabel(key) {
+  // "book|chapter": the book as the reader names it in this language, and the chapter.
+  function learnedChapterLabel(key) {
     var cut = key.lastIndexOf("|");
+    var he = key.slice(0, cut);
     var chapter = Number(key.slice(cut + 1));
-    return key.slice(0, cut) + " " + (locale === "he" && Number.isInteger(chapter) ? hebrewNumeral(chapter) : key.slice(cut + 1));
+    var book = (readerBooks || []).filter(function (candidate) { return candidate.he === he; })[0];
+    var name = locale === "he" ? he : (book && book.en) || he;
+    return name + " " + (locale === "he" ? hebrewNumeral(chapter) : chapter);
   }
 
-  function renderLearnedLog(day) {
-    var keys = learnedKeysOn(day);
+  function learnedEntryLabel(entry, shownDay, file) {
+    if (entry.key) return learnedChapterLabel(entry.key);
+    var cycle = file.cycles.filter(function (candidate) { return candidate.id === entry.cycle; })[0];
+    var name = cycle ? cycle[locale] || cycle.he : entry.cycle;
+    if (entry.day === shownDay) return name;
+    return name + " (" + new Date(entry.day + "T00:00:00").toLocaleDateString(locale, { day: "numeric", month: "short" }) + ")";
+  }
+
+  function renderLearnedLog(day, file) {
+    var entries = learnedOn(day);
     var log = document.getElementById("daily-learned-log");
-    log.hidden = keys.length === 0;
-    log.textContent = keys.length ? t(locale, "daily.learnedOnDay") + ": " + keys.map(learnedKeyLabel).join(" · ") : "";
+    log.hidden = entries.length === 0;
+    log.textContent = entries.length
+      ? t(locale, "daily.learnedOnDay") + ": " + entries.map(function (entry) { return learnedEntryLabel(entry, day, file); }).join(" · ")
+      : "";
   }
 
   function renderDailyDay(file) {
     var days = file.days[dailyState.cycle] || {};
     var readings = days[dailyState.day] || [];
     dailyHeadingEl.textContent = formatDailyHeading(dailyState.day);
-    renderLearnedLog(dailyState.day);
+    renderLearnedLog(dailyState.day, file);
     var covered = Object.keys(days).sort();
     dailyRangeEl.textContent = covered.length
       ? t(locale, "daily.range", { first: covered[0], last: covered[covered.length - 1] })
