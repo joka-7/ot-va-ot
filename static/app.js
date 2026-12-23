@@ -3840,10 +3840,12 @@
   }
 
   // What "done" means for a chapter sent back to Az Kavanu.
-  function markPageDone(data) {
+  // `since` is when the visitor arrived from Az Kavanu: a page marked after that was counted by that mark.
+  function markPageDone(data, since) {
     var done = readDone();
     var key = savedKey(data);
     var times = readDoneTimes();
+    if (since && done[key] && done[key] >= since) return;
     if (done[key]) {
       // Learned again: one more time on the count, as the reader's plus does.
       times[key] = Math.min(MAX_DONE_TIMES, doneTimesOf(key) + 1);
@@ -3872,7 +3874,7 @@
     var day = query.get("day");
     if (/^[\w:.-]{1,100}$/.test(track) && /^\d{4}-\d{2}-\d{2}$/.test(day || "")) {
       try {
-        sessionStorage.setItem(KAVANU_CONTEXT_KEY, JSON.stringify({ track: track, day: day }));
+        sessionStorage.setItem(KAVANU_CONTEXT_KEY, JSON.stringify({ track: track, day: day, since: new Date().toISOString() }));
       } catch (err) {
         /* no return button, nothing else is lost */
       }
@@ -3892,7 +3894,7 @@
   function returnToKavanu() {
     var context = readKavanuContext();
     if (!context || !readerData) return;
-    markPageDone(readerData);
+    markPageDone(readerData, typeof context.since === "string" ? context.since : "");
     try {
       sessionStorage.removeItem(KAVANU_CONTEXT_KEY);
     } catch (err) {
