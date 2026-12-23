@@ -713,7 +713,7 @@ ot-va-ot/
 ├── app/
 ├── data/
 ├── docs/
-├── frontend/
+├── frontend/    # Frontend/
 ├── mobile/
 ├── scripts/
 ├── static/
@@ -722,13 +722,13 @@ ot-va-ot/
 ├── .ai-sync-state.json
 ├── .gitignore
 ├── .gitmodules
-├── AGENTS.md
-├── CLAUDE.md
+├── AGENTS.md    # AGENTS.md
+├── CLAUDE.md    # AGENTS.md
 ├── Dockerfile
-├── GEMINI.md
+├── GEMINI.md    # AGENTS.md
 ├── LICENSE
-├── README.md             # אות ואות — Tanakh verses for a name
-├── SECURITY.md
+├── README.md    # אות ואות — Tanakh verses for a name
+├── SECURITY.md  # Security Policy
 ├── ai-config.toml
 ├── pyproject.toml
 ├── pytest.ini
