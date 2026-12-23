@@ -180,6 +180,7 @@ ot-va-ot/
 │   │   ├── build-icons.py            # Writes the Android launcher icons and splash screens from…
 │   │   └── build-web.mjs
 │   ├── src/
+│   │   ├── app-link.js
 │   │   ├── google-shim.js
 │   │   ├── native.js
 │   │   ├── reminders.js
@@ -187,6 +188,7 @@ ot-va-ot/
 │   │   ├── update-section.js
 │   │   └── update.js
 │   ├── tests/
+│   │   ├── app-link.test.js
 │   │   ├── google-shim.test.js
 │   │   ├── reminders.test.js
 │   │   ├── share-file.test.js
@@ -208,6 +210,8 @@ ot-va-ot/
 │   ├── build_weeks.py                # Write `static/weeks.json`: the weekly portion's plan for every week the page…
 │   └── check_shared_files.py         # Check the files these sibling apps copy from one another for drift.
 ├── static/
+│   ├── .well-known/
+│   │   └── assetlinks.json
 │   ├── chapters/
 │   │   ├── Deuteronomy.json
 │   │   ├── Exodus.json
