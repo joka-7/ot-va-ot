@@ -1228,6 +1228,8 @@ mark.match { background: var(--name-bg);  color: var(--name);  font-weight: 700;
 /* The two actions that matter most to someone studying, spelled out: marking learned, and (only when
    they came from Az Kavanu) going back there. Icons alone left both unclear on a phone. */
 .reader-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0 0 .9rem; }
+/* the repeat of the done button below the text */
+.reader-actions-bottom { margin: .75rem 0 0; }
 /* One row of tools under the title: learned, note, and the page's icons. An open note takes a row of its own. */
 .reader-actions .reader-note-box { margin: 0; align-self: center; }
 .reader-actions .reader-note-box[open] { flex: 1 1 100%; order: 9; }
@@ -1796,6 +1798,11 @@ mark.find-hit.current { background: color-mix(in srgb, var(--accent) 60%, transp
 .dafyomi-daf { font-size: .62rem; line-height: 1.25; }
 .daily-chapters { white-space: nowrap; }
 .dafyomi-done { color: var(--accent); font-weight: 700; }
+.dafyomi-day { position: relative; }
+.dafyomi-day:has(.dafyomi-logged) { padding-bottom: 1rem; }
+.dafyomi-logged { position: absolute; bottom: .2rem; inset-inline-start: .35rem; color: var(--accent); font-weight: 700; line-height: 1; }
+.daily-learned-log { margin: 0 0 .5rem; font-size: .9rem; color: var(--text-faint); }
+.daily-learned-log[hidden] { display: none; }
 .dafyomi-hebrew { color: var(--text-faint); font-size: .72rem; }
 .daily-stats { margin: .6rem 0 .8rem; font-size: .85rem; color: var(--text-soft); text-align: center; }
 .daily-stats:empty { display: none; }

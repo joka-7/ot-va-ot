@@ -3753,6 +3753,15 @@
   var readerTimesLabel = document.getElementById("reader-times-label");
   var readerTimesMinus = document.getElementById("reader-times-minus");
   var readerTimesPlus = document.getElementById("reader-times-plus");
+  // The same controls again below the text, for marking the chapter at the end of the study.
+  var readerDoneBottom = document.getElementById("reader-done-bottom");
+  var readerDoneLabelBottom = document.getElementById("reader-done-label-bottom");
+  var readerTimesBottom = {
+    box: document.getElementById("reader-done-times-bottom"),
+    label: document.getElementById("reader-times-label-bottom"),
+    minus: document.getElementById("reader-times-minus-bottom"),
+    plus: document.getElementById("reader-times-plus-bottom"),
+  };
 
   function readDoneTimes() {
     try {
@@ -3797,22 +3806,27 @@
 
   readerTimesMinus.addEventListener("click", function () { adjustDoneTimes(-1); });
   readerTimesPlus.addEventListener("click", function () { adjustDoneTimes(1); });
+  readerTimesBottom.minus.addEventListener("click", function () { adjustDoneTimes(-1); });
+  readerTimesBottom.plus.addEventListener("click", function () { adjustDoneTimes(1); });
 
   function syncDoneTimes(learned) {
     readerTimesEl.hidden = !learned;
+    readerTimesBottom.box.hidden = !learned;
     if (!learned) return;
     var count = doneTimesOf(savedKey(readerData));
-    readerTimesLabel.textContent = count === 1 ? t(locale, "reader.doneOnce") : t(locale, "reader.doneTimes", { n: count });
-    readerTimesMinus.disabled = count <= 1;
-    readerTimesPlus.disabled = count >= MAX_DONE_TIMES;
+    var text = count === 1 ? t(locale, "reader.doneOnce") : t(locale, "reader.doneTimes", { n: count });
+    readerTimesLabel.textContent = text;
+    readerTimesBottom.label.textContent = text;
+    readerTimesMinus.disabled = readerTimesBottom.minus.disabled = count <= 1;
+    readerTimesPlus.disabled = readerTimesBottom.plus.disabled = count >= MAX_DONE_TIMES;
   }
 
   function syncDoneButton() {
     refreshPositionNote();
-    readerDoneBtn.disabled = !readerData;
+    readerDoneBtn.disabled = readerDoneBottom.disabled = !readerData;
     var done = !!readerData && !!readDone()[savedKey(readerData)];
-    readerDoneBtn.setAttribute("aria-pressed", done ? "true" : "false");
-    readerDoneLabel.textContent = t(locale, done ? "reader.doneMarked" : "reader.done");
+    [readerDoneBtn, readerDoneBottom].forEach(function (button) { button.setAttribute("aria-pressed", done ? "true" : "false"); });
+    readerDoneLabel.textContent = readerDoneLabelBottom.textContent = t(locale, done ? "reader.doneMarked" : "reader.done");
     syncDoneTimes(done);
     readerKavanuBtn.hidden = !readKavanuContext() || !readerData;
     readerKavanuBtn.title = t(locale, "reader.kavanuDone");
@@ -5995,6 +6009,7 @@
 
   readerSaveBtn.addEventListener("click", toggleSaved);
   readerDoneBtn.addEventListener("click", toggleDone);
+  readerDoneBottom.addEventListener("click", toggleDone);
   readerDownloadBtn.addEventListener("click", downloadReaderPage);
   // --- Copy and share the text being read -------------------------------------------------------
   // A tap on a passage offers copy and share for it; the share button also offers the whole page;
@@ -6427,6 +6442,11 @@
     var hebrewLeads = dailyKind === "hebrew";
     var number = el("span", "dafyomi-num", hebrewLeads ? hebrewText : String(date.getDate()));
     number.appendChild(el("span", "dafyomi-hebrew", " · " + (hebrewLeads ? gregorianText : hebrewText)));
+    if (learnedKeysOn(localDateKey(date)).length) {
+      var dot = el("span", "dafyomi-logged", "•");
+      dot.title = t(locale, "daily.learnedOnDay");
+      number.appendChild(dot);
+    }
     return number;
   }
 
@@ -6515,10 +6535,45 @@
     return open;
   }
 
+  // The chapters marked learned on one calendar date, from the reader's own done marks (key -> when it
+  // was marked): nothing extra is stored, so unmarking a chapter removes it from here too.
+  var learnedLogCache = { raw: null, byDate: {} };
+
+  function learnedKeysOn(date) {
+    var raw = localStorage.getItem(DONE_STORAGE_KEY);
+    if (raw !== learnedLogCache.raw) {
+      var byDate = {};
+      var done = readDone();
+      Object.keys(done).forEach(function (key) {
+        var when = new Date(done[key]);
+        if (isNaN(when.getTime())) return;
+        var day = localDateKey(when);
+        (byDate[day] = byDate[day] || []).push(key);
+      });
+      learnedLogCache = { raw: raw, byDate: byDate };
+    }
+    return learnedLogCache.byDate[date] || [];
+  }
+
+  // "book|chapter": the book and the chapter, as the reader's title shows them.
+  function learnedKeyLabel(key) {
+    var cut = key.lastIndexOf("|");
+    var chapter = Number(key.slice(cut + 1));
+    return key.slice(0, cut) + " " + (locale === "he" && Number.isInteger(chapter) ? hebrewNumeral(chapter) : key.slice(cut + 1));
+  }
+
+  function renderLearnedLog(day) {
+    var keys = learnedKeysOn(day);
+    var log = document.getElementById("daily-learned-log");
+    log.hidden = keys.length === 0;
+    log.textContent = keys.length ? t(locale, "daily.learnedOnDay") + ": " + keys.map(learnedKeyLabel).join(" · ") : "";
+  }
+
   function renderDailyDay(file) {
     var days = file.days[dailyState.cycle] || {};
     var readings = days[dailyState.day] || [];
     dailyHeadingEl.textContent = formatDailyHeading(dailyState.day);
+    renderLearnedLog(dailyState.day);
     var covered = Object.keys(days).sort();
     dailyRangeEl.textContent = covered.length
       ? t(locale, "daily.range", { first: covered[0], last: covered[covered.length - 1] })

@@ -557,6 +557,21 @@ class TestApi:
         for key in ("doneOnce", "doneTimes", "timesMore", "timesLess"):
             assert i18n.count(f'"reader.{key}":') == 3
 
+    def test_learned_mark_is_repeated_below_the_text_and_logged_in_the_calendar(self, client):
+        """The learned mark repeats below the text; the calendar lists a day's learned pages."""
+        page = client.get("/").text
+        i18n = (Path(__file__).resolve().parent.parent / "static" / "i18n.js").read_text()
+
+        for element_id in (
+            "reader-done-bottom",
+            "reader-done-times-bottom",
+            "reader-times-minus-bottom",
+            "reader-times-plus-bottom",
+            "daily-learned-log",
+        ):
+            assert f'id="{element_id}"' in page
+        assert i18n.count('"daily.learnedOnDay":') == 3
+
     def test_reader_has_the_ai_button_and_the_info_line(self, client):
         """The AI button sits by the note button and the page information has its own line."""
         page = client.get("/").text
