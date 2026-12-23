@@ -12,6 +12,7 @@ ot-va-ot/
 │   │   ├── bug.yml
 │   │   └── feature.yml
 │   ├── workflows/
+│   │   ├── android.yml
 │   │   ├── ci.yml
 │   │   ├── security.yml
 │   │   └── shared-files.yml
@@ -93,6 +94,109 @@ ot-va-ot/
 │   ├── package.json
 │   ├── tsconfig.json
 │   └── vite.config.ts
+├── mobile/
+│   ├── android/
+│   │   ├── app/
+│   │   │   ├── src/
+│   │   │   │   └── main/
+│   │   │   │       ├── java/
+│   │   │   │       │   └── io/
+│   │   │   │       │       └── github/
+│   │   │   │       │           └── joka7/
+│   │   │   │       │               └── otvaot/
+│   │   │   │       │                   └── MainActivity.java
+│   │   │   │       ├── res/
+│   │   │   │       │   ├── drawable/
+│   │   │   │       │   │   └── splash.png
+│   │   │   │       │   ├── drawable-land-hdpi/
+│   │   │   │       │   │   └── splash.png
+│   │   │   │       │   ├── drawable-land-mdpi/
+│   │   │   │       │   │   └── splash.png
+│   │   │   │       │   ├── drawable-land-xhdpi/
+│   │   │   │       │   │   └── splash.png
+│   │   │   │       │   ├── drawable-land-xxhdpi/
+│   │   │   │       │   │   └── splash.png
+│   │   │   │       │   ├── drawable-land-xxxhdpi/
+│   │   │   │       │   │   └── splash.png
+│   │   │   │       │   ├── drawable-port-hdpi/
+│   │   │   │       │   │   └── splash.png
+│   │   │   │       │   ├── drawable-port-mdpi/
+│   │   │   │       │   │   └── splash.png
+│   │   │   │       │   ├── drawable-port-xhdpi/
+│   │   │   │       │   │   └── splash.png
+│   │   │   │       │   ├── drawable-port-xxhdpi/
+│   │   │   │       │   │   └── splash.png
+│   │   │   │       │   ├── drawable-port-xxxhdpi/
+│   │   │   │       │   │   └── splash.png
+│   │   │   │       │   ├── layout/
+│   │   │   │       │   │   └── activity_main.xml
+│   │   │   │       │   ├── mipmap-anydpi-v26/
+│   │   │   │       │   │   ├── ic_launcher.xml
+│   │   │   │       │   │   └── ic_launcher_round.xml
+│   │   │   │       │   ├── mipmap-hdpi/
+│   │   │   │       │   │   ├── ic_launcher.png
+│   │   │   │       │   │   ├── ic_launcher_foreground.png
+│   │   │   │       │   │   └── ic_launcher_round.png
+│   │   │   │       │   ├── mipmap-mdpi/
+│   │   │   │       │   │   ├── ic_launcher.png
+│   │   │   │       │   │   ├── ic_launcher_foreground.png
+│   │   │   │       │   │   └── ic_launcher_round.png
+│   │   │   │       │   ├── mipmap-xhdpi/
+│   │   │   │       │   │   ├── ic_launcher.png
+│   │   │   │       │   │   ├── ic_launcher_foreground.png
+│   │   │   │       │   │   └── ic_launcher_round.png
+│   │   │   │       │   ├── mipmap-xxhdpi/
+│   │   │   │       │   │   ├── ic_launcher.png
+│   │   │   │       │   │   ├── ic_launcher_foreground.png
+│   │   │   │       │   │   └── ic_launcher_round.png
+│   │   │   │       │   ├── mipmap-xxxhdpi/
+│   │   │   │       │   │   ├── ic_launcher.png
+│   │   │   │       │   │   ├── ic_launcher_foreground.png
+│   │   │   │       │   │   └── ic_launcher_round.png
+│   │   │   │       │   ├── values/
+│   │   │   │       │   │   ├── ic_launcher_background.xml
+│   │   │   │       │   │   ├── strings.xml
+│   │   │   │       │   │   └── styles.xml
+│   │   │   │       │   └── xml/
+│   │   │   │       │       └── file_paths.xml
+│   │   │   │       └── AndroidManifest.xml
+│   │   │   ├── .gitignore
+│   │   │   ├── build.gradle
+│   │   │   ├── capacitor.build.gradle
+│   │   │   └── proguard-rules.pro
+│   │   ├── gradle/
+│   │   │   └── wrapper/
+│   │   │       ├── gradle-wrapper.jar
+│   │   │       └── gradle-wrapper.properties
+│   │   ├── .gitignore
+│   │   ├── build.gradle
+│   │   ├── capacitor.settings.gradle
+│   │   ├── gradle.properties
+│   │   ├── gradlew
+│   │   ├── gradlew.bat
+│   │   ├── settings.gradle
+│   │   └── variables.gradle
+│   ├── scripts/
+│   │   ├── build-icons.py            # Writes the Android launcher icons and splash screens from…
+│   │   └── build-web.mjs
+│   ├── src/
+│   │   ├── app-link.js
+│   │   ├── google-shim.js
+│   │   ├── native.js
+│   │   ├── reminders.js
+│   │   ├── share-file.js
+│   │   ├── update-section.js
+│   │   └── update.js
+│   ├── tests/
+│   │   ├── app-link.test.js
+│   │   ├── google-shim.test.js
+│   │   ├── reminders.test.js
+│   │   ├── share-file.test.js
+│   │   └── update.test.js
+│   ├── .gitignore
+│   ├── capacitor.config.json
+│   ├── package-lock.json
+│   └── package.json
 ├── scripts/
 │   ├── build_chapters.py             # Write `static/chapters/<Book>.json`: each Torah book's chapters, as…
 │   ├── build_commentaries.py         # Build the commentaries the reader shows beside a chapter but never searches.
@@ -106,6 +210,8 @@ ot-va-ot/
 │   ├── build_weeks.py                # Write `static/weeks.json`: the weekly portion's plan for every week the page…
 │   └── check_shared_files.py         # Check the files these sibling apps copy from one another for drift.
 ├── static/
+│   ├── .well-known/
+│   │   └── assetlinks.json
 │   ├── chapters/
 │   │   ├── Deuteronomy.json
 │   │   ├── Exodus.json
@@ -175,6 +281,7 @@ ot-va-ot/
 │   ├── test_check_shared_files.py    # Tests for scripts/check_shared_files.py: drift between the files the sibling…
 │   ├── test_client_errors.py         # Tests for app/client_errors.py: the log line written for a browser's error…
 │   ├── test_commentary.py            # Tests for app/commentary.py and /api/commentary, on the real archives.
+│   ├── test_cors.py                  # Which origins other than the API's own may call it from a browser.
 │   ├── test_english_search.py        # Tests for app/english_search.py and /api/phrase?lang=en, on a small archive…
 │   ├── test_feedback.py              # Tests for app/feedback.py and POST /api/feedback.
 │   ├── test_hebrew.py                # Tests for the Hebrew normalization primitives.

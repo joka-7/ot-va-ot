@@ -1027,7 +1027,8 @@
   }
 
   function pageUrl(hash) {
-    return location.origin + location.pathname + hash;
+    // The Android app's own address is not one anybody else can open (mobile/src/native.js).
+    return (window.PAGE_ORIGIN || location.origin) + location.pathname + hash;
   }
 
   /*
@@ -3781,6 +3782,7 @@
   function writeDoneTimes(times) {
     try {
       localStorage.setItem(DONE_TIMES_KEY, JSON.stringify(times));
+      if (drive) drive.changed();
       return true;
     } catch (err) {
       return false;
@@ -3834,7 +3836,7 @@
     [readerDoneBtn, readerDoneBottom].forEach(function (button) { button.setAttribute("aria-pressed", done ? "true" : "false"); });
     readerDoneLabel.textContent = readerDoneLabelBottom.textContent = t(locale, done ? "reader.doneMarked" : "reader.done");
     syncDoneTimes(done);
-    readerKavanuBtn.hidden = !readKavanuContext() || !readerData;
+    readerKavanuBtn.hidden = !readerData || !onKavanuPage(readerData);
     readerKavanuBtn.title = t(locale, "reader.kavanuDone");
     syncReaderDayButton();
   }
@@ -3855,6 +3857,7 @@
     }
     try {
       localStorage.setItem(DONE_STORAGE_KEY, JSON.stringify(done));
+      if (drive) drive.changed();
       writeDoneTimes(times);
     } catch (err) {
       /* the mark is not kept here; Az Kavanu still gets it */
@@ -3891,6 +3894,22 @@
     }
   }
 
+  // The button belongs to the chapter Az Kavanu sent the visitor to, which is the first one shown: not
+  // to whatever the tab is on later.
+  function onKavanuPage(data) {
+    var context = readKavanuContext();
+    if (!context) return false;
+    if (!context.page) {
+      context.page = savedKey(data);
+      try {
+        sessionStorage.setItem(KAVANU_CONTEXT_KEY, JSON.stringify(context));
+      } catch (err) {
+        return true; // shown on this page too; nothing else is lost
+      }
+    }
+    return context.page === savedKey(data);
+  }
+
   function returnToKavanu() {
     var context = readKavanuContext();
     if (!context || !readerData) return;
@@ -3917,6 +3936,7 @@
     forgetDoneTimes(key);
     try {
       localStorage.setItem(DONE_STORAGE_KEY, JSON.stringify(done));
+      if (drive) drive.changed();
     } catch (err) {
       flashFailed(readerDoneBtn, "reader.saveFailed", syncDoneButton);
       return;
@@ -4673,6 +4693,7 @@
   drive = window.DriveSync.create({
     clientId: window.GOOGLE_CLIENT_ID || "",
     prefix: "pasuk-leshem",
+    marks: { done: "pasuk-leshem:done", times: "pasuk-leshem:done-times", days: "pasuk-leshem:daily-done" },
     store: {
       listKept: function () {
         return savedAll().then(function (items) {
@@ -4695,6 +4716,7 @@
     },
     onRenewing: function () { toast(t(locale, "drive.renewing"), 3500); },
     onPulled: function () {
+      syncDoneButton();
       syncNoteBox();
       renderSavedList();
       renderSearchSavedList();
@@ -6385,6 +6407,7 @@
     if (learned) done[key] = done[key] || new Date().toISOString();
     else delete done[key];
     try { localStorage.setItem(DAILY_DONE_KEY, JSON.stringify(done)); } catch (err) { /* the mark shows for now */ }
+    if (drive) drive.changed();
   }
 
   function dailyDayDone(done, state) {
@@ -7076,10 +7099,16 @@
     });
   }
 
+  // The Android app schedules the saved reminders with the system (mobile/src/native.js).
+  function announceReminderChange() {
+    document.dispatchEvent(new CustomEvent("reminder-changed"));
+  }
+
   dailyReminderAppBtn.addEventListener("click", function () {
     if (readStoredReminder()) {
       try { localStorage.removeItem(REMINDER_STORAGE_KEY); } catch (err) { /* stays on until the next visit */ }
       armAppReminder();
+      announceReminderChange();
       renderReminderState();
       return;
     }
@@ -7098,6 +7127,7 @@
         return;
       }
       armAppReminder();
+      announceReminderChange();
       renderReminderState();
       toast(t(locale, "daily.reminderAppSet", { when: describeReminder(reminder) }), 4000);
     });
@@ -7105,6 +7135,11 @@
 
   // The file is saved the way the Az Kavanu app does; the link is attached so every browser keeps its name.
   function saveReminderFile(text) {
+    // The Android app has no downloads (mobile/src/native.js).
+    if (window.SHARE_FILE) {
+      window.SHARE_FILE("daily-reminder.ics", text);
+      return;
+    }
     var link = document.createElement("a");
     link.href = URL.createObjectURL(new Blob([text], { type: "text/calendar;charset=utf-8" }));
     link.download = "daily-reminder.ics";

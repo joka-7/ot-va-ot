@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "io.github.joka7.otvaot",
+      "sha256_cert_fingerprints": [
+        "B3:87:89:9E:51:0F:CD:1B:3F:2F:8F:CB:33:B2:A8:3E:F2:BE:7A:53:F8:B5:22:F7:1E:A1:A8:4C:35:77:28:D7"
+      ]
+    }
+  }
+]
