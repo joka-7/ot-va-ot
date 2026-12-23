@@ -7,6 +7,7 @@ import { createNativeGoogleAuth, DEFAULT_SCOPES } from "@joka-07/capacitor-auth"
 import { googleShim } from "./google-shim.js";
 import { notificationsFor, reschedule } from "./reminders.js";
 import { shareFile } from "./share-file.js";
+import { addUpdateSection } from "./update-section.js";
 
 const API_ORIGIN = "https://pasuk-leshem.onrender.com";
 const REMINDER_KEY = "pasuk-leshem:reminder-time";
@@ -61,3 +62,5 @@ LocalNotifications.checkPermissions()
 App.addListener("backButton", ({ canGoBack }) => (canGoBack ? history.back() : App.exitApp())).catch((err) =>
   console.warn("Back button is not handled", err),
 );
+
+addUpdateSection({ app: App, fetchFn: (...args) => fetch(...args), repo: "joka-7/ot-va-ot" });
