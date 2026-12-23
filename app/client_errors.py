@@ -5,7 +5,9 @@ in the browser to ``POST /api/client-error``, and the server writes one warning 
 report, so the browser's failures show up in the same log as the server's (on Render, search
 the logs for ``client error``). Nothing is stored. A report carries no address, query or hash:
 the browser sends the page's path only, and the fields are cut to a fixed length here too, so a
-search or a note typed into the page cannot end up in the log.
+search or a note typed into the page cannot end up in the log. The message is scrubbed as well:
+e-mail addresses, addresses of pages, IP addresses, long numbers, long tokens and any quoted text
+that is not a plain name are replaced, so only the kind of error is kept.
 """
 
 import logging
@@ -22,6 +24,16 @@ MAX_PATH = 200
 # Anything from the first "?" or "#": the query and the hash name what the visitor was doing.
 _QUERY_OR_HASH = re.compile(r"[?#].*", re.DOTALL)
 _CONTROL = re.compile(r"[\x00-\x1f\x7f]+")
+
+# Parts of an error message that can name a person or what they typed. Each is replaced by a
+# marker; the order matters (an address is replaced before the words inside it are looked at).
+_EMAIL = re.compile(r"[^\s@<>\"']+@[^\s@<>\"']+\.[^\s@<>\"']+")
+_ADDRESS = re.compile(r"\b[a-z][a-z0-9+.-]*://[^\s\"'<>)]*", re.IGNORECASE)
+_IPV4 = re.compile(r"\b\d{1,3}(?:\.\d{1,3}){3}\b")
+_LONG_NUMBER = re.compile(r"\d{6,}")
+_LONG_TOKEN = re.compile(r"[A-Za-z0-9_\-+/=]{24,}")
+_QUOTED = re.compile(r"([\"'`\u2018\u201c\u05f4])(.*?)([\"'`\u2019\u201d\u05f4])", re.DOTALL)
+_PLAIN_NAME = re.compile(r"[\w$.\-]{0,40}", re.ASCII)
 
 
 class ClientErrorReport(BaseModel):
@@ -48,6 +60,31 @@ def _clean(text: str, limit: int) -> str:
     return _CONTROL.sub(" ", text).strip()[:limit]
 
 
+def _quoted(match: re.Match[str]) -> str:
+    inner = match.group(2)
+    if _PLAIN_NAME.fullmatch(inner):
+        return match.group(0)
+    return f"{match.group(1)}<text>{match.group(3)}"
+
+
+def scrub(message: str) -> str:
+    """Remove from an error message what could identify a person or repeat what they typed.
+
+    Args:
+        message: The message as the browser reported it.
+
+    Returns:
+        The message with e-mail addresses, addresses of pages, IP addresses, long numbers, long
+        tokens and quoted text that is not a plain name replaced by markers.
+    """
+    scrubbed = _EMAIL.sub("<email>", message)
+    scrubbed = _ADDRESS.sub(lambda found: _path_only(found.group(0)) or "<address>", scrubbed)
+    scrubbed = _IPV4.sub("<ip>", scrubbed)
+    scrubbed = _LONG_NUMBER.sub("<number>", scrubbed)
+    scrubbed = _LONG_TOKEN.sub("<token>", scrubbed)
+    return _QUOTED.sub(_quoted, scrubbed)
+
+
 def _path_only(address: str) -> str:
     return _clean(_QUERY_OR_HASH.sub("", address), MAX_PATH)
 
@@ -64,7 +101,7 @@ def describe(report: ClientErrorReport, user_agent: str | None) -> str:
     """
     where = _path_only(report.source) or "?"
     return (
-        f"client error ({report.kind}): {_clean(report.message, MAX_MESSAGE) or '?'}"
+        f"client error ({report.kind}): {_clean(scrub(report.message), MAX_MESSAGE) or '?'}"
         f" at {where}:{report.line}:{report.column}"
         f" on {_path_only(report.page) or '?'}"
         f" [{_clean(user_agent or '', MAX_PATH) or '?'}]"
