@@ -183,6 +183,7 @@ ot-va-ot/
 │   │   ├── app-link.js
 │   │   ├── google-shim.js
 │   │   ├── native.js
+│   │   ├── offline-text.js
 │   │   ├── reminders.js
 │   │   ├── share-file.js
 │   │   ├── update-section.js
@@ -190,6 +191,7 @@ ot-va-ot/
 │   ├── tests/
 │   │   ├── app-link.test.js
 │   │   ├── google-shim.test.js
+│   │   ├── offline-text.test.js
 │   │   ├── reminders.test.js
 │   │   ├── share-file.test.js
 │   │   └── update.test.js
