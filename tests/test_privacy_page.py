@@ -54,6 +54,7 @@ COVERED_BY = {
     "pasuk-leshem:drive-on": DRIVE,
     "pasuk-leshem:drive-token": DRIVE,
     "pasuk-leshem:drive-ledger": DRIVE,
+    "pasuk-leshem:drive-marks": DRIVE,
     "pasuk-leshem:drive-deleted": DRIVE,
     "pasuk-leshem:drive-account": ACCOUNT,
     "pasuk-leshem:drive-device": DEVICE,

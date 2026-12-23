@@ -488,7 +488,7 @@ Az Kavanu's link to a day's chapter carries `?kavanu=<track>&day=<date>`. The pa
 the tab only (`sessionStorage`) and drops it from the address; while it is kept the reader shows a
 "Done · back to Az Kavanu" button. It marks the chapter read, then opens `window.KAVANU_BASE`
 (`static/config.js`, a fixed address, never one taken from a link) with `#done=<track>&day=<date>`.
-A link whose track or day is not well formed is ignored. Under every chapter, a folded "עוד ללימוד באפליקציות ובאתרים" lists external links that open in a new tab (fixed in `static/app.js`, `STUDY_LINKS`): this chapter on Sefaria, the Steinsaltz commentary on this chapter at Sefaria, Sefaria's site and app, AlHaTorah, Mechon Mamre, the Steinsaltz Mishnah and Tanakh app, the Steinsaltz Tanakh app and 929. The settings dialog also lists the author's other apps (Shas Radar, Az Kavanu and KachMispar (קח מספר), the names site) as links that open in a new tab; their addresses are in `static/index.html`. A grid button in the header opens a menu of the author's other apps, copied from the settings dialog's list (`#settings-apps`) each time it opens. Above a search's results, "Search the Talmud too" and "Search halakhah and thought too" open Shas Radar and Helech va-Ruach (`#q=<term>`) in a new tab, which run the search on arrival (`SHAS_RADAR_BASE`, `HELECH_BASE` in `static/config.js`); only the first of several comma-separated terms is carried over.
+A link whose track or day is not well formed is ignored. The way back is offered only on the chapter Az Kavanu sent the visitor to. Learned marks are synced by Google Drive when it is connected. Under every chapter, a folded "עוד ללימוד באפליקציות ובאתרים" lists external links that open in a new tab (fixed in `static/app.js`, `STUDY_LINKS`): this chapter on Sefaria, the Steinsaltz commentary on this chapter at Sefaria, Sefaria's site and app, AlHaTorah, Mechon Mamre, the Steinsaltz Mishnah and Tanakh app, the Steinsaltz Tanakh app and 929. The settings dialog also lists the author's other apps (Shas Radar, Az Kavanu and KachMispar (קח מספר), the names site) as links that open in a new tab; their addresses are in `static/index.html`. A grid button in the header opens a menu of the author's other apps, copied from the settings dialog's list (`#settings-apps`) each time it opens. Above a search's results, "Search the Talmud too" and "Search halakhah and thought too" open Shas Radar and Helech va-Ruach (`#q=<term>`) in a new tab, which run the search on arrival (`SHAS_RADAR_BASE`, `HELECH_BASE` in `static/config.js`); only the first of several comma-separated terms is carried over.
 
 ### The weekly parasha (שניים מקרא ואחד תרגום)
 
@@ -690,6 +690,33 @@ Uncaught errors in the browser are sent by `static/telemetry.js` to
 `client error`. The message is scrubbed first (`scrub`): e-mail addresses, page addresses,
 IP addresses, long numbers, long tokens and quoted text that is not a plain name are replaced.
 
+## Android app
+
+`mobile/` packages `static/` as an Android app with Capacitor. The page's files are in the app;
+the API is still the Render service (`https://pasuk-leshem.onrender.com`), which allows the app's
+origin `https://localhost` -- if `ALLOWED_ORIGINS` is set in Render, add it there too.
+`mobile/src/native.js` replaces what a WebView lacks: Google sign-in for Drive sync, and the daily
+reminder, scheduled with Android so it fires with the app closed (it may be a few minutes late).
+
+The "Android" workflow builds a debug APK on every change to `mobile/` or `static/` (download the
+`ot-va-ot-debug-apk` artifact). Drive sync needs the signed APK
+(`ot-va-ot-signed-apk`, made on `dev` once the `ANDROID_KEYSTORE_B64`, `ANDROID_KEYSTORE_B64_2` and
+`ANDROID_KEY_PASSWORD` secrets are set) and an Android OAuth client for `io.github.joka7.otvaot` with
+the key's SHA-1. The `.ics` reminder file opens Android's share sheet. Downloading results does not work inside the
+app yet.
+
+The signed APK is also published as a release, so the newest is always at
+<https://github.com/joka-7/ot-va-ot/releases/latest/download/ot-va-ot.apk>; the app's settings
+have a button that checks for a newer one. Android's cloud backup of the app is off.
+
+A link to <https://ot-va-ot.vercel.app> opens the signed app when it is installed (Android App Links):
+`static/.well-known/assetlinks.json` holds the signing key's fingerprint, so a new key means a new file.
+
+```bash
+cd mobile && npm ci && npm test && npm run sync   # then ./gradlew assembleDebug in mobile/android
+python mobile/scripts/build-icons.py             # after changing static/icons/icon-512.png
+```
+
 ## Repository layout
 
 The full annotated tree is [`docs/STRUCTURE.md`](docs/STRUCTURE.md) — generated
@@ -704,6 +731,7 @@ ot-va-ot/
 ├── data/
 ├── docs/
 ├── frontend/    # Frontend/
+├── mobile/
 ├── scripts/
 ├── static/
 ├── tests/

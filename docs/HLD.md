@@ -35,6 +35,9 @@ chapter.
   (`static/offline/tanakh.json`) from the settings, never without asking, and when the API can't be reached
   `static/offline.js` answers search, text search and chapters from it in the
   API's shapes. Commentaries, translation and the AI need the server.
+- *An Android app from the same page.* `mobile/` packages `static/` with Capacitor and adds
+  `mobile/src/native.js` (API address, Google sign-in, scheduled reminders); it calls the Render
+  service from the origin `https://localhost`.
 - *A CDN has nothing to wake.* The same `static/` directory is deployed
   twice (Render, alongside the API, and Vercel, standalone) specifically so
   the page paints immediately on a cold Render instance instead of showing
