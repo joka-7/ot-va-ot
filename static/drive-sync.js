@@ -23,6 +23,10 @@
  * so two devices cannot overwrite each other. Each device shows the union of all the files, newest
  * first. A device whose file has not changed for 90 days is forgotten.
  *
+ * Learned marks (`marks`) are flat maps in localStorage, too many and too small for a file each.
+ * Each device writes one file (`marks-<device>`) holding every entry it knows as [when, value], a
+ * removed one with a null value, and takes the newest of each entry from all the files.
+ *
  * Drive content is untrusted input: every downloaded item goes through the app's `validate` before
  * it reaches the store, and one that fails is left alone, never overwritten.
  *
@@ -37,6 +41,7 @@
   var GSI_SRC = "https://accounts.google.com/gsi/client";
   var NAME_PATTERN = /^item-[0-9a-f]{40}$/;
   var RECENT_NAME = /^recent-[0-9a-f]{16}$/;
+  var MARKS_NAME = /^marks-[0-9a-f]{16}$/;
   var RECENT_MAX = 120;
   var TOMBSTONE_MS = 90 * 24 * 60 * 60 * 1000;
   var CHANGE_DELAY_MS = 5000;
@@ -106,6 +111,23 @@
     }).sort(function (a, b) { return b.at - a.at; }).slice(0, RECENT_MAX);
   }
 
+  // Folds what this device's stores hold now into what it knew: a changed entry is stamped `now`, and
+  // one that left a store that was read is kept as removed. `first` is a device that never synced marks:
+  // its undated values are older than anything already on Drive.
+  function noteMarks(known, current, read, now, first) {
+    var out = Object.assign({}, known);
+    Object.keys(current).forEach(function (key) {
+      var value = current[key];
+      if (out[key] && out[key][1] === value) return;
+      var dated = typeof value === "string" ? Date.parse(value) : NaN;
+      out[key] = [out[key] ? now : dated || (first ? 1 : now), value];
+    });
+    Object.keys(out).forEach(function (key) {
+      if (out[key][1] !== null && read[key.split("|")[0]] && !(key in current)) out[key] = [now, null];
+    });
+    return out;
+  }
+
   function hex(buffer) {
     return Array.prototype.map.call(new Uint8Array(buffer), function (byte) {
       return ("0" + byte.toString(16)).slice(-2);
@@ -140,7 +162,8 @@
   }
 
   // options: clientId, prefix (storage keys), store {listKept, put, remove}, recents {own() -> {entries, hidden},
-  // receive({entries, hidden}) -> changed} for the recent list, validate(item) -> item
+  // receive({entries, hidden}) -> changed} for the recent list, marks {name: storage key} for the flat
+  // maps of learned marks, validate(item) -> item
   // (throws on a bad one), onPulled() after the local store changed, and for tests fetch, subtle,
   // local, now.
   function create(options) {
@@ -157,6 +180,7 @@
     var deviceKey = options.prefix + ":drive-device";
     var recentSigKey = options.prefix + ":drive-recent-sig";
     var deletedKey = options.prefix + ":drive-deleted";
+    var marksKey = options.prefix + ":drive-marks";
 
     var status = { phase: clientId ? "signedOut" : "off", at: 0, detail: "", skipped: 0 };
     var listeners = [];
@@ -165,6 +189,7 @@
     var changeTimer = null;
     var tokenClient = null;
     var recentFiles = {};
+    var marksFiles = {};
     var gsiPromise = null;
     var pendingToken = null;
     var renewalDeclined = false;
@@ -349,6 +374,7 @@
     function listRemote() {
       var remote = {};
       recentFiles = {};
+      marksFiles = {};
       function page(token) {
         var url = API + "/files?spaces=appDataFolder&pageSize=1000&fields=" +
           encodeURIComponent("nextPageToken,files(id,name,appProperties)") +
@@ -364,6 +390,8 @@
               remote[file.name] = { fileId: file.id, sa: sa, del: props.del === "1", marked: Boolean(props.app) };
             } else if (RECENT_NAME.test(file.name) && isFinite(sa)) {
               recentFiles[file.name] = { fileId: file.id, sa: sa };
+            } else if (MARKS_NAME.test(file.name) && props.app) {
+              marksFiles[file.name] = { fileId: file.id };
             }
           });
           return body.nextPageToken ? page(body.nextPageToken) : remote;
@@ -375,7 +403,8 @@
     function upload(name, fileId, sa, deleted, content) {
       var props = { sa: String(sa), del: deleted ? "1" : "0" };
       // Only a new file, or this device's own recent list, is surely this app's; an older unmarked
-      // item may have been written by another app, so updating it leaves it unmarked.
+      // item may have been written by another app, so updating it leaves it unmarked. A marks file is
+      // only listed when it already carries this app's name.
       if (!fileId || RECENT_NAME.test(name)) props.app = options.prefix;
       var metadata = fileId ? { appProperties: props } : { name: name, parents: ["appDataFolder"], appProperties: props };
       var form = multipart(metadata, content);
@@ -515,6 +544,101 @@
       });
     }
 
+    // A store's map, or null when it is absent or unreadable: nothing is then taken as removed from it.
+    function readStore(name) {
+      try {
+        var map = JSON.parse(read(local, options.marks[name]) || "null");
+        return map && typeof map === "object" && !Array.isArray(map) ? map : null;
+      } catch (err) {
+        return null;
+      }
+    }
+
+    function cleanMarks(entries) {
+      var clean = {};
+      Object.keys(entries || {}).forEach(function (key) {
+        var mark = entries[key];
+        var name = key.split("|")[0];
+        if (!Object.prototype.hasOwnProperty.call(options.marks, name) || key.length > 200 || !Array.isArray(mark)) return;
+        var value = mark[1];
+        var good = value === null || (typeof value === "string" && value.length <= 40) || Number.isInteger(value);
+        if (good && mark[0] > 0 && isFinite(mark[0])) clean[key] = [Number(mark[0]), value];
+      });
+      return clean;
+    }
+
+    function readMarksFile(name) {
+      return download(marksFiles[name].fileId).then(function (text) {
+        return cleanMarks(JSON.parse(text).entries);
+      }).catch(function (err) {
+        if (err && err.name === "SyncError") throw err;
+        return {}; // a damaged file is left alone
+      });
+    }
+
+    function canonical(entries) {
+      return JSON.stringify({ v: 1, entries: Object.keys(entries).sort().reduce(function (out, key) {
+        out[key] = entries[key];
+        return out;
+      }, {}) });
+    }
+
+    // Writes the merged entries into the stores; true when one of them changed.
+    function writeStores(entries) {
+      var changed = false;
+      Object.keys(options.marks).forEach(function (name) {
+        var before = readStore(name);
+        if (!before && read(local, options.marks[name]) !== null) return; // unreadable: left as it is
+        var after = Object.assign({}, before);
+        var touched = false;
+        Object.keys(entries).forEach(function (key) {
+          if (key.split("|")[0] !== name) return;
+          var id = key.slice(name.length + 1);
+          var value = entries[key][1];
+          if (value === null ? !(id in after) : after[id] === value) return;
+          if (value === null) delete after[id]; else after[id] = value;
+          touched = true;
+        });
+        if (touched) {
+          write(local, options.marks[name], JSON.stringify(after));
+          changed = true;
+        }
+      });
+      return changed;
+    }
+
+    function syncMarks(outcome) {
+      if (!options.marks) return Promise.resolve();
+      var mine = deviceName().replace("recent-", "marks-");
+      var names = Object.keys(marksFiles);
+      return Promise.all(names.map(readMarksFile)).then(function (files) {
+        // Read, merge and write with no await between, so a tap during the sync is not lost.
+        var stored = read(local, marksKey);
+        var known = {};
+        try { known = cleanMarks(JSON.parse(stored || "{}").entries); } catch (err) { /* rebuilt below */ }
+        var current = {};
+        var present = {};
+        Object.keys(options.marks).forEach(function (name) {
+          var map = readStore(name);
+          if (!map) return;
+          present[name] = true;
+          Object.keys(map).forEach(function (id) { current[name + "|" + id] = map[id]; });
+        });
+        var merged = noteMarks(known, current, present, now(), stored === null);
+        files.forEach(function (file) {
+          Object.keys(file).forEach(function (key) {
+            if (!merged[key] || file[key][0] > merged[key][0]) merged[key] = file[key];
+          });
+        });
+        if (writeStores(merged)) outcome.changed = true;
+        var content = canonical(merged);
+        write(local, marksKey, content);
+        var own = names.indexOf(mine);
+        if (own !== -1 ? canonical(files[own]) === content : !Object.keys(merged).length) return undefined;
+        return upload(mine, marksFiles[mine] && marksFiles[mine].fileId, now(), false, content);
+      });
+    }
+
     function runOnce() {
       var outcome = { changed: false, skipped: 0 };
       var ledger = readLedger();
@@ -547,7 +671,7 @@
         });
       }).then(function () {
         write(local, ledgerKey, JSON.stringify(ledger));
-        return syncRecents(outcome).then(function () { return outcome; });
+        return syncRecents(outcome).then(function () { return syncMarks(outcome); }).then(function () { return outcome; });
       }, function (err) {
         write(local, ledgerKey, JSON.stringify(ledger)); // what did finish is not redone
         throw err;
@@ -641,6 +765,7 @@
         write(local, enabledKey, null);
         write(local, ledgerKey, null);
         write(local, deletedKey, null);
+        write(local, marksKey, null);
         write(local, accountKey, null);
         setStatus("signedOut");
       },
