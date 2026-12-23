@@ -680,6 +680,16 @@ Deta all take it as-is. Vercel is a poor fit for *this* half: its Python runtime
 is serverless, so the 1.5 s corpus load would run on cold starts — which is
 exactly why only the static frontend goes there.
 
+**Usage and errors** — Vercel Web Analytics is on for the Vercel project:
+`static/index.html` loads `/_vercel/insights/script.js`, which counts page views
+with no cookies; the numbers are in the project's Analytics tab on Vercel. The
+copy of the page served by Render has no such address, so nothing is counted there.
+Uncaught errors in the browser are sent by `static/telemetry.js` to
+`POST /api/client-error`, which writes each one to the server log as a
+`client error (...)` line (`app/client_errors.py`): search Render's logs for
+`client error`. The message is scrubbed first (`scrub`): e-mail addresses, page addresses,
+IP addresses, long numbers, long tokens and quoted text that is not a plain name are replaced.
+
 ## Android app
 
 `mobile/` packages `static/` as an Android app with Capacitor. The page's files are in the app;
