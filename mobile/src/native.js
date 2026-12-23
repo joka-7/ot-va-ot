@@ -4,6 +4,7 @@ import { Filesystem } from "@capacitor/filesystem";
 import { LocalNotifications } from "@capacitor/local-notifications";
 import { Share } from "@capacitor/share";
 import { createNativeGoogleAuth, DEFAULT_SCOPES } from "@joka-07/capacitor-auth";
+import { pageFor } from "./app-link.js";
 import { googleShim } from "./google-shim.js";
 import { notificationsFor, reschedule } from "./reminders.js";
 import { shareFile } from "./share-file.js";
@@ -64,3 +65,12 @@ App.addListener("backButton", ({ canGoBack }) => (canGoBack ? history.back() : A
 );
 
 addUpdateSection({ app: App, fetchFn: (...args) => fetch(...args), repo: "joka-7/ot-va-ot" });
+
+App.addListener("appUrlOpen", ({ url }) => {
+  const page = pageFor(url, "ot-va-ot.vercel.app");
+  if (page === null) return;
+  const samePage = page.split("#")[0] === location.pathname + location.search;
+  location.assign(page);
+  // Changing only the hash does not load the page again, and the app reads it on load.
+  if (samePage) location.reload();
+}).catch((err) => console.warn("Links are not handled", err));

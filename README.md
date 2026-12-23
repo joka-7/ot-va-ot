@@ -709,6 +709,9 @@ The signed APK is also published as a release, so the newest is always at
 <https://github.com/joka-7/ot-va-ot/releases/latest/download/ot-va-ot.apk>; the app's settings
 have a button that checks for a newer one. Android's cloud backup of the app is off.
 
+A link to <https://ot-va-ot.vercel.app> opens the signed app when it is installed (Android App Links):
+`static/.well-known/assetlinks.json` holds the signing key's fingerprint, so a new key means a new file.
+
 ```bash
 cd mobile && npm ci && npm test && npm run sync   # then ./gradlew assembleDebug in mobile/android
 python mobile/scripts/build-icons.py             # after changing static/icons/icon-512.png
