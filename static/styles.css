@@ -1243,6 +1243,8 @@ mark.match { background: var(--name-bg);  color: var(--name);  font-weight: 700;
   font: inherit; font-size: .9rem; font-weight: 600; color: var(--text-soft); cursor: pointer;
   background: var(--surface); border: 1.5px solid var(--line); border-radius: 999px;
 }
+/* The way back to Az Kavanu is wide: last, so it wraps below and leaves done, note and AI on one row. */
+.reader-actions #reader-kavanu { order: 6; }
 .abtn[hidden] { display: none; } /* its own display style would otherwise ignore hidden */
 .abtn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 /* Learned: a tick in a circle; not yet: the empty circle, so the icon does not read as already done. */
