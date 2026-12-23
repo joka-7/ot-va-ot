@@ -30,6 +30,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
 from . import ai
+from .client_errors import ClientErrorReport, log_client_error
 from .commentary import RASHI_ID, CommentaryError, CommentaryStores, RashiTranslation
 from .corpus import ScopeError, load_corpus
 from .english_search import (
@@ -648,6 +649,31 @@ async def feedback_endpoint(report: FeedbackReport, request: Request) -> dict[st
             status_code=500, detail=error("feedback_failed", "The report could not be sent.")
         ) from None
     return {"ok": True}
+
+
+# Errors from visitors' browsers (static/telemetry.js). A few at once from one visitor, and all
+# visitors' together are bounded too, so a script cannot fill the log.
+client_error_limiter = RateLimiter(RateLimitConfig(per_minute=5, burst=10), time.monotonic)
+client_error_total_limiter = RateLimiter(RateLimitConfig(per_minute=60, burst=120), time.monotonic)
+
+
+@app.post("/api/client-error", status_code=204)
+async def client_error_endpoint(report: ClientErrorReport, request: Request) -> Response:
+    """Write an error that a visitor's browser reported to the server log."""
+    peer = request.client.host if request.client else None
+    wait = client_error_limiter.retry_after(
+        client_address(request.headers.get("x-forwarded-for"), peer)
+    )
+    if wait == 0:
+        wait = client_error_total_limiter.retry_after("all")
+    if wait > 0:
+        raise HTTPException(
+            status_code=429,
+            headers={"Retry-After": retry_after_header(wait)},
+            detail=error("rate_limited", "Too many error reports; try again shortly."),
+        )
+    log_client_error(report, request.headers.get("user-agent"))
+    return Response(status_code=204)
 
 
 @app.exception_handler(HTTPException)
