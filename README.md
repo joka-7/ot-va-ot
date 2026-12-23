@@ -506,8 +506,13 @@ The **לוח שנה** tab is a month calendar of a daily cycle (`openDaily`, `re
 
 **What was learned on a day.** Each page marked learned in the reader keeps the moment it was marked, so the
 day's card (`#daily-learned-log`) lists the pages marked on that date and a dot sits on the day's cell
-(`learnedKeysOn` in `static/app.js`). Nothing extra is stored, so unmarking a page removes it from the
-calendar too. The mark and its counter are repeated below the text (`#reader-done-bottom`) and follow each other.
+and the days marked in the daily calendar, listed by the cycle's name (`learnedOn` in `static/app.js`).
+Nothing extra is stored, so unmarking removes it from the calendar too, and keys of an unexpected shape are
+ignored. The mark and its counter are repeated below the text (`#reader-done-bottom`) and follow each other.
+Coming back from Az Kavanu marks the page, and a page already marked counts one more time.
+
+While the network is slow the service worker (`static/sw.js`) shows the saved copy after `NETWORK_WAIT_MS`,
+and for the next `SLOW_MODE_MS` it answers from the saved copies at once.
 
 ### Saving, recent chapters, saved searches and download
 
