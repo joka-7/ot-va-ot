@@ -6,6 +6,7 @@ import { Share } from "@capacitor/share";
 import { createNativeGoogleAuth, DEFAULT_SCOPES } from "@joka-07/capacitor-auth";
 import { pageFor } from "./app-link.js";
 import { googleShim } from "./google-shim.js";
+import { saveBundledText } from "./offline-text.js";
 import { notificationsFor, reschedule } from "./reminders.js";
 import { shareFile } from "./share-file.js";
 import { addUpdateSection } from "./update-section.js";
@@ -21,6 +22,8 @@ window.PAGE_ORIGIN = "https://ot-va-ot.vercel.app";
 // Nothing to install and no service worker: the app already holds the page.
 localStorage.setItem("pasuk-leshem:installed", "1");
 delete Navigator.prototype.serviceWorker;
+// The app saves the Tanakh itself (below), so the page need not offer to.
+localStorage.setItem("pasuk-leshem:offline-offer", "done");
 
 window.google = googleShim(
   createNativeGoogleAuth({ webClientId: window.GOOGLE_CLIENT_ID, fetchImpl: (...args) => fetch(...args), scopes: DEFAULT_SCOPES }),
@@ -62,6 +65,10 @@ LocalNotifications.checkPermissions()
 // Back walks the page's history, and leaves the app from the first screen.
 App.addListener("backButton", ({ canGoBack }) => (canGoBack ? history.back() : App.exitApp())).catch((err) =>
   console.warn("Back button is not handled", err),
+);
+
+saveBundledText({ caches, fetchFn: (...args) => fetch(...args) }, { cache: "ot-va-ot-offline-v1", file: "/offline/tanakh.json" }).catch(
+  (err) => console.warn("The Tanakh was not saved for offline use", err),
 );
 
 addUpdateSection({ app: App, fetchFn: (...args) => fetch(...args), repo: "joka-7/ot-va-ot" });
