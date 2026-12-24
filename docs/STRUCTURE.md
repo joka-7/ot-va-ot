@@ -264,6 +264,8 @@ ot-va-ot/
 │   ├── offline-store.js
 │   ├── offline.js
 │   ├── privacy.html
+│   ├── robots.txt
+│   ├── sitemap.xml
 │   ├── styles.css
 │   ├── sw.js
 │   ├── telemetry.js

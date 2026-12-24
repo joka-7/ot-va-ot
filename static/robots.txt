@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://ot-va-ot.vercel.app/sitemap.xml
