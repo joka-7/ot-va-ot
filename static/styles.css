@@ -100,6 +100,10 @@ body {
   padding: calc(1rem + env(safe-area-inset-top)) 0 1.5rem;
   text-align: center;
 }
+/* In the dark theme the accent is light, so the banner keeps a deep green for its white text. */
+@media (prefers-color-scheme: dark) {
+  .header { background: linear-gradient(160deg, #1a5c4c 0%, #0f3a2f 100%); }
+}
 .header-wrap { display: flex; flex-direction: column; align-items: center; }
 .hide-numbers .reader-position, .hide-numbers .reader-progress, .hide-numbers #reader-info { display: none; }
 .reader-progress { position: fixed; top: env(safe-area-inset-top, 0px); inset-inline-start: 0; width: calc(var(--p, 0) * 100%); height: 6px; background: var(--accent); z-index: 60; pointer-events: none; }
@@ -820,6 +824,7 @@ mark.match { background: var(--name-bg);  color: var(--name);  font-weight: 700;
 }
 .empty strong, .error strong { color: var(--text); display: block; margin-bottom: .4rem; }
 .error { border-color: var(--first); }
+.error-offline { display: block; margin: .9rem auto 0; }
 
 /* Skeletons: three placeholder cards while the search runs. */
 .skeleton .line {

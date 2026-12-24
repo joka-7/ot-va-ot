@@ -30,6 +30,8 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
 from . import ai
+from .access_log import hide_visitor_details
+from .body_limit import BodyLimitMiddleware
 from .client_errors import ClientErrorReport, log_client_error
 from .commentary import RASHI_ID, CommentaryError, CommentaryStores, RashiTranslation
 from .corpus import ScopeError, load_corpus
@@ -94,6 +96,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     corpus = load_corpus()
     # uvicorn configures only its own loggers; without this the app's INFO lines are dropped.
     logging.basicConfig(level=logging.INFO, format="%(levelname)s:     %(name)s: %(message)s")
+    hide_visitor_details()
     logger.info("Loaded %s verses from %d books.", f"{len(corpus):,}", len(corpus.books))
     yield
 
@@ -105,6 +108,10 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+
+# Innermost, so that a refused request still counts against the rate limit and carries the
+# CORS and security headers.
+app.add_middleware(BodyLimitMiddleware)
 
 # Registered before CORS and the security headers so that they wrap it: a refused
 # request still carries both. Only the API is limited; the page and its assets are not.

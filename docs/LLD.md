@@ -232,6 +232,17 @@ address varies, a visitor gets several buckets, which loosens the limit and neve
 throttles. A caller that forges a new first entry on every request would get a new bucket each time, so a second bucket, ten times as large (`hop_limiter`, `RateLimitConfig.for_hops`), is kept per last entry alone and is checked only behind a proxy. At most 10,000 clients are tracked, least recently seen dropped first. The buckets live in the process, so
 a restart or a second instance starts them afresh. A bad value stops startup.
 
+**Body size.** `BodyLimitMiddleware` (`app/body_limit.py`) answers 413 with
+`{"error", "code": "body_too_large"}` to a body over 256KB, by its `Content-Length` or, for a
+chunked body, as soon as the bytes read pass the limit. Pydantic's own length caps run only
+after the whole body is in memory, so they alone would not keep a huge request from
+exhausting the container.
+
+**Access log.** uvicorn logs the client's IP address and the full address of each request, and
+a search's address holds the words searched. `hide_visitor_details` (`app/access_log.py`),
+called in `lifespan`, drops both, so the log keeps the method, the path and the status.
+`static/privacy.html` says so; change the two together.
+
 **CORS.** `ALLOWED_ORIGINS` is an explicit allowlist (default:
 `ot-va-ot.vercel.app` plus localhost), overridable via the environment
 without a code change when the frontend moves to a custom domain. The

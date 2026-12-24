@@ -19,7 +19,9 @@ ot-va-ot/
 │   ├── copilot-instructions.md       # AGENTS.md
 │   └── dependabot.yml
 ├── app/
+│   ├── access_log.py                 # Keeps what identifies a visitor out of the server's access log.
 │   ├── ai.py                         # AI: the prompts for a free chat and for finding connections across search…
+│   ├── body_limit.py                 # A cap on the size of a request's body, checked before anything parses it.
 │   ├── client_errors.py              # Errors that visitors' browsers report, written to the server log.
 │   ├── commentary.py                 # Commentaries shown beside a chapter, such as Onkelos and Ibn Ezra.
 │   ├── corpus.py                     # Loading and indexing the Tanakh corpus.
@@ -276,7 +278,9 @@ ot-va-ot/
 │   │   └── telemetry.test.js
 │   ├── conftest.py                   # Test configuration, set before app.main is imported (it reads the environment…
 │   ├── offline_harness.js
+│   ├── test_access_log.py            # Tests for app/access_log.py: visitors' details stay out of the access log.
 │   ├── test_ai.py                    # Tests for app/ai.py and POST /api/chat/prompt: the server only builds the…
+│   ├── test_body_limit.py            # Tests for app/body_limit.py: the cap on a request's body.
 │   ├── test_build_chapters.py        # Tests for scripts/build_chapters.py: the Torah chapters shipped with the page.
 │   ├── test_build_commentaries.py    # Tests for scripts/build_commentaries.py, on synthetic data (no network).
 │   ├── test_build_daily.py           # Tests for scripts/build_daily.py: the daily Tanakh cycles shipped with the…
@@ -299,6 +303,7 @@ ot-va-ot/
 │   ├── test_reader.py                # Tests for app/reader.py: reading one chapter of the Tanakh, on the real data.
 │   ├── test_search.py                # Tests for the corpus, the matching logic, and the HTTP API.
 │   ├── test_source_search.py         # Tests for app/source_search.py and /api/phrase?sources=, on the real data.
+│   ├── test_static_page.py           # Tests for the page's stylesheet and strings: a readable header, a message for…
 │   └── test_tanakh_translation.py    # Tests for app/tanakh_translation.py and GET /api/chapter/translation.
 ├── .ai
 ├── .ai-sync-state.json
