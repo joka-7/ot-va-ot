@@ -3,6 +3,8 @@
 import re
 from pathlib import Path
 
+import pytest
+
 STATIC = Path(__file__).resolve().parent.parent / "static"
 # WCAG AA for normal text.
 MIN_CONTRAST = 4.5
@@ -26,3 +28,10 @@ def test_the_dark_header_is_dark_enough_for_its_white_text() -> None:
     colours = re.findall(r"#[0-9a-f]{6}", dark_header.group(1))
     assert colours
     assert all(1.05 / (_luminance(colour) + 0.05) >= MIN_CONTRAST for colour in colours)
+
+
+@pytest.mark.parametrize("key", ["error.offline", "error.offlineHint", "error.unreachable"])
+def test_a_failed_connection_has_a_message_in_every_language(key: str) -> None:
+    strings = (STATIC / "i18n.js").read_text(encoding="utf-8")
+
+    assert strings.count(f'"{key}":') == 3
