@@ -30,6 +30,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
 from . import ai
+from .body_limit import BodyLimitMiddleware
 from .client_errors import ClientErrorReport, log_client_error
 from .commentary import RASHI_ID, CommentaryError, CommentaryStores, RashiTranslation
 from .corpus import ScopeError, load_corpus
@@ -105,6 +106,10 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+
+# Innermost, so that a refused request still counts against the rate limit and carries the
+# CORS and security headers.
+app.add_middleware(BodyLimitMiddleware)
 
 # Registered before CORS and the security headers so that they wrap it: a refused
 # request still carries both. Only the API is limited; the page and its assets are not.
