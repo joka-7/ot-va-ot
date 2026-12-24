@@ -20,6 +20,7 @@ ot-va-ot/
 │   └── dependabot.yml
 ├── app/
 │   ├── ai.py                         # AI: the prompts for a free chat and for finding connections across search…
+│   ├── body_limit.py                 # A cap on the size of a request's body, checked before anything parses it.
 │   ├── client_errors.py              # Errors that visitors' browsers report, written to the server log.
 │   ├── commentary.py                 # Commentaries shown beside a chapter, such as Onkelos and Ibn Ezra.
 │   ├── corpus.py                     # Loading and indexing the Tanakh corpus.
@@ -275,6 +276,7 @@ ot-va-ot/
 │   ├── conftest.py                   # Test configuration, set before app.main is imported (it reads the environment…
 │   ├── offline_harness.js
 │   ├── test_ai.py                    # Tests for app/ai.py and POST /api/chat/prompt: the server only builds the…
+│   ├── test_body_limit.py            # Tests for app/body_limit.py: the cap on a request's body.
 │   ├── test_build_chapters.py        # Tests for scripts/build_chapters.py: the Torah chapters shipped with the page.
 │   ├── test_build_commentaries.py    # Tests for scripts/build_commentaries.py, on synthetic data (no network).
 │   ├── test_build_daily.py           # Tests for scripts/build_daily.py: the daily Tanakh cycles shipped with the…
