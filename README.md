@@ -715,6 +715,8 @@ reading the verses work with no network. Commentaries, the English translation a
 A link to <https://ot-va-ot.vercel.app> opens the signed app when it is installed (Android App Links):
 `static/.well-known/assetlinks.json` holds the signing key's fingerprint, so a new key means a new file.
 
+The same run signs an app bundle for Google Play with the same key, kept as the run's `ot-va-ot-play-aab` artifact.
+
 ```bash
 cd mobile && npm ci && npm test && npm run sync   # then ./gradlew assembleDebug in mobile/android
 python mobile/scripts/build-icons.py             # after changing static/icons/icon-512.png
