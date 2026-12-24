@@ -238,9 +238,9 @@ chunked body, as soon as the bytes read pass the limit. Pydantic's own length ca
 after the whole body is in memory, so they alone would not keep a huge request from
 exhausting the container.
 
-**Access log.** uvicorn logs the full address of each request, and a search's address holds
-the words searched. `hide_query_strings` (`app/access_log.py`), called in `lifespan`, cuts the
-query string, so the log keeps the client's address, the path and the status.
+**Access log.** uvicorn logs the client's IP address and the full address of each request, and
+a search's address holds the words searched. `hide_visitor_details` (`app/access_log.py`),
+called in `lifespan`, drops both, so the log keeps the method, the path and the status.
 `static/privacy.html` says so; change the two together.
 
 **CORS.** `ALLOWED_ORIGINS` is an explicit allowlist (default:
