@@ -752,7 +752,7 @@
 
   function networkFetch(path, options) {
     // With no connection at all there is no server to wake: fail now rather than retry.
-    if (navigator.onLine === false && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
+    if (navigator.onLine === false && (window.PAGE_ORIGIN || !/^(localhost|127\.0\.0\.1)$/.test(location.hostname))) {
       return Promise.reject(new Error("offline"));
     }
     var deadline = Date.now() + WAKE_RETRY_BUDGET_MS;
