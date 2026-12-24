@@ -1,4 +1,4 @@
-"""Tests for app/access_log.py: searches stay out of the access log."""
+"""Tests for app/access_log.py: visitors' details stay out of the access log."""
 
 import logging
 from collections.abc import Iterator
@@ -6,7 +6,7 @@ from collections.abc import Iterator
 import pytest
 from fastapi.testclient import TestClient
 
-from app.access_log import ACCESS_LOGGER, QueryStringFilter, hide_query_strings
+from app.access_log import ACCESS_LOGGER, VisitorDetailsFilter, hide_visitor_details
 from app.main import app
 
 
@@ -24,7 +24,7 @@ def access_logger() -> Iterator[logging.Logger]:
     logger.filters[:] = before
 
 
-class TestQueryStringFilter:
+class TestVisitorDetailsFilter:
     @pytest.mark.parametrize(
         ("address", "logged"),
         [
@@ -33,26 +33,26 @@ class TestQueryStringFilter:
             ("/api/health", "/api/health"),
         ],
     )
-    def test_filter_keeps_the_path_only(self, address: str, logged: str) -> None:
+    def test_filter_keeps_the_path_without_the_client(self, address: str, logged: str) -> None:
         record = _record(("1.2.3.4:5", "GET", address, "1.1", 200))
 
-        assert QueryStringFilter().filter(record)
-        assert record.getMessage() == f'1.2.3.4:5 - "GET {logged} HTTP/1.1" 200'
+        assert VisitorDetailsFilter().filter(record)
+        assert record.getMessage() == f'- - "GET {logged} HTTP/1.1" 200'
 
     def test_filter_leaves_another_record_as_it_is(self) -> None:
         record = _record(("why?",))
 
-        assert QueryStringFilter().filter(record)
+        assert VisitorDetailsFilter().filter(record)
         assert record.getMessage() == "why?"
 
 
-def test_hide_query_strings_installs_one_filter(access_logger: logging.Logger) -> None:
-    hide_query_strings()
-    hide_query_strings()
+def test_hide_visitor_details_installs_one_filter(access_logger: logging.Logger) -> None:
+    hide_visitor_details()
+    hide_visitor_details()
 
     assert len(access_logger.filters) == 1
 
 
 def test_the_app_installs_the_filter_at_startup(access_logger: logging.Logger) -> None:
     with TestClient(app):
-        assert any(isinstance(found, QueryStringFilter) for found in access_logger.filters)
+        assert any(isinstance(found, VisitorDetailsFilter) for found in access_logger.filters)
