@@ -240,7 +240,9 @@ ot-va-ot/
 │   │   ├── icon-192.png
 │   │   ├── icon-512.png
 │   │   ├── web-192.png
-│   │   └── web-512.png
+│   │   ├── web-512.png
+│   │   ├── web-maskable-192.png
+│   │   └── web-maskable-512.png
 │   ├── offline/
 │   │   ├── sizes.json
 │   │   └── tanakh.json
