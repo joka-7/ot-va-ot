@@ -42,6 +42,7 @@ COVERED_BY = {
     "pasuk-leshem:search-sources": SETTINGS,
     "pasuk-leshem:calendar": SETTINGS,
     "pasuk-leshem:daily": SETTINGS,
+    "pasuk-leshem:bookmarks": STUDY,
     "pasuk-leshem:notes": STUDY,
     "pasuk-leshem:done": STUDY,
     "pasuk-leshem:done-times": STUDY,

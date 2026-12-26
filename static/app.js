@@ -1686,6 +1686,7 @@
     if (searchToolsReady) setStaticToolLabels();
     if (typeof renderWeek === "function") renderWeek();
     if (readerData) renderReaderChapter(readerData);
+    else if (bookmarks) bookmarks.refresh();
 
     document.getElementById("footer-attribution").innerHTML = t(locale, "footer.attributionHtml");
 
@@ -4730,7 +4731,7 @@
   drive = window.DriveSync.create({
     clientId: window.GOOGLE_CLIENT_ID || "",
     prefix: "pasuk-leshem",
-    marks: { done: "pasuk-leshem:done", times: "pasuk-leshem:done-times", days: "pasuk-leshem:daily-done" },
+    marks: { done: "pasuk-leshem:done", times: "pasuk-leshem:done-times", days: "pasuk-leshem:daily-done", bookmarks: "pasuk-leshem:bookmarks", week: "pasuk-leshem:week-progress" },
     store: {
       listKept: function () {
         return savedAll().then(function (items) {
@@ -4757,6 +4758,8 @@
       syncNoteBox();
       renderSavedList();
       renderSearchSavedList();
+      bookmarks.refresh();
+      renderWeek();
     },
   });
   if (drive.configured) {
@@ -5805,6 +5808,7 @@
     // Redrawn for Rashi or a language switch: keep the mark, without scrolling again.
     if (readerRange) markReaderRange(data);
     else if (readerPosition && readerPosition.verse) markReaderTarget(readerPosition.verse);
+    bookmarks.refresh();
     syncReaderNav(data);
   }
 
@@ -5994,7 +5998,7 @@
         if (kept) {
           showView("read");
           // A day's verses, or a verse linked to, are marked in the copy as they are in the live page.
-          readerRange = wanted && wanted.verse && wanted.to
+          readerRange = wanted && wanted.range ? wanted.range : wanted && wanted.verse && wanted.to
             ? { book: wanted.book, from: { chapter: wanted.chapter, verse: wanted.verse }, to: wanted.to }
             : null;
           openSaved(kept, true, !pushHash); // the page loading is not a jump to the reader
@@ -6117,6 +6121,61 @@
     return Array.prototype.slice.call(readerPageEl.querySelectorAll(READER_UNIT));
   }
 
+  // Where the visitor stopped, a line of the page (static/bookmarks.js).
+  // A verse is "chapter.verse". One marked while reading a day of the parasha also carries that day, so
+  // going back opens the day again: ":" its verses, ":" its week and number.
+  function bookmarkPlace(unit) {
+    if (!readerData) return null;
+    var place = readerData.chapter + "." + unit.dataset.verse;
+    var weekDay = openWeekDay();
+    if (weekDay) {
+      place += ":" + [readerRange.from.chapter, readerRange.from.verse, readerRange.to.chapter, readerRange.to.verse].join(".") +
+        ":" + weekDay.replace(/\D/g, "");
+    }
+    return { id: readerData.book.he, place: place };
+  }
+
+  function numeralOf(number) {
+    return locale === "he" ? hebrewNumeral(Number(number)) : String(number);
+  }
+
+  function bookmarkTitle(mark) {
+    var spot = mark.place.split(":")[0].split(".");
+    var info = Array.isArray(readerBooks) ? readerBookInfo(mark.id) : null;
+    return ((info && info[locale]) || mark.id) + " " + spot.map(numeralOf).join(locale === "he" ? " " : ":");
+  }
+
+  function openBookmark(mark) {
+    var parts = mark.place.split(":");
+    var chapter = Number(parts[0].split(".")[0]);
+    var position = { book: mark.id, chapter: chapter };
+    var day = /^(\d{4})(\d\d)(\d\d)(\d)$/.exec(parts[2] || "");
+    if (day) {
+      var ends = parts[1].split(".").map(Number);
+      var start = { chapter: ends[0], verse: ends[1] };
+      var end = { chapter: ends[2], verse: ends[3] };
+      position.range = { book: mark.id, from: start, to: end };
+      rememberWeekDay(day[1] + "-" + day[2] + "-" + day[3] + "|" + day[4], { book: mark.id, start: start, end: end });
+    }
+    openLastRead(position, true);
+  }
+
+  var bookmarks = Bookmarks.create({
+    storage: function () { return localStorage; },
+    key: "pasuk-leshem:bookmarks",
+    now: Date.now,
+    page: readerPageEl,
+    unitSelector: READER_UNIT,
+    list: document.getElementById("bookmarks"),
+    text: function (name, vars) { return t(locale, name, vars); },
+    title: bookmarkTitle,
+    placeOf: bookmarkPlace,
+    open: openBookmark,
+    changed: function () { if (drive) drive.changed(); },
+    failed: function () { toast(t(locale, "reader.saveFailed")); },
+  });
+  bookmarks.refresh();
+
   function closeReaderCopyRow() {
     Array.prototype.forEach.call(document.querySelectorAll(".copy-row"), function (row) {
       if (row.previousElementSibling) row.previousElementSibling.classList.remove("copy-row-anchor");
@@ -6149,9 +6208,10 @@
       return;
     }
     openReaderCopyRow(unit, [
+      bookmarks.action(unit),
       ["reader.copyVerse", function () { copyText(withSource(verseText(unit), readerCitationEl.textContent + ":" + verseNumber(unit))); }],
       ["reader.share", function () { shareText(withSource(verseText(unit), readerCitationEl.textContent + ":" + verseNumber(unit))); }],
-    ]);
+    ].filter(Boolean));
   });
 
   document.addEventListener("click", function (event) {
@@ -7274,7 +7334,8 @@
   });
 
   // The week's portion in seven days, Saturday (ראשון) to Friday (שביעי), each to read
-  // twice and once in Targum. What was read is kept in this browser, per week and day.
+  // twice and once in Targum. What was read is kept per week and day, as one number (a bit for each
+  // tick) because the Drive sync carries numbers and short texts.
   var WEEK_PROGRESS_KEY = "pasuk-leshem:week-progress";
   var WEEK_CHECKS = ["week.mikra1", "week.mikra2", "week.targum"];
   var weekEl = document.getElementById("week");
@@ -7379,14 +7440,24 @@
   }
 
   function weekTicks(key) {
-    return readWeekProgress()[key] || [false, false, false];
+    var bits = readWeekProgress()[key];
+    return WEEK_CHECKS.map(function (name, index) { return !!(bits & (1 << index)); });
   }
+
+  // Ticks kept before the sync were lists of true and false.
+  function convertOldWeekProgress() {
+    var progress = readWeekProgress();
+    var old = Object.keys(progress).filter(function (key) { return Array.isArray(progress[key]); });
+    old.forEach(function (key) { writeWeekTicks(key, progress[key]); });
+  }
+  convertOldWeekProgress();
 
   function writeWeekTicks(key, ticks) {
     var progress = readWeekProgress();
-    progress[key] = ticks;
+    progress[key] = ticks.reduce(function (bits, ticked, index) { return ticked ? bits | (1 << index) : bits; }, 0);
     try {
       localStorage.setItem(WEEK_PROGRESS_KEY, JSON.stringify(progress));
+      if (drive) drive.changed();
       return true;
     } catch (err) {
       return false;
@@ -7499,7 +7570,6 @@
 
   function renderWeek() {
     if (!weekData) return;
-    var progress = readWeekProgress();
     var today = isoDate(new Date());
     weekTitleEl.textContent = weekData.portions.map(function (portion) {
       return locale === "he" ? portion.he : portion.en;
@@ -7513,7 +7583,7 @@
     weekDaysEl.textContent = "";
     var completeDays = 0;
     weekData.days.forEach(function (part) {
-      var ticks = progress[weekData.weekStart + "|" + part.day] || [false, false, false];
+      var ticks = weekTicks(weekData.weekStart + "|" + part.day);
       if (ticks.every(Boolean)) completeDays += 1;
       weekDaysEl.appendChild(weekDayRow(part, ticks, today));
     });

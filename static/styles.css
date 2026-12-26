@@ -1505,6 +1505,21 @@ mark.match { background: var(--name-bg);  color: var(--name);  font-weight: 700;
 .copy-row { display: flex; gap: .4rem; flex-wrap: wrap; margin: .2rem 0 .6rem; }
 .copy-row button { padding: .3rem .8rem; font-size: .8rem; min-height: 0; }
 .copy-row-anchor { background: var(--accent-soft); border-radius: var(--radius-sm); }
+
+/* Where the visitor stopped: the row that goes back, and the marked line (static/bookmarks.js). */
+.bookmarks { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem; margin: 0 0 .75rem; }
+.bookmarks-lead { color: var(--text-soft); font-size: .85rem; }
+.bookmark {
+  display: inline-flex; align-items: center; max-width: 100%;
+  background: var(--accent-soft); border: 1.5px solid var(--accent); border-radius: 999px;
+}
+.bookmark button { min-height: 40px; font: inherit; font-size: .9rem; color: var(--accent-text); background: transparent; border: 0; cursor: pointer; }
+.bookmark-open { min-width: 0; padding-inline: .9rem .2rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bookmark .bookmark-open { font-weight: 600; }
+.bookmark-remove { min-width: 40px; }
+.bookmark button:focus-visible { outline: 2.5px solid var(--accent); outline-offset: 2px; border-radius: 999px; }
+.reader-bookmark { border-inline-start: 3px solid var(--accent); padding-inline-start: .5rem; }
+[data-bookmark]::before { content: attr(data-bookmark); display: block; font: 600 .75rem var(--font); color: var(--accent-text); }
 .reader-selection-bar {
   position: fixed;
   inset-inline: 0;
