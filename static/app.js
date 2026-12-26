@@ -3828,6 +3828,11 @@
   }
 
   function adjustDoneTimes(step) {
+    var weekDay = openWeekDay();
+    if (weekDay) {
+      setWeekTextTimes(weekDay, Math.max(1, weekTextTimes(weekDay) + step));
+      return;
+    }
     if (!readerData || !readDone()[savedKey(readerData)]) return;
     var key = savedKey(readerData);
     var next = Math.max(1, Math.min(MAX_DONE_TIMES, doneTimesOf(key) + step));
@@ -3846,18 +3851,20 @@
     readerTimesEl.hidden = !learned;
     readerTimesBottom.box.hidden = !learned;
     if (!learned) return;
-    var count = doneTimesOf(savedKey(readerData));
+    var weekDay = openWeekDay();
+    var count = weekDay ? weekTextTimes(weekDay) : doneTimesOf(savedKey(readerData));
     var text = count === 1 ? t(locale, "reader.doneOnce") : t(locale, "reader.doneTimes", { n: count });
     readerTimesLabel.textContent = text;
     readerTimesBottom.label.textContent = text;
     readerTimesMinus.disabled = readerTimesBottom.minus.disabled = count <= 1;
-    readerTimesPlus.disabled = readerTimesBottom.plus.disabled = count >= MAX_DONE_TIMES;
+    readerTimesPlus.disabled = readerTimesBottom.plus.disabled = count >= (weekDay ? WEEK_TEXT_TIMES : MAX_DONE_TIMES);
   }
 
   function syncDoneButton() {
     refreshPositionNote();
     readerDoneBtn.disabled = readerDoneBottom.disabled = !readerData;
-    var done = !!readerData && !!readDone()[savedKey(readerData)];
+    var weekDay = openWeekDay();
+    var done = weekDay ? weekTextTimes(weekDay) > 0 : !!readerData && !!readDone()[savedKey(readerData)];
     [readerDoneBtn, readerDoneBottom].forEach(function (button) { button.setAttribute("aria-pressed", done ? "true" : "false"); });
     readerDoneLabel.textContent = readerDoneLabelBottom.textContent = t(locale, done ? "reader.doneMarked" : "reader.done");
     syncDoneTimes(done);
@@ -3951,6 +3958,11 @@
 
   function toggleDone() {
     if (!readerData) return;
+    var weekDay = openWeekDay();
+    if (weekDay) {
+      setWeekTextTimes(weekDay, weekTextTimes(weekDay) ? 0 : 1);
+      return;
+    }
     var key = savedKey(readerData);
     var done = readDone();
     if (done[key]) {
@@ -7366,18 +7378,67 @@
     }
   }
 
-  function setWeekCheck(day, index, checked) {
+  function weekTicks(key) {
+    return readWeekProgress()[key] || [false, false, false];
+  }
+
+  function writeWeekTicks(key, ticks) {
     var progress = readWeekProgress();
-    var key = weekData.weekStart + "|" + day;
-    var ticks = progress[key] || [false, false, false];
-    ticks[index] = checked;
     progress[key] = ticks;
     try {
       localStorage.setItem(WEEK_PROGRESS_KEY, JSON.stringify(progress));
+      return true;
     } catch (err) {
-      /* the tick shows for now but is not kept */
+      return false;
     }
+  }
+
+  function setWeekCheck(day, index, checked) {
+    var key = weekData.weekStart + "|" + day;
+    var ticks = weekTicks(key);
+    ticks[index] = checked;
+    writeWeekTicks(key, ticks);
     renderWeek();
+  }
+
+  // A day opened from the week is only part of a chapter, so the reader's "learned" button and its count
+  // set that day's two text ticks and leave the chapter's own mark alone. Kept for this tab, so a
+  // reload stays on the day.
+  var WEEK_DAY_OPENED_KEY = "week-day-opened";
+  var WEEK_TEXT_TIMES = 2;
+
+  function rangeAddress(book, from, to) {
+    return [book, from.chapter, from.verse, to.chapter, to.verse].join("|");
+  }
+
+  function rememberWeekDay(key, part) {
+    try {
+      sessionStorage.setItem(WEEK_DAY_OPENED_KEY, JSON.stringify({ key: key, range: rangeAddress(part.book, part.start, part.end) }));
+    } catch (err) {
+      /* the button marks the chapter instead */
+    }
+  }
+
+  // The key of the week's day on screen, or null when the reader shows anything else.
+  function openWeekDay() {
+    if (!readerData || !readerRange || readerRange.book !== readerData.book.he) return null;
+    if (readerData.chapter < readerRange.from.chapter || readerData.chapter > readerRange.to.chapter) return null;
+    try {
+      var opened = JSON.parse(sessionStorage.getItem(WEEK_DAY_OPENED_KEY));
+      return opened && opened.range === rangeAddress(readerRange.book, readerRange.from, readerRange.to) ? opened.key : null;
+    } catch (err) {
+      return null;
+    }
+  }
+
+  function weekTextTimes(key) {
+    return weekTicks(key).slice(0, WEEK_TEXT_TIMES).filter(Boolean).length;
+  }
+
+  function setWeekTextTimes(key, times) {
+    var targum = weekTicks(key)[WEEK_TEXT_TIMES];
+    if (!writeWeekTicks(key, [times >= 1, times >= 2, targum])) toast(t(locale, "reader.saveFailed"));
+    syncDoneButton();
   }
 
   function weekReference(part) {
@@ -7400,6 +7461,7 @@
     link.href = readerHash(position);
     link.addEventListener("click", function (event) {
       event.preventDefault();
+      rememberWeekDay(weekData.weekStart + "|" + part.day, part);
       openLastRead(position, true);
     });
     return link;
