@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { encode, decode } = require("../../static/bookmarks.js");
+const { encode, decode, pageOf } = require("../../static/bookmarks.js");
 
 const AT = Date.UTC(2026, 11, 26, 17, 6);
 const PLACES = ["3.12", "2a.5", "c1.3", "290:290.12.3", "119.176:51.30.52.15:202612203"];
@@ -24,4 +24,14 @@ test("decode returns each book's place, the newest first", () => {
 
 test("decode skips what is not a mark", () => {
   for (const map of [null, [], "x", { a: null, b: 3, c: "3.12", d: "<b>@1", e: {} }]) assert.deepEqual(decode(map), []);
+});
+
+test("pageOf is what a place holds before its line", () => {
+  assert.deepEqual(PLACES.map(pageOf), ["3", "2a", "c1", "290", "119"]);
+});
+
+test("decode gives every mark of a book under the book, whichever page it is kept for", () => {
+  const map = { "Shabbat#5a": encode("5a.4", 2), "Shabbat#9b": encode("9b.1", 3), Shabbat: encode("2a.1", 1) };
+
+  assert.deepEqual(decode(map).map(({ id, place }) => [id, place]), [["Shabbat", "9b.1"], ["Shabbat", "5a.4"], ["Shabbat", "2a.1"]]);
 });
