@@ -38,6 +38,7 @@ var SHELL = [
   "/drive-sync.js",
   "/offline.js",
   "/offline-store.js",
+  "/bookmarks.js",
   "/app.js",
   "/styles.css",
   "/fonts/fonts.css",

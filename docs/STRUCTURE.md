@@ -259,6 +259,7 @@ ot-va-ot/
 │   │       ├── main.css
 │   │       └── main.js
 │   ├── app.js
+│   ├── bookmarks.js
 │   ├── config.js
 │   ├── daily.json
 │   ├── drive-sync.js
@@ -277,6 +278,7 @@ ot-va-ot/
 │   └── weeks.json
 ├── tests/
 │   ├── static/
+│   │   ├── bookmarks.test.js
 │   │   └── telemetry.test.js
 │   ├── conftest.py                   # Test configuration, set before app.main is imported (it reads the environment…
 │   ├── offline_harness.js
