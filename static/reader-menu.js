@@ -3,7 +3,8 @@
  *
  * The buttons themselves stay in the page and do the work; `is-tidy` on the reader hides them
  * (static/styles.css) and an entry of the menu presses its button. The last entry puts the buttons back
- * on the page, or gathers them again, and that choice is remembered on this device.
+ * on the page in place of the menu; the small arrow beside the page's name, or the settings, gathers them
+ * again. The choice is remembered on this device.
  *
  * Shared by shas-radar, helech-va-ruach and ot-va-ot: change it in all three (shared-files.sha256).
  */
@@ -13,7 +14,8 @@
   // options: storage() -> localStorage (a call, since only reading it can throw), key, reader (the element
   // that gets `is-tidy`), menu (the <details>), panel (the element for the entries), entries (a list of
   // {button, label, sign}: the label is a key for text(), the sign stands in for a button with no
-  // drawing), text(key) -> label.
+  // drawing), hide (the arrow that gathers the buttons), setting (the checkbox that shows them),
+  // text(key) -> label.
   function create(options) {
     function buttonsShown() {
       try {
@@ -25,6 +27,17 @@
 
     function apply(shown) {
       options.reader.classList.toggle("is-tidy", !shown);
+      options.setting.checked = shown;
+    }
+
+    function choose(shown) {
+      try {
+        if (shown) options.storage().setItem(options.key, "1");
+        else options.storage().removeItem(options.key);
+      } catch (err) {
+        /* it holds until the page is closed */
+      }
+      apply(shown);
     }
 
     function row(icon, label, onClick) {
@@ -52,32 +65,29 @@
 
     function draw() {
       options.panel.textContent = "";
-      var tidy = options.reader.classList.contains("is-tidy");
-      if (tidy) {
-        options.entries.forEach(function (entry) {
-          if (entry.button.closest("[hidden]")) return; // not offered on this page
-          var drawing = entry.button.querySelector("svg");
-          var node = row(drawing ? drawing.cloneNode(true) : sign(entry.sign), options.text(entry.label), function () {
-            entry.button.click();
-          });
-          var pressed = entry.button.getAttribute("aria-pressed");
-          if (pressed !== null) node.setAttribute("aria-pressed", pressed);
-          options.panel.appendChild(node);
+      options.entries.forEach(function (entry) {
+        if (entry.button.closest("[hidden]")) return; // not offered on this page
+        var drawing = entry.button.querySelector("svg");
+        var node = row(drawing ? drawing.cloneNode(true) : sign(entry.sign), options.text(entry.label), function () {
+          entry.button.click();
         });
-      }
-      var last = row(sign(tidy ? "+" : "\u2212"), options.text(tidy ? "reader.more.show" : "reader.more.hide"), function () {
-        try {
-          if (tidy) options.storage().setItem(options.key, "1");
-          else options.storage().removeItem(options.key);
-        } catch (err) {
-          /* it holds until the page is closed */
-        }
-        apply(tidy);
+        var pressed = entry.button.getAttribute("aria-pressed");
+        if (pressed !== null) node.setAttribute("aria-pressed", pressed);
+        options.panel.appendChild(node);
+      });
+      var last = row(sign("+"), options.text("reader.more.show"), function () {
+        choose(true);
+        options.hide.focus({ preventScroll: true });
       });
       last.classList.add("reader-more-last");
       options.panel.appendChild(last);
     }
 
+    options.hide.addEventListener("click", function () {
+      choose(false);
+      options.menu.querySelector("summary").focus({ preventScroll: true });
+    });
+    options.setting.addEventListener("change", function () { choose(options.setting.checked); });
     options.menu.addEventListener("toggle", function () {
       if (options.menu.open) draw();
     });

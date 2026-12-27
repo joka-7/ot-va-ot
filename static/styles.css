@@ -1515,6 +1515,12 @@ mark.match { background: var(--name-bg);  color: var(--name);  font-weight: 700;
 .is-tidy .reader-ai-toggle:not([aria-pressed="true"]) { display: none; }
 /* With all the buttons back, a title they leave no room for takes a line of its own. */
 .reader:not(.is-tidy) .reader-head { flex-wrap: wrap; }
+.reader:not(.is-tidy) .reader-citation { flex: 0 1 auto; }
+.reader:not(.is-tidy) .reader-more, .is-tidy .reader-hide { display: none; }
+.reader-hide { display: grid; place-items: center; flex: none; width: 32px; height: 38px; margin-inline-start: -.4rem; padding: 0; color: var(--text-faint); background: transparent; border: 0; border-radius: var(--radius-sm); cursor: pointer; }
+.reader-hide:hover { color: var(--accent); }
+.reader-hide:focus-visible { outline: 2.5px solid var(--accent); outline-offset: -2px; }
+.reader-hide svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .reader-more .ibtn svg { fill: currentColor; stroke: none; }
 .reader-more-entry { display: flex; align-items: center; gap: .7rem; width: 100%; min-height: 44px; padding: .3rem .7rem; font: inherit; font-size: .95rem; color: var(--text); text-align: start; white-space: nowrap; background: transparent; border: 0; border-radius: var(--radius-sm); cursor: pointer; }
 .reader-more-entry:hover, .reader-more-entry[aria-pressed="true"] { background: var(--accent-soft); }

@@ -555,8 +555,9 @@ and the file is `search_<date><time>.html`. The two tabs have separate lists.
 Beside the page's name there is one button, "⋯", and under it "mark as learned". Saving, sharing, a
 note, the AI, downloads and the saved list open from the menu, each with its name. What is in use stays
 on the page: the ribbon of a saved page, a note that was written, the AI while it is on. The menu's last
-entry puts all the buttons back on the page, or hides them again, and is remembered on the device. The
-menu is `static/reader-menu.js` (shared by the three apps).
+entry puts all the buttons back on the page in place of "⋯"; the small arrow beside the page's name, or
+the checkbox in the settings, hides them again. The choice is remembered on the device. The menu is
+`static/reader-menu.js` (shared by the three apps).
 
 ## Coming back to where you stopped
 
