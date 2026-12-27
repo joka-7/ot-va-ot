@@ -4731,7 +4731,7 @@
   drive = window.DriveSync.create({
     clientId: window.GOOGLE_CLIENT_ID || "",
     prefix: "pasuk-leshem",
-    marks: { done: "pasuk-leshem:done", times: "pasuk-leshem:done-times", days: "pasuk-leshem:daily-done", bookmarks: "pasuk-leshem:bookmarks", week: "pasuk-leshem:week-progress" },
+    marks: { done: "pasuk-leshem:done", times: "pasuk-leshem:done-times", days: "pasuk-leshem:daily-done", bookmarks: "pasuk-leshem:bookmarks", places: "pasuk-leshem:places", week: "pasuk-leshem:week-progress" },
     store: {
       listKept: function () {
         return savedAll().then(function (items) {
@@ -4913,6 +4913,7 @@
   }
 
   function openRecent(item) {
+    bookmarks.arrive(true);
     if (!item.remote) return openSaved(item);
     return openLastRead(item.position, true);
   }
@@ -6018,7 +6019,8 @@
     var tab = event.target.closest(".view-tab");
     if (!tab) return;
     if (tab.dataset.view === "read") {
-      openReader(null, true, false, true);
+      bookmarks.arrive();
+      if (!openBookmarkFromAfar()) openReader(null, true, false, true);
     } else if (tab.dataset.view === "week") {
       openWeek(true);
     } else if (tab.dataset.view === "daily") {
@@ -6030,7 +6032,9 @@
   });
 
   readerBookSelect.addEventListener("change", function () {
-    showReaderChapter({ book: readerBookSelect.value, chapter: 1 }, true);
+    var kept = bookmarks.latest(function (id) { return id === readerBookSelect.value; });
+    if (kept) openBookmark(kept);
+    else showReaderChapter({ book: readerBookSelect.value, chapter: 1 }, true);
   });
 
   readerChapterSelect.addEventListener("change", function () {
@@ -6121,11 +6125,11 @@
     return Array.prototype.slice.call(readerPageEl.querySelectorAll(READER_UNIT));
   }
 
-  // Where the visitor stopped, a line of the page (static/bookmarks.js).
+  // Where the visitor stopped, a line of the page: remembered, or chosen by its number (static/bookmarks.js).
   // A verse is "chapter.verse". One marked while reading a day of the parasha also carries that day, so
   // going back opens the day again: ":" its verses, ":" its week and number.
   function bookmarkPlace(unit) {
-    if (!readerData) return null;
+    if (!readerData || !unit) return null;
     var place = readerData.chapter + "." + unit.dataset.verse;
     var weekDay = openWeekDay();
     if (weekDay) {
@@ -6146,6 +6150,7 @@
   }
 
   function openBookmark(mark) {
+    bookmarks.arrive(true, mark.place);
     var parts = mark.place.split(":");
     var chapter = Number(parts[0].split(".")[0]);
     var position = { book: mark.id, chapter: chapter };
@@ -6160,9 +6165,20 @@
     openLastRead(position, true);
   }
 
+  // Opens the page read last on any of the visitor's devices, when it is not the one this device has.
+  // A day of the parasha is always opened from its place: the kept position is of the whole chapter.
+  function openBookmarkFromAfar() {
+    var mark = bookmarks.latest();
+    var position = loadReaderPosition();
+    if (!mark || (position && mark.place.indexOf(":") === -1 && mark.id + "|" + Bookmarks.pageOf(mark.place) === position.book + "|" + position.chapter)) return false;
+    openBookmark(mark);
+    return true;
+  }
+
   var bookmarks = Bookmarks.create({
     storage: function () { return localStorage; },
-    key: "pasuk-leshem:bookmarks",
+    placesKey: "pasuk-leshem:places",
+    marksKey: "pasuk-leshem:bookmarks",
     now: Date.now,
     page: readerPageEl,
     unitSelector: READER_UNIT,
@@ -6171,10 +6187,32 @@
     title: bookmarkTitle,
     placeOf: bookmarkPlace,
     open: openBookmark,
-    changed: function () { if (drive) drive.changed(); },
+    sync: function () { if (drive) drive.changed(); },
+    marked: function () { toast(t(locale, "bookmark.saved")); },
     failed: function () { toast(t(locale, "reader.saveFailed")); },
   });
   bookmarks.refresh();
+
+  // The buttons above the text, gathered in one menu (static/reader-menu.js).
+  ReaderMenu.create({
+    storage: function () { return localStorage; },
+    key: "pasuk-leshem:reader-buttons",
+    reader: readerEl,
+    menu: document.getElementById("reader-more"),
+    panel: document.getElementById("reader-more-panel"),
+    hide: document.getElementById("reader-hide-buttons"),
+    setting: document.getElementById("show-reader-buttons"),
+    entries: [
+      { button: document.getElementById("reader-save"), label: "reader.save" },
+      { button: document.getElementById("reader-share"), label: "reader.share" },
+      { button: document.getElementById("reader-note-summary"), label: "reader.noteTitle", sign: "✎" },
+      { button: document.getElementById("reader-ai-toggle"), label: "reader.aiToggle", sign: "✦" },
+      { button: document.getElementById("reader-download"), label: "reader.download" },
+      { button: document.getElementById("reader-offline"), label: "offline.readerButton" },
+      { button: readerSavedEl.querySelector("summary"), label: "reader.savedList" },
+    ],
+    text: function (key) { return t(locale, key); },
+  });
 
   function closeReaderCopyRow() {
     Array.prototype.forEach.call(document.querySelectorAll(".copy-row"), function (row) {
@@ -6183,12 +6221,38 @@
     });
   }
 
+  // The icons of the row of actions, by the label they stand beside: one path each, drawn in a 24x24 box.
+  var COPY_ICON = "M9 9h11v11H9zM5 15H4V4h11v1";
+  var SHARE_ICON = "M4 12v7a1 1 0 001 1h14a1 1 0 001-1v-7M12 15V3m0 0L8 7m4-4l4 4";
+  var PIN_ICON = "M12 21s7-6.2 7-11.5a7 7 0 10-14 0C5 14.8 12 21 12 21z";
+  var ACTION_ICONS = {
+    "bookmark.set": PIN_ICON + "M12 12a2.5 2.5 0 100-5 2.5 2.5 0 000 5z",
+    "bookmark.clear": PIN_ICON + "M10 7.5l4 4m0-4l-4 4",
+    "reader.copyVerse": COPY_ICON,
+    "reader.copyPage": COPY_ICON,
+    "reader.share": SHARE_ICON,
+    "reader.sharePage": SHARE_ICON,
+    "reader.shareLinkOption": "M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1",
+  };
+
+  function actionIcon(key) {
+    var svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("aria-hidden", "true");
+    svg.setAttribute("focusable", "false");
+    var path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    path.setAttribute("d", ACTION_ICONS[key]);
+    svg.appendChild(path);
+    return svg;
+  }
+
   function openReaderCopyRow(anchor, entries) {
     closeReaderCopyRow();
     var row = el("div", "copy-row");
     entries.forEach(function (entry) {
       var button = el("button", "copy", t(locale, entry[0]));
       button.type = "button";
+      button.prepend(actionIcon(entry[0]));
       button.addEventListener("click", function () {
         closeReaderCopyRow();
         entry[1]();
@@ -6211,7 +6275,7 @@
       bookmarks.action(unit),
       ["reader.copyVerse", function () { copyText(withSource(verseText(unit), readerCitationEl.textContent + ":" + verseNumber(unit))); }],
       ["reader.share", function () { shareText(withSource(verseText(unit), readerCitationEl.textContent + ":" + verseNumber(unit))); }],
-    ].filter(Boolean));
+    ]);
   });
 
   document.addEventListener("click", function (event) {
@@ -7726,12 +7790,19 @@
 
   var initialPosition = readerPositionFromHash();
   var initial = fromHash();
-  if (initialPosition) openLastRead(initialPosition);
+  if (initialPosition) {
+    // A tab opened again has its page in the address: it goes back to the line too, unless one was linked to.
+    if (!initialPosition.verse || initialPosition.to) bookmarks.arrive();
+    openLastRead(initialPosition);
+  }
   else if (location.hash === "#/week") openWeek(false);
   else if (dailyPositionFromHash()) openDaily(false);
   else if (initial) runFromHash(initial);
   // No link and no search: open where the visitor left off, or at the first chapter of the Tanakh.
-  else openLastRead();
+  else {
+    bookmarks.arrive();
+    if (!openBookmarkFromAfar()) openLastRead();
+  }
   // --- The tour of the app: four screens, once on the first visit and again from the settings ----------
 
   var TOUR_SEEN_KEY = "ot-va-ot:tour-seen";

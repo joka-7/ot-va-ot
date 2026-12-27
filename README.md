@@ -550,13 +550,26 @@ searches are kept as well (the same number of searches and of chapters are count
 and the file is `search_<date><time>.html`. The two tabs have separate lists.
 
 
-## Marking where you stopped
+## The "⋯" menu above the text
 
-Tapping a verse offers "I stopped here" beside copy and share. The line stays marked, and a
-button at the top of the reader goes back to it. Each book remembers one
-line: a new mark replaces the one before, and × removes it. The marks travel with the Google Drive
-sync like the learned marks. The storage and the buttons are `static/bookmarks.js` (shared by the
-three apps); what a place is belongs to `static/app.js` (`bookmarkPlace`, `openBookmark`). A verse marked inside a day of the parasha also carries that day, so going back opens the day's verses and the "learned" button still ticks the day.
+Beside the page's name there is one button, "⋯", and under it "mark as learned". Saving, sharing, a
+note, the AI, downloads and the saved list open from the menu, each with its name. What is in use stays
+on the page: the ribbon of a saved page, a note that was written, the AI while it is on. The menu's last
+entry puts all the buttons back on the page in place of "⋯"; the small arrow beside the page's name, or
+the checkbox in the settings, hides them again. The choice is remembered on the device. The menu is
+`static/reader-menu.js` (shared by the three apps).
+
+## Coming back to where you stopped
+
+The reader remembers the line at the top of the screen as it is scrolled, one for each book. Opening
+the reader, or choosing that book in the picker, goes back to the line and tints it for a moment. A
+tap on the number of a line, or "I stopped here" in the row that opens with a tap on its text,
+chooses the line as well: one on a page, any number in a book. The chosen lines are listed in one
+row above the page until they are removed. Both travel with the Google Drive sync (at most once a
+minute while reading, and when the app is left), so the page read last on one device opens on the
+other. The storage and the scrolling are `static/bookmarks.js` (shared by the three apps); what a
+place is belongs to `static/app.js` (`bookmarkPlace`, `openBookmark`). A day of the parasha comes
+back as that day, so the "learned" button still ticks it.
 
 ## Position line
 
