@@ -129,7 +129,15 @@ self.addEventListener("fetch", function (event) {
       slowUntil = Date.now() + SLOW_MODE_MS;
       return hit;
     });
-  event.respondWith(Promise.race([network.catch(fromCache), slow]));
+  // The host can refuse a file for a moment (Vercel's browser check answers a script with a page of its own),
+  // and the app does not start without it: the saved copy stands in. A refused navigation is shown as it is,
+  // since that page is how the visitor passes the check.
+  var answer = network.then(function (response) {
+    var refused = response.status === 403 || response.status === 429 || response.status >= 500;
+    if (!refused || request.mode === "navigate") return response;
+    return fromCache().then(function (hit) { return hit.type === "error" ? response : hit; });
+  }, fromCache);
+  event.respondWith(Promise.race([answer, slow]));
 });
 
 // A tap on the daily reminder brings the app forward, or opens it.
