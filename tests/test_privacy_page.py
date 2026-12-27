@@ -33,6 +33,7 @@ COVERED_BY = {
     "pasuk-leshem:search-lang": SETTINGS,
     "pasuk-leshem:text-lang": SETTINGS,
     "pasuk-leshem:show-numbers": SETTINGS,
+    "pasuk-leshem:reader-buttons": SETTINGS,
     "pasuk-leshem:theme": SETTINGS,
     "pasuk-leshem:text-size": SETTINGS,
     "pasuk-leshem:reader-commentaries": SETTINGS,

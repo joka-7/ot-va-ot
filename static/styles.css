@@ -1507,6 +1507,21 @@ mark.match { background: var(--name-bg);  color: var(--name);  font-weight: 700;
 .copy-row svg { flex: none; width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .copy-row-anchor { background: var(--accent-soft); border-radius: var(--radius-sm); }
 
+/* The "⋯" menu of the reader (static/reader-menu.js). What is in use stays on the page: a saved page's
+   ribbon, a failure, a note that was written, an open list, the AI signs. */
+.is-tidy .reader-icons > .ibtn:not([aria-pressed="true"], .failed),
+.is-tidy .reader-icons > .reader-saved:not([open], .reader-more),
+.is-tidy .reader-note-box:not([open], [data-has-note]),
+.is-tidy .reader-ai-toggle:not([aria-pressed="true"]) { display: none; }
+/* With all the buttons back, a title they leave no room for takes a line of its own. */
+.reader:not(.is-tidy) .reader-head { flex-wrap: wrap; }
+.reader-more .ibtn svg { fill: currentColor; stroke: none; }
+.reader-more-entry { display: flex; align-items: center; gap: .7rem; width: 100%; min-height: 44px; padding: .3rem .7rem; font: inherit; font-size: .95rem; color: var(--text); text-align: start; white-space: nowrap; background: transparent; border: 0; border-radius: var(--radius-sm); cursor: pointer; }
+.reader-more-entry:hover, .reader-more-entry[aria-pressed="true"] { background: var(--accent-soft); }
+.reader-more-entry:focus-visible { outline: 2.5px solid var(--accent); outline-offset: -2px; }
+.reader-more-entry svg { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.reader-more-sign { flex: none; width: 20px; text-align: center; }
+.reader-more-last { margin-top: .3rem; color: var(--text-soft); border-top: 1px solid var(--line); border-radius: 0; }
 /* The lines the visitor chose, one row that scrolls sideways (static/bookmarks.js). */
 .bookmarks { display: flex; align-items: center; gap: .4rem; overflow-x: auto; scrollbar-width: none; }
 .bookmarks:not(:empty) { margin: 0 0 .75rem; padding: 3px; }

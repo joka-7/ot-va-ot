@@ -262,7 +262,7 @@
       <ol class="week-days" id="week-days"></ol>
     </section>
 
-    <section class="reader" id="reader" hidden>
+    <section class="reader is-tidy" id="reader" hidden>
       <div class="bookmarks" id="bookmarks"></div>
       <div class="reader-controls">
         <div class="reader-row">
@@ -307,6 +307,10 @@
             <details class="reader-saved" id="reader-saved">
               <summary class="ibtn" data-i18n-aria-label="reader.savedList"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 6h14M5 12h14M5 18h9"/></svg></summary>
               <div class="reader-commentaries-panel reader-saved-panel" id="reader-saved-panel"></div>
+            </details>
+            <details class="reader-saved reader-more" id="reader-more">
+              <summary class="ibtn" data-i18n-aria-label="reader.more" aria-label="אפשרויות נוספות"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></summary>
+              <div class="reader-commentaries-panel" id="reader-more-panel"></div>
             </details>
           </div>
         </header>
@@ -670,6 +674,7 @@
   <script src="/offline.js"></script>
   <script src="/offline-store.js"></script>
   <script src="/bookmarks.js"></script>
+  <script src="/reader-menu.js"></script>
   <script src="/app.js"></script>
 </body>
 </html>
