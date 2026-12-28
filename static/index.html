@@ -47,6 +47,13 @@
         </button>
         <nav class="apps-menu" id="apps-menu" data-i18n-aria-label="settings.appsHeading" aria-label="האפליקציות שלי" hidden>
           <ul class="settings-apps"></ul>
+          <button type="button" class="apps-install" id="apps-install" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <rect x="3.5" y="3.5" width="17" height="17" rx="4.5"/>
+              <path d="M12 8.5v7M8.5 12h7"/>
+            </svg>
+            <span data-i18n="install.menu">התקנת אות ואות במסך הבית</span>
+          </button>
         </nav>
       </div>
       <p class="subtitle" data-i18n="header.subtitle">חיפוש ולימוד בתנ״ך
@@ -79,6 +86,11 @@
       <span data-i18n="offline.offer">לשמור את התנ״ך בטלפון לשימוש בלי אינטרנט?</span>
       <button type="button" class="copy" id="offline-offer-save" data-i18n="offline.offerSave">שמירה</button>
       <button type="button" class="copy" id="offline-offer-later" data-i18n="offline.offerLater">לא עכשיו</button>
+    </div>
+    <div class="offline-offer" id="install-offer" role="region" data-i18n-aria-label="install.menu" aria-label="התקנת אות ואות במסך הבית" hidden>
+      <span data-i18n="install.offer">אפשר להוסיף את האתר למסך הבית, ולפתוח אותו כמו אפליקציה.</span>
+      <button type="button" class="copy" id="install-offer-open" data-i18n="install.offerOpen">איך מתקינים</button>
+      <button type="button" class="copy" id="install-offer-no" data-i18n="install.offerNo">לא תודה</button>
     </div>
     <form class="search" id="search-form" autocomplete="off">
       <div class="mode-switch" id="mode-switch" role="group" data-i18n-aria-label="search.modeAriaLabel" aria-label="סוג החיפוש">
@@ -554,7 +566,6 @@
           </svg>
           <span data-i18n="install.button">התקנה</span>
         </button>
-        <p class="install-hint" id="install-hint" hidden></p>
         </div>
 
 
@@ -663,6 +674,16 @@
     </form>
   </dialog>
 
+  <dialog id="install-help-dialog" class="settings-dialog install-help-dialog">
+    <form method="dialog" class="settings-form">
+      <div class="settings-head">
+        <h2 data-i18n="install.offerOpen">איך מתקינים</h2>
+        <button type="submit" class="dialog-close" data-i18n-aria-label="settings.close" aria-label="סגירה">✕</button>
+      </div>
+      <p class="install-hint" id="install-hint"></p>
+    </form>
+  </dialog>
+
   <dialog id="guide-dialog" class="guide-dialog" aria-labelledby="guide-dialog-title">
     <div class="guide-head">
       <h2 id="guide-dialog-title" data-i18n="guide.menuTitle">מה עוד אפשר לנסות?</h2>
@@ -680,6 +701,7 @@
   <script src="/reader-menu.js"></script>
   <script src="/guide.js"></script>
   <script src="/guide-lessons.js"></script>
+  <script src="/install-offer.js"></script>
   <script src="/app.js"></script>
 </body>
 </html>

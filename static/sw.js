@@ -42,6 +42,7 @@ var SHELL = [
   "/reader-menu.js",
   "/guide.js",
   "/guide-lessons.js",
+  "/install-offer.js",
   "/app.js",
   "/styles.css",
   "/fonts/fonts.css",

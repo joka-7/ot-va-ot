@@ -1765,7 +1765,6 @@
     forgetTextLang();
     forgetSearchLang();
     applyStaticTranslations();
-    installHint.hidden = true;
     // Redraw the current results in the new language without a network
     // round-trip -- the data itself doesn't change, only its labels.
     if (lastSearchData) render(lastSearchData);
@@ -2821,8 +2820,7 @@
   // Lives in Settings and is shown whenever the app isn't already running
   // standalone. `beforeinstallprompt` is unreliable (engagement heuristics,
   // non-Chrome browsers, in-app webviews), so a tap always does something:
-  // the native prompt if captured, otherwise an inline how-to for the browser.
-  // The hint is inline rather than a toast because the modal dialog sits above it.
+  // the native prompt if captured, otherwise a dialog that says how in this browser.
 
   var deferredInstallPrompt = null;
 
@@ -2852,7 +2850,7 @@
     deferredInstallPrompt = event;
   });
 
-  installBtn.addEventListener("click", function () {
+  function installApp() {
     if (deferredInstallPrompt) {
       var prompt = deferredInstallPrompt;
       deferredInstallPrompt = null;
@@ -2865,7 +2863,14 @@
       return;
     }
     installHint.textContent = t(locale, isIOS() ? "install.iosHint" : "install.genericHint");
-    installHint.hidden = false;
+    document.getElementById("install-help-dialog").showModal();
+  }
+  installBtn.addEventListener("click", installApp);
+  window.InstallOffer.create({
+    storage: function () { return localStorage; },
+    key: "pasuk-leshem:install-offer",
+    control: installSection,
+    install: installApp,
   });
 
   window.addEventListener("appinstalled", function () {
@@ -7906,6 +7911,7 @@
     },
     calendar: { view: "daily", grid: "#daily-grid", title: "#daily-heading", open: "#daily .copy-open" },
     week: true,
+    install: { control: installSection, text: isIOS() ? "guide.install.ios" : "guide.install.generic" },
     noteLabel: "reader.noteTitle",
     canSync: function () { return !!drive && drive.state().phase === "signedOut"; },
     // Not a link to a page, nor a way back from Az Kavanu.

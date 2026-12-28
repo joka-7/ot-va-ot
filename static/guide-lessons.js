@@ -33,9 +33,10 @@
   // selectors of the days, of the chosen day's name and of what opens it; tabs, where the page has
   // several forms: {group, current() -> the form, text: the button of the plain text, hasText()};
   // pageForm {control, text}: the setting of how the printed page is shown, if any, and the key of its
-  // words; noteLabel, the key of the notes button; week, whether there is a weekly portion; canSync()
-  // -> whether the sync is there and not connected; atHome() -> whether the visitor came to no
-  // particular page.
+  // words; noteLabel, the key of the notes button; week, whether there is a weekly portion; install
+  // {control, text}: the install button, hidden where the site is installed, and the key of how it is
+  // done; canSync() -> whether the sync is there and not connected; atHome() -> whether the visitor
+  // came to no particular page.
   function create(options) {
     var text = options.text;
     var guide = root.Guide.create({ storage: options.storage, maps: options.maps, text: text, undone: options.undone });
@@ -324,6 +325,14 @@
       }];
     }
 
+    function install() {
+      return [settingsStep(), {
+        text: function () { return text(options.install.text); },
+        read: true,
+        target: function () { return options.install.control; },
+      }];
+    }
+
     function sync() {
       return [settingsStep(), {
         text: function () { return text("guide.sync.connect"); },
@@ -438,6 +447,7 @@
       { id: "calendar", steps: calendar, end: endLesson },
       { id: "saved", steps: saved, end: endLesson, clean: letGoOfTrialPage },
       { id: "offline", steps: offline, end: endLesson, needs: byId("reader-offline") },
+      { id: "install", steps: install, end: stay, needs: options.install.control },
       { id: "sync", steps: sync, end: stay, needs: byId("drive-section") },
       { id: "ai", steps: ai, end: endAi, clean: hideAiIcons },
       { id: "settings", steps: settingsTour, end: stay },
