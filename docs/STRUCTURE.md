@@ -271,6 +271,9 @@ ot-va-ot/
 │   ├── privacy.html
 │   ├── reader-menu.js
 │   ├── robots.txt
+│   ├── section-titles.en.json
+│   ├── section-titles.fr.json
+│   ├── section-titles.he.json
 │   ├── sitemap.xml
 │   ├── styles.css
 │   ├── sw.js
@@ -307,6 +310,7 @@ ot-va-ot/
 │   ├── test_rate_limit.py            # Tests for app/rate_limit.py: per-client token buckets for the API.
 │   ├── test_reader.py                # Tests for app/reader.py: reading one chapter of the Tanakh, on the real data.
 │   ├── test_search.py                # Tests for the corpus, the matching logic, and the HTTP API.
+│   ├── test_section_titles.py        # Tests for static/section-titles.*.json: the titles above the sections of a…
 │   ├── test_source_search.py         # Tests for app/source_search.py and /api/phrase?sources=, on the real data.
 │   ├── test_static_page.py           # Tests for the page's stylesheet and strings: a readable header, a message for…
 │   └── test_tanakh_translation.py    # Tests for app/tanakh_translation.py and GET /api/chapter/translation.

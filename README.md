@@ -579,6 +579,10 @@ In the reader a search box (`#reader-search-form`) has two reaches, chosen on th
 
 An ⓘ button in the reader (`#reader-info`, `renderReaderInfo` in `static/app.js`) opens a dialog with the numbers of what is on screen (the open book: section, chapters, verses in the chapter) and of the whole Tanakh by section (39 books, 929 chapters), from `/api/books`. It is hidden while the "הצג מספרים" checkbox is off, and that checkbox is the first setting in the dialog, with an explanation (`settings.showNumbersHelp`).
 
+## Section titles
+
+With "הצג כותרות" on in the settings (`pasuk-leshem:section-titles`, off by default) the reader puts a short title above the first verse of each section (`drawSectionTitles` in `static/app.js`, `.reader-section-title`), in the interface language: Hebrew, English or French, whichever language the verses are shown in. The titles were written once and are kept in one file per language, `static/section-titles.<locale>.json`: a book's English name, then a chapter, then a section's first verse and its title. A section runs until the next title, also into the next chapter, so every verse of the book belongs to exactly one. All the books of the Tanakh have titles, and the sections are the same in the three files; a change to one goes into all of them (`tests/test_section_titles.py`). The page fetches only the file of the language in use, and only while the setting is on; all three are part of the app shell, so the titles show with no connection too. They are not part of a copy, a share or a search in the chapter.
+
 ## AI chat
 
 A chat button in the header (beside the apps menu) opens a conversation with a language model, from any tab: about the chapter open in the reader, about a passage you selected, or about what to search for. An answer can end with search suggestions, each a button that runs that text search.

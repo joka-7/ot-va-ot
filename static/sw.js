@@ -47,6 +47,9 @@ var SHELL = [
   "/manifest.json",
   "/weeks.json",
   "/daily.json",
+  "/section-titles.he.json",
+  "/section-titles.en.json",
+  "/section-titles.fr.json",
 ];
 
 // The Tanakh the visitor chose to save for use with no network (static/app.js keeps it, only
