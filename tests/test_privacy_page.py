@@ -69,6 +69,8 @@ COVERED_BY = {
     "pasuk-leshem:locale-changed": MARKS,
     "pasuk-leshem:recent-limit": MARKS,
     "ot-va-ot:tour-seen": MARKS,
+    "ot-va-ot:guide-tried": MARKS,
+    "ot-va-ot:guide-saved": MARKS,
     "pasuk-leshem:installed": MARKS,
     "pasuk-leshem:offline-offer": MARKS,
     "pasuk-leshem": SAVED,
