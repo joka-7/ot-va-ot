@@ -261,6 +261,7 @@ ot-va-ot/
 │   ├── guide.js
 │   ├── i18n.js
 │   ├── index.html
+│   ├── install-offer.js
 │   ├── manifest.json
 │   ├── offline-store.js
 │   ├── offline.js
@@ -281,6 +282,7 @@ ot-va-ot/
 │   │   ├── bookmarks.test.js
 │   │   ├── guide-lessons.test.js
 │   │   ├── guide.test.js
+│   │   ├── install-offer.test.js
 │   │   └── telemetry.test.js
 │   ├── conftest.py                   # Test configuration, set before app.main is imported (it reads the environment…
 │   ├── offline_harness.js

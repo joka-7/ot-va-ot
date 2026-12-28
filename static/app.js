@@ -1765,7 +1765,6 @@
     forgetTextLang();
     forgetSearchLang();
     applyStaticTranslations();
-    installHint.hidden = true;
     // Redraw the current results in the new language without a network
     // round-trip -- the data itself doesn't change, only its labels.
     if (lastSearchData) render(lastSearchData);
@@ -2821,8 +2820,7 @@
   // Lives in Settings and is shown whenever the app isn't already running
   // standalone. `beforeinstallprompt` is unreliable (engagement heuristics,
   // non-Chrome browsers, in-app webviews), so a tap always does something:
-  // the native prompt if captured, otherwise an inline how-to for the browser.
-  // The hint is inline rather than a toast because the modal dialog sits above it.
+  // the native prompt if captured, otherwise a dialog that says how in this browser.
 
   var deferredInstallPrompt = null;
 
@@ -2852,7 +2850,7 @@
     deferredInstallPrompt = event;
   });
 
-  installBtn.addEventListener("click", function () {
+  function installApp() {
     if (deferredInstallPrompt) {
       var prompt = deferredInstallPrompt;
       deferredInstallPrompt = null;
@@ -2865,7 +2863,14 @@
       return;
     }
     installHint.textContent = t(locale, isIOS() ? "install.iosHint" : "install.genericHint");
-    installHint.hidden = false;
+    document.getElementById("install-help-dialog").showModal();
+  }
+  installBtn.addEventListener("click", installApp);
+  window.InstallOffer.create({
+    storage: function () { return localStorage; },
+    key: "pasuk-leshem:install-offer",
+    control: installSection,
+    install: installApp,
   });
 
   window.addEventListener("appinstalled", function () {
@@ -3841,6 +3846,7 @@
   // page that is done and has no count was learned once.
   var DONE_TIMES_KEY = "pasuk-leshem:done-times";
   var MAX_DONE_TIMES = 99;
+  var DONE_SHADES = 5; // styles.css has a shade of the button for each
   var readerTimesEl = document.getElementById("reader-done-times");
   var readerTimesLabel = document.getElementById("reader-times-label");
   var readerTimesMinus = document.getElementById("reader-times-minus");
@@ -3907,15 +3913,29 @@
   readerTimesBottom.minus.addEventListener("click", function () { adjustDoneTimes(-1); });
   readerTimesBottom.plus.addEventListener("click", function () { adjustDoneTimes(1); });
 
+  // "Learned 3 times", with the number in the shade of the button.
+  function showDoneTimes(label, count, shade) {
+    if (count === 1) {
+      label.textContent = t(locale, "reader.doneOnce");
+      return;
+    }
+    var words = t(locale, "reader.doneTimes", { n: "|" }).split("|");
+    var number = el("span", "done-count", String(count));
+    number.dataset.times = shade;
+    label.textContent = "";
+    label.append(words[0], number, words[1]);
+  }
+
   function syncDoneTimes(learned) {
     readerTimesEl.hidden = !learned;
     readerTimesBottom.box.hidden = !learned;
+    [readerDoneBtn, readerDoneBottom].forEach(function (button) { delete button.dataset.times; });
     if (!learned) return;
     var weekDay = openWeekDay();
     var count = weekDay ? weekTextTimes(weekDay) : doneTimesOf(savedKey(readerData));
-    var text = count === 1 ? t(locale, "reader.doneOnce") : t(locale, "reader.doneTimes", { n: count });
-    readerTimesLabel.textContent = text;
-    readerTimesBottom.label.textContent = text;
+    var shade = String(Math.min(count, DONE_SHADES));
+    [readerDoneBtn, readerDoneBottom].forEach(function (button) { button.dataset.times = shade; });
+    [readerTimesLabel, readerTimesBottom.label].forEach(function (label) { showDoneTimes(label, count, shade); });
     readerTimesMinus.disabled = readerTimesBottom.minus.disabled = count <= 1;
     readerTimesPlus.disabled = readerTimesBottom.plus.disabled = count >= (weekDay ? WEEK_TEXT_TIMES : MAX_DONE_TIMES);
   }
@@ -7906,6 +7926,7 @@
     },
     calendar: { view: "daily", grid: "#daily-grid", title: "#daily-heading", open: "#daily .copy-open" },
     week: true,
+    install: { control: installSection, text: isIOS() ? "guide.install.ios" : "guide.install.generic" },
     noteLabel: "reader.noteTitle",
     canSync: function () { return !!drive && drive.state().phase === "signedOut"; },
     // Not a link to a page, nor a way back from Az Kavanu.

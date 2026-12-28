@@ -72,6 +72,7 @@ COVERED_BY = {
     "ot-va-ot:guide-tried": MARKS,
     "ot-va-ot:guide-saved": MARKS,
     "pasuk-leshem:installed": MARKS,
+    "pasuk-leshem:install-offer": MARKS,
     "pasuk-leshem:offline-offer": MARKS,
     "pasuk-leshem": SAVED,
     "pasuk-leshem-shell-v2": OFFLINE,

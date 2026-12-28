@@ -410,7 +410,8 @@ html:not([lang="he"]) .title { font-size: clamp(1.05rem, 4.6vw, 2.2rem); white-s
   stroke-linejoin: round;
   pointer-events: none;
 }
-.install-hint { margin: .6rem 0 0; font-size: .85rem; color: var(--text-soft); }
+.install-help-dialog { width: min(92vw, 22rem); }
+.install-hint { margin: 0; }
 /* Two levels only: a section's title, then its rows' titles, each one size everywhere. */
 .settings-section-title {
   margin: 0 0 .6rem;
@@ -1269,6 +1270,17 @@ mark.match { background: var(--name-bg);  color: var(--name);  font-weight: 700;
 .abtn:disabled { opacity: .4; cursor: default; }
 .abtn:focus-visible { outline: 2.5px solid var(--accent); outline-offset: 2px; }
 .abtn[aria-pressed="true"] { color: var(--accent-text); border-color: var(--accent); background: var(--accent-soft); }
+/* The more times a page was learned, the stronger its button and the number beside it; from the fifth time on it stays the same. */
+.abtn[aria-pressed="true"][data-times="2"], .done-count[data-times="2"] { background: #b9d4cb; color: #14503f; }
+.abtn[aria-pressed="true"][data-times="3"], .done-count[data-times="3"] { background: #8bb6aa; color: #10131a; }
+.abtn[aria-pressed="true"][data-times="4"], .done-count[data-times="4"] { background: #569384; color: #10131a; }
+.abtn[aria-pressed="true"][data-times="5"], .done-count[data-times="5"] { background: #1f6f5c; color: #ffffff; }
+@media (prefers-color-scheme: dark) {
+  .abtn[aria-pressed="true"][data-times="2"], .done-count[data-times="2"] { background: #235044; color: #7fd4bb; }
+  .abtn[aria-pressed="true"][data-times="3"], .done-count[data-times="3"] { background: #2f6e5e; color: #ffffff; }
+  .abtn[aria-pressed="true"][data-times="4"], .done-count[data-times="4"] { background: #3e927b; color: #10131a; }
+  .abtn[aria-pressed="true"][data-times="5"], .done-count[data-times="5"] { background: #4db79a; color: #10131a; }
+}
 .abtn-kavanu { color: var(--accent-text); border-color: var(--accent); }
 
 /* The author's other apps, listed in the settings dialog. */
@@ -1374,6 +1386,10 @@ mark.match { background: var(--name-bg);  color: var(--name);  font-weight: 700;
 .apps-menu-text > span { display: block; }
 .apps-menu-text > .settings-app-name { font-weight: 700; color: var(--text); }
 .apps-menu-text > .settings-app-desc { font-size: .85rem; color: var(--text-soft); }
+.apps-install { display: flex; align-items: center; gap: .7rem; width: 100%; margin-top: .5rem; padding: .6rem .8rem; font: inherit; font-weight: 700; color: var(--accent-text); text-align: start; background: var(--accent-soft); border: 1px solid var(--accent); border-radius: var(--radius-sm); cursor: pointer; }
+.apps-install[hidden] { display: none; }
+.apps-install:focus-visible { outline: 2.5px solid var(--accent); outline-offset: 2px; }
+.apps-install svg { flex: 0 0 auto; width: 1.5rem; height: 1.5rem; margin: 0 .5rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 
 /* Links that carry the current search to another study app: one labelled line. */
 .cross-app-row { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin: 0 0 .75rem; }
@@ -1977,6 +1993,7 @@ mark.find-hit.current { background: color-mix(in srgb, var(--accent) 60%, transp
 
 .done-times { display: inline-flex; align-items: center; gap: .35rem; }
 .done-times[hidden] { display: none; }
+.done-count { display: inline-block; min-width: 1.7em; padding: 0 .25em; border-radius: 999px; font-weight: 700; line-height: 1.7; text-align: center; }
 .done-times .abtn { min-width: 2.4rem; justify-content: center; font-size: 1.15rem; line-height: 1; }
 #reader-times-label { font-size: .9rem; white-space: nowrap; }
 
