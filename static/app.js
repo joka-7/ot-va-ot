@@ -839,10 +839,11 @@
   syncShowNumbers();
 
   // Short titles above the sections of a chapter, off until the visitor asks for them in the settings.
-  // static/section-titles.json maps a book's English name to its chapters, and each chapter to the
-  // title of every section that starts in it, by the section's first verse.
+  // They follow the interface language, one file each: static/section-titles.<locale>.json maps a book's
+  // English name to its chapters, and each chapter to the title of every section that starts in it, by
+  // the section's first verse. The sections are the same in every language.
   var SECTION_TITLES_KEY = "pasuk-leshem:section-titles";
-  var sectionTitles = null; // the file, once it is needed and has loaded
+  var sectionTitles = {}; // the file of each language, once it is needed and has loaded
   var sectionTitlesBox = document.getElementById("show-section-titles");
 
   function showSectionTitles() {
@@ -853,31 +854,31 @@
     }
   }
 
-  function loadSectionTitles() {
-    fetch("section-titles.json").then(function (response) {
+  function loadSectionTitles(lang) {
+    fetch("section-titles." + lang + ".json").then(function (response) {
       if (!response.ok) throw new Error("section titles " + response.status);
       return response.json();
     }).then(function (books) {
-      sectionTitles = books;
+      sectionTitles[lang] = books;
       drawSectionTitles();
     }).catch(function () { /* the chapter is read without titles; tried again on the next chapter */ });
   }
 
-  // Put the titles over the open chapter, or take them away. The titles are in Hebrew, so they are
-  // left out while the verses are shown in English.
+  // Put the titles over the open chapter, or take them away.
   function drawSectionTitles() {
     readerPageEl.querySelectorAll(".reader-section-title").forEach(function (title) { title.remove(); });
-    if (!readerData || !showSectionTitles() || textLang() !== "he") return;
-    if (!sectionTitles) {
-      loadSectionTitles();
+    if (!readerData || !showSectionTitles()) return;
+    if (!sectionTitles[locale]) {
+      loadSectionTitles(locale);
       return;
     }
-    var titles = (sectionTitles[readerData.book.en] || {})[readerData.chapter] || {};
+    var titles = (sectionTitles[locale][readerData.book.en] || {})[readerData.chapter] || {};
     Object.keys(titles).forEach(function (verse) {
       var row = readerPageEl.querySelector('.reader-verse[data-verse="' + verse + '"]');
       if (!row) return;
-      var title = hebrewSpan("h3", "reader-section-title", titles[verse]);
-      title.lang = "he";
+      var title = el("h3", "reader-section-title", titles[verse]);
+      title.lang = locale;
+      title.dir = DIR[locale]; // not the verses' own direction, which can differ
       // Hidden with its verse where only a day's part of the chapter is shown (markReaderRange).
       title.classList.toggle("reader-verse-outside", row.classList.contains("reader-verse-outside"));
       row.before(title);
