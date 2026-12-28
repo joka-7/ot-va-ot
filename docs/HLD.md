@@ -26,7 +26,8 @@ chapter.
   down.
 - *Cold start pays once.* Loading and indexing ~23k verses takes roughly
   1.5s; that runs at boot rather than landing on the first user to search.
-- *A tour on the first visit.* Four screenshots (`static/tour/`, a line each in `static/i18n.js`) show what the app has, once on the first visit (not to someone who arrives by a link) and again from a button in the settings.
+- *A guide by doing.* A bar on the first visit (not to someone who arrives by a link) offers a few steps on the real page: tap a passage, tap "I stopped here", come back to it from another page, open "⋯". A list of more lessons opens at the end and from the settings. `static/guide.js` runs a lesson and `static/guide-lessons.js` holds the lessons, both shared by the three apps; `static/app.js` gives them what differs here. A step ends when what it asked for happened, and the marks and the saved page a lesson made are put back when it ends.
+- *Installing is offered outside the settings.* `static/install-offer.js` (shared by the three apps) puts it in the menu of the apps and in a bar shown once, on the third day of use. Neither is there when the app is installed.
 - *Sync without a server.* `static/drive-sync.js` copies what the visitor saved to the app's hidden Google Drive folder (scope `drive.appdata`) straight from the browser, when they connect it in the settings; `static/config.js`'s `GOOGLE_CLIENT_ID` turns it on. Nothing else is synced and no server of ours is involved.
 - *AI without a key of ours.* The header's chat button talks to a language model from the visitor's own browser with a key they add; the server only builds the prompt (`app/ai.py`) and never holds a key. The key picker is the one built part of the page (`frontend/` -> `static/vendor/model-picker/`, committed and drift-checked in CI).
 - *Installable, and the Tanakh works offline.* The PWA shell (`static/manifest.json`,

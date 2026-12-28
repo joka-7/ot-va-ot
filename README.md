@@ -59,7 +59,7 @@ ipconfig getifaddr en0                  # macOS
 
 The page is a PWA (`static/manifest.json`, `static/sw.js`), so a phone browser
 offers to add it to the home screen, where it opens full-screen with its own
-icon rather than in a browser tab. The settings (⚙) hold a full-width "התקנה" button for it, hidden once the app already runs installed. The service worker keeps a copy of the app
+icon rather than in a browser tab. The settings (⚙) hold a full-width "התקנה" button for it, hidden once the app already runs installed; the apps menu and a bar shown once, on the third day of use, offer the same. The service worker keeps a copy of the app
 shell, so the icon paints the UI straight away — even before the API has
 answered, which on a sleeping free-tier host is the difference between a usable
 screen and a blank one.
@@ -79,7 +79,7 @@ the same rows for the book it shows. Every choice shows its size before it is ta
 (`python -m scripts.build_offline_sizes`; `tests/test_offline_engine.py` checks it is current). A saved book is the
 API's own answers, one a chapter, kept under the request in the same cache by
 `static/offline-store.js` (shared with shas-radar and helech-va-ruach: six requests a second, a 404
-skipped, a 429 or gateway error retried), and answered from there when the API can't be reached. On the first visit the page offers once, in a bar above the
+skipped, a 429 or gateway error retried), and answered from there when the API can't be reached. On a later day than the first visit the page offers once, in a bar above the
 search, to save the text. Once the text is saved and the API can't be
 reached, `static/offline.js` answers `/api/search`, `/api/phrase` (Hebrew),
 `/api/chapter` and `/api/books` from it in the server's own shapes, so name search, text search
