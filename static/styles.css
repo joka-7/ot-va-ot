@@ -1171,6 +1171,16 @@ mark.match { background: var(--name-bg);  color: var(--name);  font-weight: 700;
 .reader-verse-body { flex: 1 1 auto; min-width: 0; }
 .reader-verse .verse { cursor: auto; } /* only a search result's verse can be tapped to search a word */
 .reader-verse-target { background: var(--accent-soft); }
+/* A section's title (settings: "הצג כותרות"): the page's sans font and a colour of its own, and never
+   part of a selection, so it is not taken for the verse or copied with it. */
+.reader-section-title {
+  margin: 1rem 0 .15rem;
+  padding: 0 .3rem;
+  font: 700 calc(.9rem * var(--read-scale)) / 1.4 var(--font);
+  color: var(--accent-text);
+  user-select: none;
+  -webkit-user-select: none;
+}
 
 /* --- Weekly parasha ------------------------------------------------------- */
 .cal-top { display: flex; justify-content: space-between; align-items: center; gap: .5rem; margin-bottom: .6rem; }

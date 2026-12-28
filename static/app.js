@@ -838,6 +838,60 @@
   });
   syncShowNumbers();
 
+  // Short titles above the sections of a chapter, off until the visitor asks for them in the settings.
+  // static/section-titles.json maps a book's English name to its chapters, and each chapter to the
+  // title of every section that starts in it, by the section's first verse.
+  var SECTION_TITLES_KEY = "pasuk-leshem:section-titles";
+  var sectionTitles = null; // the file, once it is needed and has loaded
+  var sectionTitlesBox = document.getElementById("show-section-titles");
+
+  function showSectionTitles() {
+    try {
+      return localStorage.getItem(SECTION_TITLES_KEY) === "1";
+    } catch (err) {
+      return false; // storage blocked: the default stands
+    }
+  }
+
+  function loadSectionTitles() {
+    fetch("section-titles.json").then(function (response) {
+      if (!response.ok) throw new Error("section titles " + response.status);
+      return response.json();
+    }).then(function (books) {
+      sectionTitles = books;
+      drawSectionTitles();
+    }).catch(function () { /* the chapter is read without titles; tried again on the next chapter */ });
+  }
+
+  // Put the titles over the open chapter, or take them away. The titles are in Hebrew, so they are
+  // left out while the verses are shown in English.
+  function drawSectionTitles() {
+    readerPageEl.querySelectorAll(".reader-section-title").forEach(function (title) { title.remove(); });
+    if (!readerData || !showSectionTitles() || textLang() !== "he") return;
+    if (!sectionTitles) {
+      loadSectionTitles();
+      return;
+    }
+    var titles = (sectionTitles[readerData.book.en] || {})[readerData.chapter] || {};
+    Object.keys(titles).forEach(function (verse) {
+      var row = readerPageEl.querySelector('.reader-verse[data-verse="' + verse + '"]');
+      if (!row) return;
+      var title = hebrewSpan("h3", "reader-section-title", titles[verse]);
+      title.lang = "he";
+      // Hidden with its verse where only a day's part of the chapter is shown (markReaderRange).
+      title.classList.toggle("reader-verse-outside", row.classList.contains("reader-verse-outside"));
+      row.before(title);
+    });
+  }
+
+  sectionTitlesBox.checked = showSectionTitles();
+  sectionTitlesBox.addEventListener("change", function () {
+    try {
+      localStorage.setItem(SECTION_TITLES_KEY, sectionTitlesBox.checked ? "1" : "0");
+    } catch (err) { /* not remembered */ }
+    drawSectionTitles();
+  });
+
   var TEXT_LANG_KEY = "pasuk-leshem:text-lang";
 
   function textLang() {
@@ -4316,7 +4370,7 @@
     var nodes = [];
     var walker = document.createTreeWalker(readerPageEl, NodeFilter.SHOW_TEXT, {
       acceptNode: function (node) {
-        return node.parentElement.closest(".reader-position") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
+        return node.parentElement.closest(".reader-position, .reader-section-title") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
       },
     });
     while (walker.nextNode()) nodes.push(walker.currentNode);
@@ -5809,6 +5863,7 @@
     // Redrawn for Rashi or a language switch: keep the mark, without scrolling again.
     if (readerRange) markReaderRange(data);
     else if (readerPosition && readerPosition.verse) markReaderTarget(readerPosition.verse);
+    drawSectionTitles();
     bookmarks.refresh();
     syncReaderNav(data);
   }
