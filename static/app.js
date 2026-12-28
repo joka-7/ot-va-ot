@@ -651,9 +651,13 @@
     else offlineDialog.removeAttribute("open");
   }
 
-  // On the first visit only: offer to save the text. It is never shown again, answered or not.
+  // Once, a bar offers to save the text; answered or not, it is never shown again. Not on the day of the
+  // first visit, which has the guide to offer: that day's date is kept until then.
   function maybeOfferOffline() {
-    if (!navigator.onLine || localStorage.getItem(OFFLINE_OFFER_KEY)) return;
+    var today = new Date().toDateString();
+    var kept = localStorage.getItem(OFFLINE_OFFER_KEY);
+    if (!kept) localStorage.setItem(OFFLINE_OFFER_KEY, today);
+    if (!navigator.onLine || !kept || kept === today || kept === "done") return;
     localStorage.setItem(OFFLINE_OFFER_KEY, "done");
     offlineSaved().then(function (saved) {
       if (!saved) offlineOffer.hidden = false;
@@ -6231,10 +6235,11 @@
     return true;
   }
 
+  var BOOKMARKS_KEY = "pasuk-leshem:bookmarks";
   var bookmarks = Bookmarks.create({
     storage: function () { return localStorage; },
     placesKey: "pasuk-leshem:places",
-    marksKey: "pasuk-leshem:bookmarks",
+    marksKey: BOOKMARKS_KEY,
     now: Date.now,
     page: readerPageEl,
     unitSelector: READER_UNIT,
@@ -7859,68 +7864,52 @@
     bookmarks.arrive();
     if (!openBookmarkFromAfar()) openLastRead();
   }
-  // --- The tour of the app: four screens, once on the first visit and again from the settings ----------
+  // --- The hands-on guide: offered once on the first visit, and again from the settings ---------------
+  // What the lessons (static/guide-lessons.js, shared by the three apps) need to know about this one.
 
-  var TOUR_SEEN_KEY = "ot-va-ot:tour-seen";
-  var TOUR_SLIDES = 5;
-  var tourDialog = document.getElementById("tour-dialog");
-  var tourImage = document.getElementById("tour-image");
-  var tourIndex = 0;
-
-  function showTourSlide() {
-    tourImage.src = "/tour/" + (tourIndex + 1) + ".webp";
-    document.getElementById("tour-caption").textContent = t(locale, "tour.slide" + (tourIndex + 1));
-    document.getElementById("tour-step").textContent = t(locale, "tour.step", { n: tourIndex + 1, total: TOUR_SLIDES });
-    document.getElementById("tour-prev").disabled = tourIndex === 0;
-    document.getElementById("tour-next").disabled = tourIndex === TOUR_SLIDES - 1;
+  function savedPage(id) {
+    return savedAll().then(function (items) {
+      return items.filter(function (item) { return item.id === id && item.kept; })[0];
+    });
   }
 
-  function stepTour(delta) {
-    tourIndex = Math.min(TOUR_SLIDES - 1, Math.max(0, tourIndex + delta));
-    showTourSlide();
-  }
-
-  function openTour() {
-    tourIndex = 0;
-    showTourSlide();
-    tourDialog.showModal();
-  }
-
-  document.getElementById("tour-prev").addEventListener("click", function () { stepTour(-1); });
-  document.getElementById("tour-next").addEventListener("click", function () { stepTour(1); });
-  document.getElementById("tour-close").addEventListener("click", function () { tourDialog.close(); });
-  tourDialog.addEventListener("click", function (event) {
-    if (event.target === tourDialog) tourDialog.close();
+  window.GuideLessons.create({
+    storage: function () { return localStorage; },
+    // "tour-seen" is from the tour of pictures the guide replaced: who saw that one is not asked again.
+    keys: { seen: "ot-va-ot:tour-seen", tried: "ot-va-ot:guide-tried", saved: "ot-va-ot:guide-saved" },
+    maps: [BOOKMARKS_KEY, DONE_STORAGE_KEY, DONE_TIMES_KEY, DAILY_DONE_KEY, WEEK_PROGRESS_KEY],
+    marksKey: BOOKMARKS_KEY,
+    doneKey: DONE_STORAGE_KEY,
+    text: function (key, vars) { return t(locale, key, vars); },
+    undone: function () {
+      bookmarks.refresh();
+      syncDoneButton();
+      if (drive) drive.changed();
+    },
+    unitSelector: READER_UNIT,
+    pageKey: function () { return readerData && savedKey(readerData); },
+    markedTitle: function () { return bookmarkTitle(bookmarkPlace(readerPageEl.querySelector(".reader-marked"))); },
+    leave: function () {
+      var position = readerPosition;
+      goToReaderChapter(readerData.next || readerData.previous);
+      return function () { showReaderChapter(position, true); };
+    },
+    savedPage: savedPage,
+    letGo: function (id) {
+      return savedPage(id).then(function (item) {
+        if (!item) return undefined;
+        return savedPut(Object.assign({}, item, { kept: false })).then(pruneRecent).then(function () { driveDeleted(id); });
+      }).then(function () {
+        syncSaveButton();
+        renderSavedList();
+      });
+    },
+    calendar: { view: "daily", grid: "#daily-grid", title: "#daily-heading", open: "#daily .copy-open" },
+    week: true,
+    noteLabel: "reader.noteTitle",
+    canSync: function () { return !!drive && drive.state().phase === "signedOut"; },
+    // Not a link to a page, nor a way back from Az Kavanu.
+    atHome: function () { return (!location.hash || location.hash === "#") && !location.search; },
   });
-  tourDialog.addEventListener("keydown", function (event) {
-    var forward = DIR[locale] === "rtl" ? "ArrowLeft" : "ArrowRight";
-    if (event.key === forward) stepTour(1);
-    else if (event.key === (forward === "ArrowLeft" ? "ArrowRight" : "ArrowLeft")) stepTour(-1);
-  });
-  // Seen is remembered when it closes, however it was closed, so it does not come back by itself.
-  tourDialog.addEventListener("close", function () {
-    try {
-      localStorage.setItem(TOUR_SEEN_KEY, "1");
-    } catch (err) {
-      /* shown again next time: nothing can be remembered */
-    }
-  });
-  document.getElementById("settings-tour").addEventListener("click", function () {
-    settingsDialog.close();
-    openTour();
-  });
-
-  // On the first visit, unless the visitor came to a place (a link to a page, or back from Az Kavanu).
-  function offerTourOnFirstVisit() {
-    try {
-      if (localStorage.getItem(TOUR_SEEN_KEY)) return;
-    } catch (err) {
-      return;
-    }
-    if ((location.hash && location.hash !== "#") || location.search) return;
-    setTimeout(openTour, 1200);
-  }
-
-  offerTourOnFirstVisit();
 
 })();

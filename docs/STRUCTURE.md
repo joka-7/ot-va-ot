@@ -246,12 +246,6 @@ ot-va-ot/
 │   ├── offline/
 │   │   ├── sizes.json
 │   │   └── tanakh.json
-│   ├── tour/
-│   │   ├── 1.webp
-│   │   ├── 2.webp
-│   │   ├── 3.webp
-│   │   ├── 4.webp
-│   │   └── 5.webp
 │   ├── vendor/
 │   │   └── model-picker/
 │   │       ├── browser-ai.js
@@ -263,6 +257,8 @@ ot-va-ot/
 │   ├── config.js
 │   ├── daily.json
 │   ├── drive-sync.js
+│   ├── guide-lessons.js
+│   ├── guide.js
 │   ├── i18n.js
 │   ├── index.html
 │   ├── manifest.json
@@ -283,6 +279,8 @@ ot-va-ot/
 ├── tests/
 │   ├── static/
 │   │   ├── bookmarks.test.js
+│   │   ├── guide-lessons.test.js
+│   │   ├── guide.test.js
 │   │   └── telemetry.test.js
 │   ├── conftest.py                   # Test configuration, set before app.main is imported (it reads the environment…
 │   ├── offline_harness.js
