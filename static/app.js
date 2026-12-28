@@ -3953,24 +3953,17 @@
     syncReaderDayButton();
   }
 
-  // What "done" means for a chapter sent back to Az Kavanu.
-  // `since` is when the visitor arrived from Az Kavanu: a page marked after that was counted by that mark.
-  function markPageDone(data, since) {
+  // What "done" means for a chapter sent back to Az Kavanu. One already marked stays as it is: the count is
+  // the visitor's own, by the plus, and a chapter can be the study of two days (Psalm 119).
+  function markPageDone(data) {
     var done = readDone();
     var key = savedKey(data);
-    var times = readDoneTimes();
-    if (since && done[key] && done[key] >= since) return;
-    if (done[key]) {
-      // Learned again: one more time on the count, as the reader's plus does.
-      times[key] = Math.min(MAX_DONE_TIMES, doneTimesOf(key) + 1);
-    } else {
-      done[key] = new Date().toISOString();
-      delete times[key];
-    }
+    if (done[key]) return;
+    done[key] = new Date().toISOString();
+    forgetDoneTimes(key);
     try {
       localStorage.setItem(DONE_STORAGE_KEY, JSON.stringify(done));
       if (drive) drive.changed();
-      writeDoneTimes(times);
     } catch (err) {
       /* the mark is not kept here; Az Kavanu still gets it */
     }
@@ -3989,7 +3982,7 @@
     var day = query.get("day");
     if (/^[\w:.-]{1,100}$/.test(track) && /^\d{4}-\d{2}-\d{2}$/.test(day || "")) {
       try {
-        sessionStorage.setItem(KAVANU_CONTEXT_KEY, JSON.stringify({ track: track, day: day, since: new Date().toISOString() }));
+        sessionStorage.setItem(KAVANU_CONTEXT_KEY, JSON.stringify({ track: track, day: day }));
       } catch (err) {
         /* no return button, nothing else is lost */
       }
@@ -4025,7 +4018,10 @@
   function returnToKavanu() {
     var context = readKavanuContext();
     if (!context || !readerData) return;
-    markPageDone(readerData, typeof context.since === "string" ? context.since : "");
+    // A day of the weekly portion is part of a chapter: its first reading is ticked, not the chapter marked.
+    var weekDay = openWeekDay();
+    if (!weekDay) markPageDone(readerData);
+    else if (!weekTextTimes(weekDay)) setWeekTextTimes(weekDay, 1);
     try {
       sessionStorage.removeItem(KAVANU_CONTEXT_KEY);
     } catch (err) {
