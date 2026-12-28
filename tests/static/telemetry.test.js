@@ -44,3 +44,22 @@ test("makeReporter sends each message once and stops after MAX_REPORTS", () => {
   for (let i = 0; i < 10; i += 1) report({ kind: "error", message: `m${i}` });
   assert.equal(sent.length, telemetry.MAX_REPORTS);
 });
+
+test("shouldReload loads a page again only when it broke as it opened", () => {
+  const broken = { source: "https://x.test/app.js", origin: "https://x.test", elapsed: 800, touched: false, navigation: "navigate", online: true };
+  const cases = [
+    ["a script of the app failed", {}, true],
+    ["returned to with the back button", { navigation: "back_forward" }, true],
+    ["already loaded again", { navigation: "reload" }, false],
+    ["the browser does not say how it was opened", { navigation: "" }, false],
+    ["the visitor is using it", { touched: true }, false],
+    ["open for a while", { elapsed: 20000 }, false],
+    ["no network", { online: false }, false],
+    ["another site's script", { source: "https://x.test.evil/app.js" }, false],
+    ["the visit counter", { source: "https://x.test/_vercel/insights/script.js" }, false],
+    ["an unknown source", { source: "" }, false],
+  ];
+  for (const [name, change, expected] of cases) {
+    assert.equal(telemetry.shouldReload({ ...broken, ...change }), expected, name);
+  }
+});
