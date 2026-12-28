@@ -3994,7 +3994,10 @@
   function returnToKavanu() {
     var context = readKavanuContext();
     if (!context || !readerData) return;
-    markPageDone(readerData);
+    // A day of the weekly portion is part of a chapter: its first reading is ticked, not the chapter marked.
+    var weekDay = openWeekDay();
+    if (!weekDay) markPageDone(readerData);
+    else if (!weekTextTimes(weekDay)) setWeekTextTimes(weekDay, 1);
     try {
       sessionStorage.removeItem(KAVANU_CONTEXT_KEY);
     } catch (err) {
