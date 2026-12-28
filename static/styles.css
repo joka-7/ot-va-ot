@@ -1270,6 +1270,17 @@ mark.match { background: var(--name-bg);  color: var(--name);  font-weight: 700;
 .abtn:disabled { opacity: .4; cursor: default; }
 .abtn:focus-visible { outline: 2.5px solid var(--accent); outline-offset: 2px; }
 .abtn[aria-pressed="true"] { color: var(--accent-text); border-color: var(--accent); background: var(--accent-soft); }
+/* The more times a page was learned, the stronger its button; from the fifth time on it stays the same. */
+.abtn[aria-pressed="true"][data-times="2"] { background: #b9d4cb; color: #14503f; }
+.abtn[aria-pressed="true"][data-times="3"] { background: #8bb6aa; color: #10131a; }
+.abtn[aria-pressed="true"][data-times="4"] { background: #569384; color: #10131a; }
+.abtn[aria-pressed="true"][data-times="5"] { background: #1f6f5c; color: #ffffff; }
+@media (prefers-color-scheme: dark) {
+  .abtn[aria-pressed="true"][data-times="2"] { background: #235044; color: #7fd4bb; }
+  .abtn[aria-pressed="true"][data-times="3"] { background: #2f6e5e; color: #ffffff; }
+  .abtn[aria-pressed="true"][data-times="4"] { background: #3e927b; color: #10131a; }
+  .abtn[aria-pressed="true"][data-times="5"] { background: #4db79a; color: #10131a; }
+}
 .abtn-kavanu { color: var(--accent-text); border-color: var(--accent); }
 
 /* The author's other apps, listed in the settings dialog. */

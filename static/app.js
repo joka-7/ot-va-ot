@@ -3846,6 +3846,7 @@
   // page that is done and has no count was learned once.
   var DONE_TIMES_KEY = "pasuk-leshem:done-times";
   var MAX_DONE_TIMES = 99;
+  var DONE_SHADES = 5; // styles.css has a shade of the button for each
   var readerTimesEl = document.getElementById("reader-done-times");
   var readerTimesLabel = document.getElementById("reader-times-label");
   var readerTimesMinus = document.getElementById("reader-times-minus");
@@ -3915,9 +3916,11 @@
   function syncDoneTimes(learned) {
     readerTimesEl.hidden = !learned;
     readerTimesBottom.box.hidden = !learned;
+    [readerDoneBtn, readerDoneBottom].forEach(function (button) { delete button.dataset.times; });
     if (!learned) return;
     var weekDay = openWeekDay();
     var count = weekDay ? weekTextTimes(weekDay) : doneTimesOf(savedKey(readerData));
+    [readerDoneBtn, readerDoneBottom].forEach(function (button) { button.dataset.times = String(Math.min(count, DONE_SHADES)); });
     var text = count === 1 ? t(locale, "reader.doneOnce") : t(locale, "reader.doneTimes", { n: count });
     readerTimesLabel.textContent = text;
     readerTimesBottom.label.textContent = text;
