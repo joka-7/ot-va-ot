@@ -753,32 +753,40 @@
   function engineAnswer(path, options) {
     var shipped = path === "/api/books" ? shippedBookList()
       : path.indexOf("/api/chapter?") === 0 ? shippedChapter(path) : Promise.reject(new Error("not shipped"));
-    return shipped.catch(function () {
+    // On a connection that hangs the shipped file may never come, and the saved text is there.
+    var late = new Promise(function (resolve, reject) {
+      setTimeout(function () { reject(new Error("the shipped file is slow")); }, 2000);
+    });
+    return Promise.race([shipped, late]).catch(function () {
       return loadOfflineCorpus().then(function (corpus) {
         if (options.signal && options.signal.aborted) throw new DOMException("aborted", "AbortError");
         var answer = window.OfflineTanakh.answer(corpus, path);
         // A search answered here says so, so the page can tell the reader why commentaries are missing.
         if (answer && answer.status === 200 && /^\/api\/(search|phrase)/.test(path)) answer.body.offline = true;
         return answer ? jsonResponse(answer.status, answer.body) : null;
-      }, function () { return null; });
+      }, function () { return shipped.catch(function () { return null; }); });
     });
   }
+
+  // What is saved on this device comes before the server (static/saved-first.js); what the device only
+  // works out from the saved text comes when the server fails or is slow.
+  var savedFirst = window.SavedFirst
+    ? window.SavedFirst.create({
+      store: offlineStore,
+      network: networkFetch,
+      device: offlineAnswer,
+      apiBase: window.API_BASE,
+      gatewayStatuses: GATEWAY_STATUSES,
+    })
+    : networkFetch;
 
   function apiFetch(path, options) {
-    options = options || {};
-    return networkFetch(path, options).then(function (response) {
-      if (GATEWAY_STATUSES.indexOf(response.status) === -1) return response;
-      return offlineAnswer(path, options).then(function (local) { return local || response; });
-    }, function (error) {
-      if (error && error.name === "AbortError") throw error;
-      return offlineAnswer(path, options).then(function (local) {
-        if (local) return local;
-        throw error;
-      });
-    });
+    return savedFirst(path, options);
   }
 
-  function networkFetch(path, options) {
+  // `onTrouble`, if given, is called each time a try fails and another is coming.
+  function networkFetch(path, options, onTrouble) {
+    options = options || {};
     // With no connection at all there is no server to wake: fail now rather than retry.
     if (navigator.onLine === false && (window.PAGE_ORIGIN || !/^(localhost|127\.0\.0\.1)$/.test(location.hostname))) {
       return Promise.reject(codedError("offline"));
@@ -803,6 +811,7 @@
         throw error;
       }
       if (options.signal && options.signal.aborted) throw new Error("aborted");
+      if (onTrouble) onTrouble();
       return new Promise(function (resolve) { setTimeout(resolve, waitMs); })
         .then(function () { return attempt(n + 1); });
     }
