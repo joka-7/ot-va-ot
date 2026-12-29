@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Write ``static/chapters/<Book>.json``: each Torah book's chapters, as ``/api/chapter`` answers.
+"""Write ``static/chapters/<Book>.json`` and ``static/books.json``: what the API answers for them.
 
 A file maps a chapter number to exactly what ``GET /api/chapter`` answers for it. The page reads
 them first for the weeks it keeps ready, so the week's portion is on the device after one visit
 even while the server is asleep or unreachable. One file a book, not a file a chapter, to keep the
 repository's file map short. Only the Torah is written: it is what the weekly portion reads.
+The list of books is what the calendar and the pickers need with no connection.
 
     python -m scripts.build_chapters
 """
@@ -20,6 +21,7 @@ from fastapi.testclient import TestClient
 from app.main import app
 
 TARGET_DIR = Path(__file__).resolve().parent.parent / "static" / "chapters"
+BOOKS_FILE = TARGET_DIR.parent / "books.json"
 TORAH = "תורה"
 
 
@@ -30,7 +32,11 @@ def book_file(book_en: str) -> str:
 
 def main() -> int:
     client = TestClient(app)
-    books = [b for b in client.get("/api/books").json()["books"] if b["section"] == TORAH]
+    listing = client.get("/api/books").json()
+    BOOKS_FILE.write_text(
+        json.dumps(listing, ensure_ascii=False, separators=(",", ":")), encoding="utf-8"
+    )
+    books = [b for b in listing["books"] if b["section"] == TORAH]
     TARGET_DIR.mkdir(parents=True, exist_ok=True)
     written = 0
     for book in books:

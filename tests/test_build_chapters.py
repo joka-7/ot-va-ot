@@ -42,6 +42,11 @@ class TestShippedFiles:
 
         assert shipped[str(chapter)] == answer.json()
 
+    def test_the_shipped_list_of_books_equals_what_the_api_answers(self):
+        shipped = json.loads(build.BOOKS_FILE.read_text(encoding="utf-8"))
+
+        assert shipped == TestClient(app).get("/api/books").json()
+
     def test_has_every_chapter_of_every_book_of_the_torah(self):
         for book in torah_books():
             shipped = json.loads(

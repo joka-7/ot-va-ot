@@ -719,6 +719,14 @@
     });
   }
 
+  // The list of books as shipped with the page (scripts/build_chapters.py), for the calendar and the pickers.
+  function shippedBookList() {
+    return fetch("/books.json").then(function (response) {
+      if (!response.ok) throw new Error("books file " + response.status);
+      return response;
+    });
+  }
+
   // An answer saved with a book (see saveOfflineBook). A commentary asked for in English falls back
   // to the Hebrew one saved, as the server does for a book it has no English for.
   function storedAnswer(path) {
@@ -743,7 +751,8 @@
   }
 
   function engineAnswer(path, options) {
-    var shipped = path.indexOf("/api/chapter?") === 0 ? shippedChapter(path) : Promise.reject(new Error("not a chapter"));
+    var shipped = path === "/api/books" ? shippedBookList()
+      : path.indexOf("/api/chapter?") === 0 ? shippedChapter(path) : Promise.reject(new Error("not shipped"));
     return shipped.catch(function () {
       return loadOfflineCorpus().then(function (corpus) {
         if (options.signal && options.signal.aborted) throw new DOMException("aborted", "AbortError");
@@ -1695,6 +1704,13 @@
     return box;
   }
 
+  // What the reader shows in place of a page that did not load: the server's own reason, no connection,
+  // or a plain "could not load".
+  function readerErrorNotice(error) {
+    if (!error.userMessage && error.code) return errorNotice(error);
+    return notice(t(locale, "error.title"), error.userMessage || t(locale, "reader.error"), "error");
+  }
+
   function renderSkeleton() {
     results.innerHTML = "";
     for (var i = 0; i < 3; i++) {
@@ -1911,7 +1927,8 @@
   function loadBrowserAi() {
     browserAiModule = browserAiModule || import("/vendor/model-picker/browser-ai.js").catch(function (err) {
       browserAiModule = null; // a failed load (offline) is retried next time
-      throw err;
+      if (!(err instanceof TypeError)) throw err;
+      throw codedError(navigator.onLine === false ? "offline" : "unreachable"); // not the browser's own English
     });
     return browserAiModule;
   }
@@ -1949,6 +1966,8 @@
 
   // `t` answers its own key for a missing string, so an unknown code falls back to the generic message.
   function analysisErrorMessage(err, fallbackKey) {
+    if (err && err.code === "offline") return t(locale, "error.offline");
+    if (err && err.code === "unreachable") return t(locale, "error.unreachable");
     var key = "connections.error.code." + (err && err.code);
     var message = err && err.code ? t(locale, key) : key;
     return message === key ? t(locale, fallbackKey) : message;
@@ -1956,6 +1975,8 @@
 
   // `t` answers its own key for a missing string, so an unknown code falls back to the generic one.
   function chatErrorMessage(err) {
+    if (err && err.code === "offline") return t(locale, "error.offline");
+    if (err && err.code === "unreachable") return t(locale, "error.unreachable");
     var key = "chat.error.code." + (err && err.code);
     var message = err && err.code ? t(locale, key) : key;
     return message === key ? t(locale, "chat.error.generic") : message;
@@ -3597,6 +3618,12 @@
 
   function savedAll() {
     return savedRequest("readonly", function (store) { return store.getAll(); });
+  }
+
+  // The page kept on this device under an id, or null: a saved one, or one read lately.
+  function keptCopy(id) {
+    return savedRequest("readonly", function (store) { return store.get(id); })
+      .then(function (item) { return item || null; }, function () { return null; });
   }
 
   function savedPut(item) {
@@ -6056,12 +6083,19 @@
       })
       .catch(function (error) {
         if (request !== readerRequest || keepCopy) return; // the device copy stays if the server cannot answer
-        // The pickers go back to a chapter that exists, so the Read tab and the
-        // pickers can recover from a bad link.
-        readerPosition = readerGood || { book: readerBooks[0].he, chapter: 1 };
-        syncReaderPickers();
-        readerPageEl.textContent = "";
-        readerPageEl.appendChild(notice(t(locale, "error.title"), error.userMessage || t(locale, "reader.error"), "error"));
+        return keptCopy(position.book + "|" + position.chapter).then(function (kept) {
+          if (request !== readerRequest) return;
+          if (kept && !error.userMessage) {
+            openSaved(kept, true, stayPut);
+            return;
+          }
+          // The pickers go back to a chapter that exists, so the Read tab and the
+          // pickers can recover from a bad link.
+          readerPosition = readerGood || (readerBooks ? { book: readerBooks[0].he, chapter: 1 } : position);
+          syncReaderPickers();
+          readerPageEl.textContent = "";
+          readerPageEl.appendChild(readerErrorNotice(error));
+        });
       })
       .then(function () {
         if (request === readerRequest) readerPageEl.setAttribute("aria-busy", "false");
@@ -6106,12 +6140,12 @@
         readerShowingSaved = false;
         showReaderChapter(start, pushHash, stayPut);
       })
-      .catch(function () {
+      .catch(function (error) {
         // Without the server the saved chapters are still there to open.
         syncReaderTools();
         if (readerShowingSaved) return; // the device copy stays if the server cannot answer
         readerPageEl.textContent = "";
-        readerPageEl.appendChild(notice(t(locale, "error.title"), t(locale, "reader.error"), "error"));
+        readerPageEl.appendChild(readerErrorNotice(error));
       });
   }
 
@@ -7864,7 +7898,7 @@
   window.addEventListener("popstate", function () {
     var position = readerPositionFromHash();
     if (position) {
-      openReader(position, false);
+      openReader(position, false, true);
       return;
     }
     if (location.hash === "#/week") {
