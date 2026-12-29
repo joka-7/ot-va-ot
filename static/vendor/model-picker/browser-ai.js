@@ -1,364 +1,398 @@
-var S = Object.defineProperty;
-var $ = (t, e, o) => e in t ? S(t, e, { enumerable: !0, configurable: !0, writable: !0, value: o }) : t[e] = o;
-var d = (t, e, o) => $(t, typeof e != "symbol" ? e + "" : e, o);
-import { P as k, s as x, i as M, l as U } from "./chunk-currentConfig.js";
-const O = 6e4, w = 600;
-function j(t, e = O) {
-  const o = AbortSignal.timeout(e);
-  return t ? AbortSignal.any([t, o]) : o;
-}
-function I(t) {
-  return t === 429 || t >= 500 && t < 600;
-}
-async function m(t, e, o, n = O) {
-  for (let r = 0; ; r++)
-    try {
-      const a = await fetch(t, { ...e, signal: j(o, n) });
-      if (r === 0 && I(a.status)) {
-        await new Promise((s) => setTimeout(s, w));
-        continue;
-      }
-      return a;
-    } catch (a) {
-      if (o != null && o.aborted || r > 0)
-        throw a;
-      await new Promise((s) => setTimeout(s, w));
-    }
-}
-function P(t) {
-  let e;
+var _ = Object.defineProperty;
+var $ = (e, t, n) => t in e ? _(e, t, { enumerable: !0, configurable: !0, writable: !0, value: n }) : e[t] = n;
+var p = (e, t, n) => $(e, typeof t != "symbol" ? t + "" : t, n);
+import { M as h, l as M, r as S, a as k, f as d, p as y, v as j, P as N, s as I, i as C, b as P } from "./chunk-currentConfig.js";
+const U = 3;
+async function K(e, t, n) {
+  var r, o;
   try {
-    e = new URL(t);
-  } catch (n) {
-    throw new Error(`Invalid Ollama URL: ${n.message}`, { cause: n });
+    return { value: await n(e), candidate: e };
+  } catch (a) {
+    if (!(a instanceof h) || (r = t.signal) != null && r.aborted)
+      throw a;
+    const s = await M(e, t.signal).catch(() => {
+      throw a;
+    }), i = S(e.model, s, k[e.provider]);
+    for (const c of i.slice(0, U)) {
+      const l = { ...e, model: c };
+      try {
+        const u = await n(l);
+        return (o = t.onModelReplaced) == null || o.call(t, { provider: e.provider, from: e.model, to: c }), { value: u, candidate: l };
+      } catch (u) {
+        if (!(u instanceof h))
+          throw u;
+      }
+    }
+    throw a;
   }
-  if (!["localhost", "127.0.0.1", "::1"].includes(e.hostname) && e.protocol !== "https:")
-    throw new Error("Remote Ollama must use HTTPS. For local testing, use http://localhost:11434");
-  return e.origin;
 }
-async function f(t) {
+const R = 4096, B = "https://api.anthropic.com/v1/messages";
+function D({ content: e, images: t = [] }) {
+  return t.length ? [
+    ...t.map(({ mimeType: n, data: r }) => ({ type: "image", source: { type: "base64", media_type: n, data: r } })),
+    ...e ? [{ type: "text", text: e }] : []
+  ] : e;
+}
+function L(e) {
+  return e.filter((t) => t.role !== "system").map((t) => ({ role: t.role, content: D(t) }));
+}
+function q(e, t) {
   var n;
-  const e = await t.json().catch(() => ({}));
-  return ((n = e == null ? void 0 : e.error) == null ? void 0 : n.message) ?? `HTTP ${t.status}`;
+  return t ?? ((n = e.find((r) => r.role === "system")) == null ? void 0 : n.content);
 }
-const C = 1024, N = "https://api.anthropic.com/v1/messages";
-function R(t) {
-  return t.filter((e) => e.role !== "system").map((e) => ({ role: e.role, content: e.content }));
-}
-function K(t, e) {
-  var o;
-  return e ?? ((o = t.find((n) => n.role === "system")) == null ? void 0 : o.content);
-}
-function L(t, e, o, n) {
-  const r = K(e, o.systemInstruction);
+function F(e, t, n, r) {
+  const o = q(t, n.systemInstruction);
   return {
-    model: t.model,
-    max_tokens: o.maxTokens ?? C,
-    ...r ? { system: r } : {},
-    messages: R(e)
+    model: e.model,
+    max_tokens: n.maxTokens ?? R,
+    ...o ? { system: o } : {},
+    messages: L(t)
   };
 }
-function B(t) {
+function J(e) {
   return {
     "Content-Type": "application/json",
-    "x-api-key": t.apiKey,
+    "x-api-key": e.apiKey,
     "anthropic-version": "2023-06-01",
     "anthropic-dangerous-direct-browser-access": "true"
   };
 }
-async function q(t, e, o = {}) {
-  var a, s;
-  const n = await m(N, { method: "POST", headers: B(t), body: JSON.stringify(L(t, e, o)) }, o.signal);
-  if (!n.ok)
-    throw new Error(await f(n));
-  return ((s = (a = (await n.json()).content) == null ? void 0 : a[0]) == null ? void 0 : s.text) ?? "";
-}
-const D = 1024;
-function F(t) {
-  return t.filter((e) => e.role !== "system").map((e) => ({ role: e.role === "assistant" ? "model" : "user", parts: [{ text: e.content }] }));
-}
-function G(t, e) {
-  var o;
-  return e ?? ((o = t.find((n) => n.role === "system")) == null ? void 0 : o.content);
-}
-function H(t, e) {
-  const o = G(t, e.systemInstruction);
-  return {
-    contents: F(t),
-    generationConfig: {
-      maxOutputTokens: e.maxTokens ?? D,
-      ...e.jsonMode ? { responseMimeType: "application/json" } : {}
-    },
-    ...o ? { systemInstruction: { parts: [{ text: o }] } } : {}
-  };
-}
-async function J(t, e, o = {}) {
-  var s, i, c, u, y;
-  const n = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(t.model)}:generateContent`, r = await m(n, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "x-goog-api-key": t.apiKey },
-    body: JSON.stringify(H(e, o))
-  }, o.signal);
+const X = (e) => e.filter((t) => t.type === "text").map((t) => t.text ?? "").join("");
+async function G(e, t, n = {}) {
+  const r = await d(B, { method: "POST", headers: J(e), body: JSON.stringify(F(e, t, n)) }, n.signal, n.timeoutMs);
   if (!r.ok)
-    throw new Error(await f(r));
-  return ((y = (u = (c = (i = (s = (await r.json()).candidates) == null ? void 0 : s[0]) == null ? void 0 : i.content) == null ? void 0 : c.parts) == null ? void 0 : u[0]) == null ? void 0 : y.text) ?? "";
+    throw await y(r);
+  const o = await r.json();
+  return X(o.content ?? []);
 }
-const X = 1024;
-function z(t, e) {
-  return [...!t.some((r) => r.role === "system") && e ? [{ role: "system", content: e }] : [], ...t.map((r) => ({ role: r.role, content: r.content }))];
+const z = 1024;
+function W({ content: e, images: t = [] }) {
+  return [
+    ...t.map(({ mimeType: n, data: r }) => ({ inlineData: { mimeType: n, data: r } })),
+    ...e || !t.length ? [{ text: e }] : []
+  ];
 }
-function Y(t, e, o, n) {
+function H(e) {
+  return e.filter((t) => t.role !== "system").map((t) => ({ role: t.role === "assistant" ? "model" : "user", parts: W(t) }));
+}
+function V(e, t) {
+  var n;
+  return t ?? ((n = e.find((r) => r.role === "system")) == null ? void 0 : n.content);
+}
+function Y(e, t) {
+  const n = V(e, t.systemInstruction);
   return {
-    model: t.model,
-    messages: z(e, o.systemInstruction),
-    stream: n,
-    options: { num_predict: o.maxTokens ?? X }
+    contents: H(e),
+    generationConfig: {
+      maxOutputTokens: t.maxTokens ?? z,
+      ...t.jsonMode ? { responseMimeType: "application/json" } : {}
+    },
+    ...n ? { systemInstruction: { parts: [{ text: n }] } } : {}
   };
 }
-async function V(t, e, o = {}) {
-  var s;
-  const n = P(t.ollamaUrl), r = await m(`${n}/api/chat`, {
+async function Q(e, t, n = {}) {
+  var s, i, c, l, u;
+  const r = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(e.model)}:generateContent`, o = await d(r, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-goog-api-key": e.apiKey },
+    body: JSON.stringify(Y(t, n))
+  }, n.signal, n.timeoutMs);
+  if (!o.ok)
+    throw await y(o);
+  return ((u = (l = (c = (i = (s = (await o.json()).candidates) == null ? void 0 : s[0]) == null ? void 0 : i.content) == null ? void 0 : c.parts) == null ? void 0 : l[0]) == null ? void 0 : u.text) ?? "";
+}
+const Z = 1024;
+function ee({ role: e, content: t, images: n = [] }) {
+  return { role: e, content: t, ...n.length ? { images: n.map((r) => r.data) } : {} };
+}
+function te(e, t) {
+  return [...!e.some((o) => o.role === "system") && t ? [{ role: "system", content: t }] : [], ...e.map(ee)];
+}
+function ne(e, t, n, r) {
+  return {
+    model: e.model,
+    messages: te(t, n.systemInstruction),
+    stream: r,
+    options: { num_predict: n.maxTokens ?? Z }
+  };
+}
+function b(e, t) {
+  return e.status === 404 ? new h(`Ollama has no model named ${t} installed`) : new Error(`Ollama error: HTTP ${e.status}. Is Ollama running?`);
+}
+async function re(e, t, n, r) {
+  if (!n.some((s) => {
+    var i;
+    return "images" in s && ((i = s.images) == null ? void 0 : i.length);
+  }))
+    return;
+  const o = await d(`${e}/api/show`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(Y(t, e, o, !1))
-  }, o.signal);
-  if (!r.ok)
-    throw new Error(`Ollama error: HTTP ${r.status}. Is Ollama running?`);
-  return ((s = (await r.json()).message) == null ? void 0 : s.content) ?? "";
+    body: JSON.stringify({ model: t.model })
+  }, r.signal, r.timeoutMs);
+  if (!o.ok)
+    throw b(o, t.model);
+  const { capabilities: a } = await o.json();
+  if (Array.isArray(a) && !a.includes("vision"))
+    throw new Error(`Ollama model ${t.model} can't read images`);
 }
-const W = 1024, Q = {
+async function oe(e, t, n = {}) {
+  var s;
+  const r = j(e.ollamaUrl);
+  await re(r, e, t, n);
+  const o = await d(`${r}/api/chat`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(ne(e, t, n, !1))
+  }, n.signal, n.timeoutMs);
+  if (!o.ok)
+    throw b(o, e.model);
+  return ((s = (await o.json()).message) == null ? void 0 : s.content) ?? "";
+}
+const se = 1024, ae = {
   openai: "https://api.openai.com/v1/chat/completions",
   groq: "https://api.groq.com/openai/v1/chat/completions"
 };
-function Z(t, e) {
-  return [...!t.some((r) => r.role === "system") && e ? [{ role: "system", content: e }] : [], ...t.map((r) => ({ role: r.role, content: r.content }))];
+function ie({ content: e, images: t = [] }) {
+  return t.length ? [
+    ...t.map(({ mimeType: n, data: r }) => ({ type: "image_url", image_url: { url: `data:${n};base64,${r}` } })),
+    ...e ? [{ type: "text", text: e }] : []
+  ] : e;
 }
-function tt(t, e, o, n) {
+function ce(e, t) {
+  return [...!e.some((o) => o.role === "system") && t ? [{ role: "system", content: t }] : [], ...e.map((o) => ({ role: o.role, content: ie(o) }))];
+}
+const le = (e, t) => ({
+  [e === "openai" ? "max_completion_tokens" : "max_tokens"]: t.maxTokens ?? se
+}), ue = ({ provider: e, model: t }) => e === "openai" && t.endsWith("-luna") ? { reasoning_effort: "none" } : {};
+function me(e, t, n, r) {
   return {
-    model: t.model,
-    max_tokens: o.maxTokens ?? W,
-    messages: Z(e, o.systemInstruction),
-    ...o.jsonMode ? { response_format: { type: "json_object" } } : {}
+    model: e.model,
+    ...le(e.provider, n),
+    ...ue(e),
+    messages: ce(t, n.systemInstruction),
+    ...n.jsonMode ? { response_format: { type: "json_object" } } : {}
   };
 }
-async function et(t, e, o, n, r) {
-  const a = await m(Q[t], {
+async function de(e, t, n, r, o) {
+  const a = await d(ae[e], {
     method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${e.apiKey}` },
-    body: JSON.stringify(tt(e, o, n))
-  }, n.signal);
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${t.apiKey}` },
+    body: JSON.stringify(me(t, n, r))
+  }, r.signal, r.timeoutMs);
   if (!a.ok)
-    throw new Error(await f(a));
+    throw await y(a);
   return a;
 }
-async function ot(t, e, o, n = {}) {
+async function pe(e, t, n, r = {}) {
   var s, i, c;
-  return ((c = (i = (s = (await (await et(t, e, o, n)).json()).choices) == null ? void 0 : s[0]) == null ? void 0 : i.message) == null ? void 0 : c.content) ?? "";
+  return ((c = (i = (s = (await (await de(e, t, n, r)).json()).choices) == null ? void 0 : s[0]) == null ? void 0 : i.message) == null ? void 0 : c.content) ?? "";
 }
-class b extends Error {
+class x extends Error {
   constructor() {
     super("No AI provider is configured — add a provider and key (or Ollama) in AI settings."), this.name = "NoProviderConfiguredError";
   }
 }
-class h extends Error {
-  constructor(o) {
-    super(`All configured AI providers failed: ${o.map((n) => `${n.provider} (${n.error})`).join("; ")}`);
-    d(this, "attempts");
-    this.name = "AllProvidersExhaustedError", this.attempts = o;
+class w extends Error {
+  constructor(n) {
+    super(`All configured AI providers failed: ${n.map((r) => `${r.provider} (${r.error})`).join("; ")}`);
+    p(this, "attempts");
+    this.name = "AllProvidersExhaustedError", this.attempts = n;
   }
 }
-function nt(t) {
-  const e = [];
-  for (const o of t.providers) {
-    if (o.provider === "ollama") {
-      e.push({ provider: "ollama", model: o.model, apiKey: "", ollamaUrl: t.ollamaUrl });
+function fe(e) {
+  const t = [];
+  for (const n of e.providers) {
+    if (n.provider === "ollama") {
+      t.push({ provider: "ollama", model: n.model, apiKey: "", ollamaUrl: e.ollamaUrl });
       continue;
     }
-    for (const n of o.apiKeys)
-      n && e.push({ provider: o.provider, model: o.model, apiKey: n, ollamaUrl: t.ollamaUrl });
+    for (const r of n.apiKeys)
+      r && t.push({ provider: n.provider, model: n.model, apiKey: r, ollamaUrl: e.ollamaUrl });
   }
-  return e;
+  return t;
 }
-function rt(t) {
-  return typeof t == "string" ? [{ role: "user", content: t }] : t;
+function he(e) {
+  return typeof e == "string" ? [{ role: "user", content: e }] : e;
 }
-function st(t, e, o) {
-  switch (t.provider) {
+function ye(e, t, n) {
+  switch (e.provider) {
     case "gemini":
-      return J(t, e, o);
+      return Q(e, t, n);
     case "anthropic":
-      return q(t, e, o);
+      return G(e, t, n);
     case "ollama":
-      return V(t, e, o);
+      return oe(e, t, n);
     case "openai":
     case "groq":
-      return ot(t.provider, t, e, o);
+      return pe(e.provider, e, t, n);
   }
 }
-async function g(t, e, o = {}) {
-  const n = nt(t);
-  if (n.length === 0)
-    throw new b();
-  const r = rt(e), a = [];
-  for (const s of n)
+async function g(e, t, n = {}) {
+  const r = fe(e);
+  if (r.length === 0)
+    throw new x();
+  const o = he(t), a = [];
+  for (const s of r)
     try {
-      return await st(s, r, o);
+      const { value: i } = await K(s, n, (c) => ye(c, o, n));
+      return i;
     } catch (i) {
       a.push({ provider: s.provider, error: i.message });
     }
-  throw new h(a);
+  throw new w(a);
 }
-const at = /no longer available|not found|does not exist|decommission|deprecat|retired|unknown model|invalid model|not supported/i;
-function it(t) {
-  return at.test(t);
+const we = /no longer available|not found|does not exist|decommission|deprecat|retired|unknown model|invalid model|not supported/i;
+function ge(e) {
+  return we.test(e);
 }
-function v(t) {
-  var e;
-  return (((e = /(\d+(?:\.\d+)*)/.exec(t)) == null ? void 0 : e[1]) ?? "0").split(".").map(Number);
+function v(e) {
+  var t;
+  return (((t = /(\d+(?:\.\d+)*)/.exec(e)) == null ? void 0 : t[1]) ?? "0").split(".").map(Number);
 }
-function ct(t) {
-  return [...t].sort((e, o) => {
-    const [n, r] = [v(e), v(o)];
-    for (let a = 0; a < Math.max(n.length, r.length); a++) {
-      const s = (r[a] ?? 0) - (n[a] ?? 0);
+function ve(e) {
+  return [...e].sort((t, n) => {
+    const [r, o] = [v(t), v(n)];
+    for (let a = 0; a < Math.max(r.length, o.length); a++) {
+      const s = (o[a] ?? 0) - (r[a] ?? 0);
       if (s !== 0) return s;
     }
     return 0;
   });
 }
-function ut(t, e) {
-  const o = (n) => ct(e.filter((r) => n.test(r)))[0] ?? null;
-  switch (t) {
+function Oe(e, t) {
+  const n = (r) => ve(t.filter((o) => r.test(o)))[0] ?? null;
+  switch (e) {
     case "gemini":
-      return o(/^gemini-\d+(\.\d+)?-flash$/) ?? o(/^gemini-\d+(\.\d+)?-flash-lite$/);
+      return n(/^gemini-\d+(\.\d+)?-flash$/) ?? n(/^gemini-\d+(\.\d+)?-flash-lite$/);
     case "openai":
-      return o(/^gpt-\d+(\.\d+)?-mini$/);
+      return n(/^gpt-\d+(\.\d+)?-mini$/);
     case "anthropic":
-      return e.find((n) => /^claude-haiku-/.test(n)) ?? null;
+      return t.find((r) => /^claude-haiku-/.test(r)) ?? null;
     case "groq":
-      return o(/^openai\/gpt-oss-120b$/) ?? o(/^openai\/gpt-oss-20b$/) ?? o(/^llama-[\d.]+-.*-(versatile|instant)$/);
+      return n(/^openai\/gpt-oss-120b$/) ?? n(/^openai\/gpt-oss-20b$/) ?? n(/^llama-[\d.]+-.*-(versatile|instant)$/);
     default:
       return null;
   }
 }
-async function lt(t, e, o = fetch) {
-  switch (t) {
+async function Ae(e, t, n = fetch) {
+  switch (e) {
     case "gemini": {
-      const n = await o(
-        `https://generativelanguage.googleapis.com/v1beta/models?pageSize=200&key=${encodeURIComponent(e)}`
+      const r = await n(
+        `https://generativelanguage.googleapis.com/v1beta/models?pageSize=200&key=${encodeURIComponent(t)}`
       );
-      return ((await p(n)).models ?? []).filter((a) => {
+      return ((await f(r)).models ?? []).filter((a) => {
         var s;
         return (s = a.supportedGenerationMethods) == null ? void 0 : s.includes("generateContent");
       }).map((a) => a.name.replace(/^models\//, ""));
     }
     case "anthropic": {
-      const n = await o("https://api.anthropic.com/v1/models?limit=100", {
+      const r = await n("https://api.anthropic.com/v1/models?limit=100", {
         headers: {
-          "x-api-key": e,
+          "x-api-key": t,
           "anthropic-version": "2023-06-01",
           "anthropic-dangerous-direct-browser-access": "true"
         }
       });
-      return T(await p(n));
+      return O(await f(r));
     }
     case "openai":
     case "groq": {
-      const r = await o(`${t === "openai" ? "https://api.openai.com/v1" : "https://api.groq.com/openai/v1"}/models`, {
-        headers: { Authorization: `Bearer ${e}` }
+      const o = await n(`${e === "openai" ? "https://api.openai.com/v1" : "https://api.groq.com/openai/v1"}/models`, {
+        headers: { Authorization: `Bearer ${t}` }
       });
-      return T(await p(r));
+      return O(await f(o));
     }
     default:
       return [];
   }
 }
-async function p(t) {
-  if (!t.ok) throw new Error(`model list ${t.status}`);
-  return t.json();
+async function f(e) {
+  if (!e.ok) throw new Error(`model list ${e.status}`);
+  return e.json();
 }
-function T(t) {
-  return (t.data ?? []).flatMap((o) => typeof o.id == "string" ? [o.id] : []);
+function O(e) {
+  return (e.data ?? []).flatMap((n) => typeof n.id == "string" ? [n.id] : []);
 }
-async function mt(t, e, o = fetch) {
-  let n = !1;
-  const r = await Promise.all(
-    t.providers.map(async (s) => {
+async function Te(e, t, n = fetch) {
+  let r = !1;
+  const o = await Promise.all(
+    e.providers.map(async (s) => {
       const i = s.apiKeys[0];
       if (s.provider === "ollama" || !i) return s;
       try {
-        const c = await lt(s.provider, i, o);
+        const c = await Ae(s.provider, i, n);
         if (c.includes(s.model)) return s;
-        const u = ut(s.provider, c) ?? k[s.provider].defaultModel;
-        return u === s.model ? s : (n = !0, { ...s, model: u });
+        const l = Oe(s.provider, c) ?? N[s.provider].defaultModel;
+        return l === s.model ? s : (r = !0, { ...s, model: l });
       } catch {
         return s;
       }
     })
   );
-  if (!n) return null;
-  const a = { ...t, providers: r };
-  return x(a, void 0, e), a;
+  if (!r) return null;
+  const a = { ...e, providers: o };
+  return I(a, void 0, t), a;
 }
-const E = { config: "pasuk-leshem:ai-config" }, dt = 4e3;
-class l extends Error {
-  constructor(o, n) {
-    super(n);
-    d(this, "code");
-    this.name = "BrowserAiError", this.code = o;
+const A = { config: "pasuk-leshem:ai-config" }, be = 4e3;
+class m extends Error {
+  constructor(n, r) {
+    super(r);
+    p(this, "code");
+    this.name = "BrowserAiError", this.code = n;
   }
 }
-function pt(t) {
-  if (typeof t != "object" || t === null) return !1;
-  const { role: e, content: o } = t;
-  return (e === "user" || e === "assistant") && typeof o == "string";
+function xe(e) {
+  if (typeof e != "object" || e === null) return !1;
+  const { role: t, content: n } = e;
+  return (t === "user" || t === "assistant") && typeof n == "string";
 }
-function ft(t) {
-  if (typeof t == "object" && t !== null) {
-    const { system: e, messages: o } = t;
-    if (typeof e == "string" && Array.isArray(o) && o.every(pt))
-      return { system: e, messages: o };
+function Ee(e) {
+  if (typeof e == "object" && e !== null) {
+    const { system: t, messages: n } = e;
+    if (typeof t == "string" && Array.isArray(n) && n.every(xe))
+      return { system: t, messages: n };
   }
-  throw new l("invalid_prompt", "The server returned an unexpected chat prompt.");
+  throw new m("invalid_prompt", "The server returned an unexpected chat prompt.");
 }
-function A(t) {
-  return t instanceof l ? t : t instanceof b ? new l("no_credential", t.message) : t instanceof h ? new l("all_providers_exhausted", t.message) : new l("provider_error", t instanceof Error ? t.message : String(t));
+function T(e) {
+  return e instanceof m ? e : e instanceof x ? new m("no_credential", e.message) : e instanceof w ? new m("all_providers_exhausted", e.message) : new m("provider_error", e instanceof Error ? e.message : String(e));
 }
-function ht(t, e) {
+function _e(e, t) {
   return {
-    hasOwnKey: () => M(t()),
-    async complete(o) {
-      const { system: n, messages: r } = ft(o), a = { systemInstruction: n, maxTokens: dt };
+    hasOwnKey: () => C(e()),
+    async complete(n) {
+      const { system: r, messages: o } = Ee(n), a = { systemInstruction: r, maxTokens: be };
       try {
-        return await g(t(), r, a);
+        return await g(e(), o, a);
       } catch (s) {
-        if (e && s instanceof h && it(s.message)) {
-          const i = await e(t());
+        if (t && s instanceof w && ge(s.message)) {
+          const i = await t(e());
           if (i)
             try {
-              return await g(i, r, a);
+              return await g(i, o, a);
             } catch (c) {
-              throw A(c);
+              throw T(c);
             }
         }
-        throw A(s);
+        throw T(s);
       }
     }
   };
 }
-const _ = ht(
-  () => U(E),
-  (t) => mt(t, E)
+const E = _e(
+  () => P(A),
+  (e) => Te(e, A)
 );
-function gt() {
-  return _.hasOwnKey();
+function Se() {
+  return E.hasOwnKey();
 }
-function vt(t) {
-  return _.complete(t);
+function ke(e) {
+  return E.complete(e);
 }
 export {
-  l as BrowserAiError,
-  vt as completeAnalysis,
-  ht as createBrowserAi,
-  gt as hasOwnKey
+  m as BrowserAiError,
+  ke as completeAnalysis,
+  _e as createBrowserAi,
+  Se as hasOwnKey
 };
