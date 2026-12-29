@@ -1592,7 +1592,7 @@ mark.match { background: var(--name-bg);  color: var(--name);  font-weight: 700;
 /* Where the visitor stopped (static/bookmarks.js): the number of a chosen line is filled, and a line
    the page came back to by itself is tinted for a moment. The tap area is wider than the number. */
 [aria-pressed]:is(.reader-verse-num, .mishnah-number, .reader-label) { position: relative; cursor: pointer; border-radius: 999px; }
-[aria-pressed]:is(.reader-verse-num, .mishnah-number, .reader-label)::after { content: ""; position: absolute; inset: -.6rem; }
+[aria-pressed]:is(.reader-verse-num, .mishnah-number, .reader-label)::after { content: ""; position: absolute; inset-block: -.75rem; inset-inline: -1.4rem -.9rem; }
 [aria-pressed]:is(.reader-verse-num, .mishnah-number, .reader-label):focus-visible { outline: 2.5px solid var(--accent); outline-offset: 2px; }
 .reader-marked :is(.reader-verse-num, .mishnah-number, .reader-label) { color: var(--surface); background: var(--accent); box-shadow: 0 0 0 .25rem var(--accent); }
 .reader-marked:not(:has(.reader-verse-num, .mishnah-number, .reader-label)) { background: var(--accent-soft); border-radius: var(--radius-sm); }
