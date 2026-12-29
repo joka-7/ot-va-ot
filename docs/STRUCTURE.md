@@ -202,7 +202,7 @@ ot-va-ot/
 │   ├── package-lock.json
 │   └── package.json
 ├── scripts/
-│   ├── build_chapters.py             # Write `static/chapters/<Book>.json`: each Torah book's chapters, as…
+│   ├── build_chapters.py             # Write `static/chapters/<Book>.json` and `static/books.json`: what the API…
 │   ├── build_commentaries.py         # Build the commentaries the reader shows beside a chapter but never searches.
 │   ├── build_daily.py                # Write `static/daily.json`: what each daily Tanakh cycle reads on each date.
 │   ├── build_dataset.py              # Build the local Tanakh dataset used by the app.
@@ -254,6 +254,7 @@ ot-va-ot/
 │   │       └── main.js
 │   ├── app.js
 │   ├── bookmarks.js
+│   ├── books.json
 │   ├── config.js
 │   ├── daily.json
 │   ├── drive-sync.js

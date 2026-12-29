@@ -423,6 +423,7 @@
   var offlineSection = document.getElementById("offline-section");
   var offlineUsed = document.getElementById("offline-used");
   var offlineDeleteAll = document.getElementById("offline-delete-all");
+  var offlineDeleteStatus = document.getElementById("offline-delete-status");
   var offlineOffer = document.getElementById("offline-offer");
   var offlineProgress = document.getElementById("offline-progress");
   var offlineDialog = document.getElementById("offline-dialog");
@@ -516,7 +517,12 @@
     return done.then(refreshOfflineSettings);
   }
 
+  // The browser goes on counting what was removed until the page is opened again, so from a removal on
+  // the size is not shown.
+  var offlineUsedStale = false;
+
   function renderOfflineUsed() {
+    if (offlineUsedStale) return;
     offlineStore.used().then(function (bytes) {
       if (bytes === null) return;
       offlineUsed.hidden = false;
@@ -526,6 +532,7 @@
 
   // Save what was ticked, one after another, with the progress shown under the button.
   function runOfflineSave(items, progress) {
+    offlineDeleteStatus.hidden = true;
     offlineSettingsChooser.busy(true);
     offlineDialogChooser.busy(true);
     progress.hidden = false;
@@ -671,8 +678,16 @@
     readerOfflineBtn.addEventListener("click", openOfflineDialog);
     document.getElementById("offline-dialog-close").addEventListener("click", closeOfflineDialog);
     offlineDialog.addEventListener("close", function () { offlineDialogBook = null; });
+    var showOfflineDeleted = function () {
+      offlineUsedStale = true;
+      offlineUsed.hidden = true;
+      offlineProgress.hidden = true;
+      offlineDeleteStatus.hidden = false;
+      offlineDeleteStatus.textContent = t(locale, "offline.deleted");
+      return refreshOfflineSettings();
+    };
     offlineDeleteAll.addEventListener("click", function () {
-      offlineStore.removeAll().then(function () { offlineCorpus = null; refreshOfflineSettings(); });
+      offlineStore.removeAll().then(function () { offlineCorpus = null; return showOfflineDeleted(); });
     });
     document.getElementById("offline-offer-save").addEventListener("click", function () {
       offlineOffer.hidden = true;
@@ -704,6 +719,14 @@
     });
   }
 
+  // The list of books as shipped with the page (scripts/build_chapters.py), for the calendar and the pickers.
+  function shippedBookList() {
+    return fetch("/books.json").then(function (response) {
+      if (!response.ok) throw new Error("books file " + response.status);
+      return response;
+    });
+  }
+
   // An answer saved with a book (see saveOfflineBook). A commentary asked for in English falls back
   // to the Hebrew one saved, as the server does for a book it has no English for.
   function storedAnswer(path) {
@@ -728,7 +751,8 @@
   }
 
   function engineAnswer(path, options) {
-    var shipped = path.indexOf("/api/chapter?") === 0 ? shippedChapter(path) : Promise.reject(new Error("not a chapter"));
+    var shipped = path === "/api/books" ? shippedBookList()
+      : path.indexOf("/api/chapter?") === 0 ? shippedChapter(path) : Promise.reject(new Error("not shipped"));
     return shipped.catch(function () {
       return loadOfflineCorpus().then(function (corpus) {
         if (options.signal && options.signal.aborted) throw new DOMException("aborted", "AbortError");
@@ -1680,6 +1704,13 @@
     return box;
   }
 
+  // What the reader shows in place of a page that did not load: the server's own reason, no connection,
+  // or a plain "could not load".
+  function readerErrorNotice(error) {
+    if (!error.userMessage && error.code) return errorNotice(error);
+    return notice(t(locale, "error.title"), error.userMessage || t(locale, "reader.error"), "error");
+  }
+
   function renderSkeleton() {
     results.innerHTML = "";
     for (var i = 0; i < 3; i++) {
@@ -1896,7 +1927,8 @@
   function loadBrowserAi() {
     browserAiModule = browserAiModule || import("/vendor/model-picker/browser-ai.js").catch(function (err) {
       browserAiModule = null; // a failed load (offline) is retried next time
-      throw err;
+      if (!(err instanceof TypeError)) throw err;
+      throw codedError(navigator.onLine === false ? "offline" : "unreachable"); // not the browser's own English
     });
     return browserAiModule;
   }
@@ -1934,6 +1966,8 @@
 
   // `t` answers its own key for a missing string, so an unknown code falls back to the generic message.
   function analysisErrorMessage(err, fallbackKey) {
+    if (err && err.code === "offline") return t(locale, "error.offline");
+    if (err && err.code === "unreachable") return t(locale, "error.unreachable");
     var key = "connections.error.code." + (err && err.code);
     var message = err && err.code ? t(locale, key) : key;
     return message === key ? t(locale, fallbackKey) : message;
@@ -1941,6 +1975,8 @@
 
   // `t` answers its own key for a missing string, so an unknown code falls back to the generic one.
   function chatErrorMessage(err) {
+    if (err && err.code === "offline") return t(locale, "error.offline");
+    if (err && err.code === "unreachable") return t(locale, "error.unreachable");
     var key = "chat.error.code." + (err && err.code);
     var message = err && err.code ? t(locale, key) : key;
     return message === key ? t(locale, "chat.error.generic") : message;
@@ -3584,6 +3620,12 @@
     return savedRequest("readonly", function (store) { return store.getAll(); });
   }
 
+  // The page kept on this device under an id, or null: a saved one, or one read lately.
+  function keptCopy(id) {
+    return savedRequest("readonly", function (store) { return store.get(id); })
+      .then(function (item) { return item || null; }, function () { return null; });
+  }
+
   function savedPut(item) {
     return savedRequest("readwrite", function (store) { return store.put(item); }).then(function (result) {
       if (drive) drive.changed();
@@ -4391,7 +4433,7 @@
     var nodes = [];
     var walker = document.createTreeWalker(readerPageEl, NodeFilter.SHOW_TEXT, {
       acceptNode: function (node) {
-        return node.parentElement.closest(".reader-position, .reader-section-title") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
+        return node.parentElement.closest(".reader-position, .reader-section-title, summary, button, .credit-fold, .study-links, [hidden]") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
       },
     });
     while (walker.nextNode()) nodes.push(walker.currentNode);
@@ -4440,6 +4482,17 @@
     readerFindStatus.hidden = !text;
   }
 
+  // A match can be inside a commentary that is folded or shortened: open it, or there is nothing to see.
+  function revealHit(mark) {
+    for (var fold = mark.closest("details:not([open])"); fold; fold = fold.parentElement.closest("details:not([open])")) fold.open = true;
+    var note = mark.closest(".clamped");
+    if (note) {
+      var more = note.parentElement.querySelector(".rashi-more");
+      if (more) more.click();
+      else note.classList.remove("clamped");
+    }
+  }
+
   function stepToHit(step) {
     var hits = findState.hits;
     if (!hits.length) return;
@@ -4447,6 +4500,7 @@
     findState.index = (findState.index + step + hits.length) % hits.length;
     var mark = hits[findState.index];
     mark.classList.add("current");
+    revealHit(mark);
     mark.scrollIntoView({ block: "center" });
     showFindControls();
   }
@@ -4459,24 +4513,49 @@
       return;
     }
     var hits = markMatches(query);
+    findObserver.takeRecords();
     findState = { query: query, hits: hits, index: -1, anchor: readerData };
     showFindStatus(hits.length ? "" : t(locale, "reader.find.none"));
     stepToHit(1);
     showFindControls();
   }
 
-  // A page turned or redrawn: the marks went with the old text, so the same words are marked again
-  // on the new one (the first match is not scrolled to: the page opens at its top, and the arrows
-  // step to the matches).
-  new MutationObserver(function () {
-    if (findState.anchor === readerData) return;
+  // Marks the words again on a text that changed, staying on the match the reader is at if it is still there.
+  function refreshFind() {
     var query = findState.query;
-    var hits = query ? markMatches(query) : [];
-    findState = { query: query, hits: hits, index: -1, anchor: query ? readerData : null };
+    var current = findState.anchor === readerData ? findState.hits[findState.index] : null;
+    var holder = current && current.isConnected ? current.parentElement : null;
+    var place = holder ? findState.hits.filter(function (hit) { return hit.parentElement === holder; }).indexOf(current) : -1;
+    var hits = markMatches(query);
+    var kept = holder ? hits.filter(function (hit) { return hit.parentElement === holder; })[place] : null;
+    if (kept) kept.classList.add("current");
+    findState = { query: query, hits: hits, index: kept ? hits.indexOf(kept) : -1, anchor: readerData };
     showFindControls();
-    showFindStatus(query && !hits.length ? t(locale, "reader.find.none") : "");
-  }).observe(readerPageEl, { childList: true });
+    showFindStatus(hits.length ? "" : t(locale, "reader.find.none"));
+  }
 
+  // A page turned or redrawn, or a commentary that arrived after the search: the same words are marked
+  // on the new text (without scrolling: the page opens at its top, and the arrows step to the matches).
+  var findObserver = new MutationObserver(function (changes) {
+    if (!findState.query) return;
+    var needle = foldMarks(findState.query).folded.trim();
+    var stale = findState.anchor !== readerData || findState.hits.some(function (hit) { return !hit.isConnected; }) ||
+      changes.some(function (change) {
+        return change.type === "attributes" || Array.prototype.some.call(change.addedNodes, function (node) {
+          return foldMarks(node.textContent).folded.indexOf(needle) !== -1;
+        });
+      });
+    if (!stale) return;
+    refreshFind();
+    findObserver.takeRecords(); // the marks themselves
+  });
+  findObserver.observe(readerPageEl, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden"] });
+
+  readerSearchInput.addEventListener("input", function () {
+    if (readerSearchInput.value.trim()) return;
+    clearFindMarks();
+    showFindStatus("");
+  });
   readerFindPrev.addEventListener("click", function () { stepToHit(-1); });
   readerFindNext.addEventListener("click", function () { stepToHit(1); });
 
@@ -6004,12 +6083,19 @@
       })
       .catch(function (error) {
         if (request !== readerRequest || keepCopy) return; // the device copy stays if the server cannot answer
-        // The pickers go back to a chapter that exists, so the Read tab and the
-        // pickers can recover from a bad link.
-        readerPosition = readerGood || { book: readerBooks[0].he, chapter: 1 };
-        syncReaderPickers();
-        readerPageEl.textContent = "";
-        readerPageEl.appendChild(notice(t(locale, "error.title"), error.userMessage || t(locale, "reader.error"), "error"));
+        return keptCopy(position.book + "|" + position.chapter).then(function (kept) {
+          if (request !== readerRequest) return;
+          if (kept && !error.userMessage) {
+            openSaved(kept, true, stayPut);
+            return;
+          }
+          // The pickers go back to a chapter that exists, so the Read tab and the
+          // pickers can recover from a bad link.
+          readerPosition = readerGood || (readerBooks ? { book: readerBooks[0].he, chapter: 1 } : position);
+          syncReaderPickers();
+          readerPageEl.textContent = "";
+          readerPageEl.appendChild(readerErrorNotice(error));
+        });
       })
       .then(function () {
         if (request === readerRequest) readerPageEl.setAttribute("aria-busy", "false");
@@ -6054,12 +6140,12 @@
         readerShowingSaved = false;
         showReaderChapter(start, pushHash, stayPut);
       })
-      .catch(function () {
+      .catch(function (error) {
         // Without the server the saved chapters are still there to open.
         syncReaderTools();
         if (readerShowingSaved) return; // the device copy stays if the server cannot answer
         readerPageEl.textContent = "";
-        readerPageEl.appendChild(notice(t(locale, "error.title"), t(locale, "reader.error"), "error"));
+        readerPageEl.appendChild(readerErrorNotice(error));
       });
   }
 
@@ -7812,7 +7898,7 @@
   window.addEventListener("popstate", function () {
     var position = readerPositionFromHash();
     if (position) {
-      openReader(position, false);
+      openReader(position, false, true);
       return;
     }
     if (location.hash === "#/week") {

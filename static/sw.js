@@ -50,6 +50,7 @@ var SHELL = [
   "/manifest.json",
   "/weeks.json",
   "/daily.json",
+  "/books.json",
   "/section-titles.he.json",
   "/section-titles.en.json",
   "/section-titles.fr.json",
