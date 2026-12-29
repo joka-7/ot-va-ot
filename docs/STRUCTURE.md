@@ -269,6 +269,7 @@ ot-va-ot/
 │   ├── privacy.html
 │   ├── reader-menu.js
 │   ├── robots.txt
+│   ├── saved-first.js
 │   ├── section-titles.en.json
 │   ├── section-titles.fr.json
 │   ├── section-titles.he.json
@@ -284,6 +285,7 @@ ot-va-ot/
 │   │   ├── guide-lessons.test.js
 │   │   ├── guide.test.js
 │   │   ├── install-offer.test.js
+│   │   ├── saved-first.test.js
 │   │   └── telemetry.test.js
 │   ├── conftest.py                   # Test configuration, set before app.main is imported (it reads the environment…
 │   ├── offline_harness.js
