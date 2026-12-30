@@ -2,9 +2,9 @@
  * The "⋯" of the reader: the buttons above the text gathered in one menu, each with its name.
  *
  * The buttons themselves stay in the page and do the work; `is-tidy` on the reader hides them
- * (static/styles.css) and an entry of the menu presses its button. The last entry puts the buttons back
- * on the page in place of the menu; the small arrow beside the page's name, or the settings, gathers them
- * again. The choice is remembered on this device.
+ * (static/styles.css) and an entry of the menu presses its button. The small arrow beside the page's name
+ * puts the buttons on the page in place of the menu, and gathers them again; so does the settings' switch.
+ * The choice is remembered on this device.
  *
  * Shared by shas-radar, helech-va-ruach and ot-va-ot: change it in all three (shared-files.sha256).
  */
@@ -14,8 +14,8 @@
   // options: storage() -> localStorage (a call, since only reading it can throw), key, reader (the element
   // that gets `is-tidy`), menu (the <details>), panel (the element for the entries), entries (a list of
   // {button, label, sign}: the label is a key for text(), the sign stands in for a button with no
-  // drawing), hide (the arrow that gathers the buttons), setting (the checkbox that shows them),
-  // text(key) -> label.
+  // drawing), arrow (shows the buttons or gathers them, and is named by what its next tap does), setting
+  // (the checkbox that shows them), text(key) -> label.
   function create(options) {
     function buttonsShown() {
       try {
@@ -28,6 +28,8 @@
     function apply(shown) {
       options.reader.classList.toggle("is-tidy", !shown);
       options.setting.checked = shown;
+      options.arrow.dataset.i18nAriaLabel = shown ? "reader.more.hide" : "reader.more.show"; // read again when the language changes
+      options.arrow.setAttribute("aria-label", options.text(options.arrow.dataset.i18nAriaLabel));
     }
 
     function choose(shown) {
@@ -63,8 +65,8 @@
       return node;
     }
 
-    function draw() {
-      options.panel.textContent = "";
+    function draw(panel) {
+      panel.textContent = "";
       options.entries.forEach(function (entry) {
         if (entry.button.closest("[hidden]")) return; // not offered on this page
         var drawing = entry.button.querySelector("svg");
@@ -73,23 +75,16 @@
         });
         var pressed = entry.button.getAttribute("aria-pressed");
         if (pressed !== null) node.setAttribute("aria-pressed", pressed);
-        options.panel.appendChild(node);
+        panel.appendChild(node);
       });
-      var last = row(sign("+"), options.text("reader.more.show"), function () {
-        choose(true);
-        options.hide.focus({ preventScroll: true });
-      });
-      last.classList.add("reader-more-last");
-      options.panel.appendChild(last);
     }
 
-    options.hide.addEventListener("click", function () {
-      choose(false);
-      options.menu.querySelector("summary").focus({ preventScroll: true });
+    options.arrow.addEventListener("click", function () {
+      choose(options.reader.classList.contains("is-tidy"));
     });
     options.setting.addEventListener("change", function () { choose(options.setting.checked); });
     options.menu.addEventListener("toggle", function () {
-      if (options.menu.open) draw();
+      if (options.menu.open) draw(options.panel);
     });
     document.addEventListener("click", function (event) {
       if (!options.menu.contains(event.target)) options.menu.open = false;
@@ -100,6 +95,22 @@
       options.menu.querySelector("summary").focus();
     });
     apply(buttonsShown());
+
+    return {
+      // The menu as it looks when it is open, to show beside an explanation: a copy with nothing to tap,
+      // with the entry of this label marked. The menu itself stays closed.
+      picture: function (label) {
+        var panel = document.createElement("div");
+        draw(panel);
+        var copy = panel.cloneNode(true); // without what a tap on an entry does
+        copy.inert = true;
+        copy.className = "reader-more-picture";
+        Array.prototype.forEach.call(copy.children, function (entry) {
+          entry.classList.toggle("is-explained", !!label && entry.lastElementChild.textContent === options.text(label));
+        });
+        return copy;
+      },
+    };
   }
 
   root.ReaderMenu = { create: create };

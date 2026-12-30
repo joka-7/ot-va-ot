@@ -34,8 +34,6 @@
   var toastEl = document.getElementById("toast");
   var wakingEl = document.getElementById("waking");
   var langSwitch = document.getElementById("lang-switch");
-  var installSection = document.getElementById("install-section");
-  var installBtn = document.getElementById("install-btn");
   var installHint = document.getElementById("install-hint");
   var settingsBtn = document.getElementById("settings-btn");
 
@@ -89,7 +87,7 @@
       if (event.key === "Escape" && !menu.hidden) { close(); button.focus(); }
     });
   })();
-  var settingsDialog = document.getElementById("settings-dialog");
+  var settingsDialog = document.getElementById("ai-settings-dialog");
   var modeSwitch = document.getElementById("mode-switch");
   var anyOrderLabel = document.getElementById("any-order-label");
   var searchLangField = document.getElementById("search-lang-field");
@@ -278,6 +276,11 @@
 
   function toast(message, duration) {
     toastEl.textContent = message;
+    // Raised again each time, and after this tap is over, so that it stands above a window that opened meanwhile.
+    if (toastEl.showPopover) setTimeout(function () {
+      if (toastEl.matches(":popover-open")) toastEl.hidePopover();
+      toastEl.showPopover();
+    }, 0);
     toastEl.classList.add("show");
     clearTimeout(toast.timer);
     toast.timer = setTimeout(function () {
@@ -530,8 +533,11 @@
     });
   }
 
+  var offlineSaving = 0; // downloads the visitor asked for that have not ended yet
+
   // Save what was ticked, one after another, with the progress shown under the button.
   function runOfflineSave(items, progress) {
+    offlineSaving++;
     offlineDeleteStatus.hidden = true;
     offlineSettingsChooser.busy(true);
     offlineDialogChooser.busy(true);
@@ -543,6 +549,7 @@
       progress.textContent = t(locale, "offline.savingEach", { name: item.label, n: i + 1, count: count })
         + (total ? " " + Math.round((done / total) * 100) + "%" : "");
     }).then(function (result) {
+      offlineSaving--;
       offlineSettingsChooser.busy(false);
       offlineDialogChooser.busy(false);
       progress.textContent = result.failed
@@ -637,8 +644,8 @@
     ]).then(function (loaded) {
       renderOfflineSettings(loaded[0], loaded[1]);
       renderOfflineDialog(loaded[1]);
-      document.getElementById("offline-keep-ahead-label").textContent = t(locale, "offline.keepAhead")
-        + (offlineSizes ? " (" + aboutSize(offlineSizes.ahead) + ")" : "");
+      document.getElementById("offline-keep-ahead-hint").textContent = (offlineSizes ? aboutSize(offlineSizes.ahead) + ". " : "")
+        + t(locale, "offline.keepAheadHint");
     });
   }
 
@@ -687,6 +694,7 @@
       return refreshOfflineSettings();
     };
     offlineDeleteAll.addEventListener("click", function () {
+      if (!window.confirm(t(locale, "offline.deleteConfirm"))) return;
       offlineStore.removeAll().then(function () { offlineCorpus = null; return showOfflineDeleted(); });
     });
     document.getElementById("offline-offer-save").addEventListener("click", function () {
@@ -1796,6 +1804,7 @@
       buttons[k].setAttribute("aria-pressed", isActive ? "true" : "false");
     }
     if (drive) renderDrive(drive.state());
+    if (installOffer) installOffer.refresh();
   }
 
   function setLocale(next) {
@@ -1878,23 +1887,62 @@
   // <dialog>: focus trapping, Escape-to-close, and the ::backdrop all come
   // for free.
 
+  // From the top each time: a window opens where it was last scrolled to. Who wants a part of it scrolls there next.
   function openSettings() {
     if (drive) drive.preload();
     ensureModelPickerLoaded();
+    showKeyCount();
     if (typeof settingsDialog.showModal === "function") {
       settingsDialog.showModal();
     } else {
       settingsDialog.setAttribute("open", ""); // very old browser: falls back to non-modal
     }
+    settingsDialog.scrollTop = 0;
   }
 
   settingsBtn.addEventListener("click", openSettings);
 
-  var explainToggle = document.getElementById("settings-explain-toggle");
-  explainToggle.addEventListener("click", function () {
-    var shown = settingsDialog.classList.toggle("show-explain");
-    explainToggle.setAttribute("aria-expanded", shown ? "true" : "false");
+  document.getElementById("settings-explain-toggle").addEventListener("change", function (event) {
+    settingsDialog.classList.toggle("show-explain", event.target.checked);
   });
+
+  var aiSection = document.getElementById("ai-section");
+
+  // From a place that lacks a key: straight to where one is added.
+  function openAiKeys() {
+    openSettings();
+    aiSection.open = true;
+    aiSection.scrollIntoView({ block: "start" });
+  }
+
+  function aiKeysButton() {
+    var button = el("button", "connections-settings-link", t(locale, "aiSettings.openButton"));
+    button.type = "button";
+    button.addEventListener("click", openAiKeys);
+    return button;
+  }
+
+  // How many keys are saved, or the free chat chosen instead, beside the folded screen. That screen is the island's and saves by itself,
+  // so they are counted when the dialog opens and when the screen is folded or opened.
+  function savedKeyCount() {
+    var count = 0;
+    try {
+      JSON.parse(localStorage.getItem("pasuk-leshem:ai-config")).providers.forEach(function (provider) {
+        count += provider.provider === "ollama" ? 1 : provider.apiKeys.length;
+      });
+    } catch (err) {
+      /* nothing saved, or storage blocked */
+    }
+    return count;
+  }
+
+  function showKeyCount() {
+    var count = savedKeyCount();
+    var free = loadExternalChatFavorite();
+    var key = count > 1 ? "aiSettings.keysMany" : count ? "aiSettings.keysOne" : free ? "aiSettings.keysFree" : "aiSettings.keysNone";
+    document.getElementById("ai-keys-count").textContent = t(locale, key, { n: count, name: free && free.name });
+  }
+  aiSection.addEventListener("toggle", showKeyCount);
 
   // --- AI chat: bring your own key ---------------------------------------------
   //
@@ -1905,7 +1953,11 @@
   // browser's localStorage and goes only to the vendor, never to this app's server.
 
   var LOCALE_CHANGED_EVENT = "pasuk-leshem:locale-changed";
-  var NEEDS_KEY_CODES = ["no_credential", "own_key_failed", "provider_error"];
+  window.addEventListener(LOCALE_CHANGED_EVENT, showKeyCount);
+  // Every way this browser's own AI path can fail: no key configured, or the
+  // service of the key did not answer (frontend/src/browserAi.ts tells why). Each
+  // gets the way to the keys in the settings and to the external AIs, which always answer.
+  var NEEDS_KEY_CODES = ["no_credential", "key_refused", "quota_used", "service_busy", "provider_unreachable", "own_key_failed", "provider_error"];
   var SEARCH_LINE = /^\s*SEARCH:\s*(.+?)\s*$/;
 
   function codedError(code, message) {
@@ -1950,11 +2002,7 @@
     return loadBrowserAi().then(function (browserAi) {
       if (!browserAi.hasOwnKey()) throw codedError("no_credential");
       return postChatRequest(payload)
-        .then(function (prompt) { return browserAi.completeAnalysis(prompt); })
-        .catch(function (err) {
-          if (err.code === "all_providers_exhausted") throw codedError("own_key_failed", err.message);
-          throw err;
-        });
+        .then(function (prompt) { return browserAi.completeAnalysis(prompt); });
     });
   }
 
@@ -1965,11 +2013,7 @@
     return loadBrowserAi().then(function (browserAi) {
       if (!browserAi.hasOwnKey()) throw codedError("no_credential");
       return postPromptRequest("/api/analyze/prompt", payload)
-        .then(function (prompt) { return browserAi.completeAnalysis(prompt); })
-        .catch(function (err) {
-          if (err.code === "all_providers_exhausted") throw codedError("own_key_failed", err.message);
-          throw err;
-        });
+        .then(function (prompt) { return browserAi.completeAnalysis(prompt); });
     });
   }
 
@@ -1980,15 +2024,6 @@
     var key = "connections.error.code." + (err && err.code);
     var message = err && err.code ? t(locale, key) : key;
     return message === key ? t(locale, fallbackKey) : message;
-  }
-
-  // `t` answers its own key for a missing string, so an unknown code falls back to the generic one.
-  function chatErrorMessage(err) {
-    if (err && err.code === "offline") return t(locale, "error.offline");
-    if (err && err.code === "unreachable") return t(locale, "error.unreachable");
-    var key = "chat.error.code." + (err && err.code);
-    var message = err && err.code ? t(locale, key) : key;
-    return message === key ? t(locale, "chat.error.generic") : message;
   }
 
   // The picker (~180KB gzipped: React and its DOM) loads on first need, not with every page:
@@ -2033,7 +2068,7 @@
       buildUrl: function (q) { return "https://claude.ai/new?" + new URLSearchParams({ q: q }); },
     },
     {
-      id: "gemini", nameKey: "external.googleAiMode", homeUrl: "https://www.google.com/",
+      id: "gemini", name: "Google AI Mode", homeUrl: "https://www.google.com/",
       buildUrl: function (q) { return "https://www.google.com/search?" + new URLSearchParams({ q: q, udm: "50" }); },
     },
     {
@@ -2102,7 +2137,7 @@
     EXTERNAL_CHAT_PROVIDERS.forEach(function (provider) {
       var link = document.createElement("a");
       link.className = "external-link";
-      link.textContent = provider.nameKey ? t(locale, provider.nameKey) : provider.name;
+      link.textContent = provider.name;
       link.target = "_blank";
       link.rel = "noopener noreferrer";
       link.href = (question && provider.buildUrl) ? provider.buildUrl(question) : provider.homeUrl;
@@ -2134,14 +2169,10 @@
     box.appendChild(el("p", "connections-noprovider-cta", t(locale, "connections.error.tryOwnKey")));
 
     var actions = el("div", "connections-noprovider-actions");
-    var settingsBtn = el("button", "connections-settings-link", t(locale, "aiSettings.openButton"));
-    settingsBtn.type = "button";
-    settingsBtn.addEventListener("click", openSettings);
-    actions.appendChild(settingsBtn);
+    actions.appendChild(aiKeysButton());
 
     if (favorite) {
-      var favoriteName = favorite.nameKey ? t(locale, favorite.nameKey) : favorite.name;
-      var askBtn = el("button", "connections-ask-favorite-btn", t(locale, "connections.noProvider.askFavorite", { favorite: favoriteName }));
+      var askBtn = el("button", "connections-ask-favorite-btn", t(locale, "connections.noProvider.askFavorite", { favorite: favorite.name }));
       askBtn.type = "button";
       askBtn.addEventListener("click", function () {
         copyToClipboard(question);
@@ -2212,7 +2243,7 @@
     var linksRow = el("div", "connections-links");
     var settingsLink = el("button", "connections-settings-link", t(locale, "connections.settingsLink"));
     settingsLink.type = "button";
-    settingsLink.addEventListener("click", openSettings);
+    settingsLink.addEventListener("click", openAiKeys);
     linksRow.appendChild(settingsLink);
 
     var externalToggle = el("button", "connections-settings-link", t(locale, "connections.orExternal"));
@@ -2602,6 +2633,7 @@
       greeting.classList.add("ai-chat-intro");
       chatMessagesEl.appendChild(greeting);
     }
+    if (!savedKeyCount()) chatMessagesEl.appendChild(chatNoKeyNote());
     chatInput.value = "";
     autosizeTextarea(chatInput);
     showChatDialog();
@@ -2619,7 +2651,7 @@
     showChatDialog();
   }
 
-  function showChatDialog() {
+  function showChatDialog(untouched) {
     exitChatSelect();
     chatExternalWrap.hidden = true;
     chatOpen = true;
@@ -2634,55 +2666,55 @@
       chatDialog.setAttribute("open", "");
     }
     scrollChatToEnd();
-    chatInput.focus();
+    if (!untouched) chatInput.focus(); // a phone opens its keyboard for it
   }
 
-  // The key picker is the one in the AI settings, borrowed while the chat needs a key so the visitor
-  // adds it without leaving the conversation; it goes back to the settings when the chat closes.
-  var pickerRoot = null;
-  var pickerHome = null;
+  // The event comes late, when the window may be open again.
+  chatDialog.addEventListener("close", function () { chatOpen = chatDialog.open; });
 
-  function lendPickerToChat(into) {
-    pickerRoot = pickerRoot || document.getElementById("ai-model-picker-root");
-    pickerHome = pickerHome || { parent: pickerRoot.parentNode, next: pickerRoot.nextSibling };
-    ensureModelPickerLoaded();
-    into.appendChild(pickerRoot);
+  // Said before the first question, and not only once it failed.
+  function chatNoKeyNote() {
+    var note = el("div", "ai-chat-nokey");
+    note.appendChild(el("p", null, t(locale, "chat.noKey")));
+    note.appendChild(aiKeysButton());
+    note.appendChild(el("p", null, t(locale, "chat.withoutKey")));
+    return note;
   }
 
-  function returnPickerToSettings() {
-    if (!pickerHome) return;
-    pickerHome.parent.insertBefore(pickerRoot, pickerHome.next);
-    pickerHome = null;
-  }
-
-  chatDialog.addEventListener("close", function () {
-    chatOpen = false;
-    returnPickerToSettings();
+  // The settings open over the chat; back in it with a key, the note about having none is gone.
+  settingsDialog.addEventListener("close", function () {
+    var note = chatMessagesEl.querySelector(".ai-chat-nokey");
+    if (note && savedKeyCount()) note.remove();
   });
 
   function showChatError(err, question, userBubble) {
     var errorBubble = el("div", "ai-chat-bubble ai-chat-bubble-error");
-    errorBubble.appendChild(document.createTextNode(chatErrorMessage(err)));
-    // The provider's own reason (a rejected key, a missing model, a blocked request) is what tells the
-    // visitor what to fix; it never contains the key.
-    if (err.message && err.message !== err.code) {
+    errorBubble.appendChild(document.createTextNode(analysisErrorMessage(err, "chat.error.generic")));
+    // Where the cause is not one we know, the service's own reason is what tells the visitor what to fix;
+    // it never contains the key.
+    if ((err.code === "own_key_failed" || err.code === "provider_error") && err.message !== err.code) {
       var detail = el("p", "ai-chat-detail", err.message);
       detail.dir = "ltr";
       errorBubble.appendChild(detail);
     }
-    if (err.code && NEEDS_KEY_CODES.indexOf(err.code) !== -1) {
-      errorBubble.appendChild(el("p", "ai-chat-keyneeded", t(locale, "chat.keyNeeded")));
-      lendPickerToChat(errorBubble);
-      var retry = el("button", "copy ai-chat-retry", t(locale, "chat.retry"));
-      retry.type = "button";
-      retry.addEventListener("click", function () {
-        returnPickerToSettings();
-        errorBubble.remove();
-        userBubble.remove();
-        chatInput.value = question;
-        sendChatMessage();
-      });
-      errorBubble.appendChild(retry);
+    var actions = el("div", "ai-chat-error-actions");
+    if (NEEDS_KEY_CODES.indexOf(err.code) !== -1) actions.appendChild(aiKeysButton());
+    var retry = el("button", "copy ai-chat-retry", t(locale, "chat.retry"));
+    retry.type = "button";
+    retry.addEventListener("click", function () {
+      errorBubble.remove();
+      userBubble.remove();
+      chatInput.value = question;
+      sendChatMessage();
+    });
+    actions.appendChild(retry);
+    errorBubble.appendChild(actions);
+    if (err.code === "no_credential") {
+      var note = chatMessagesEl.querySelector(".ai-chat-nokey"); // the same, said again here
+      if (note) note.remove();
+    }
+    if (NEEDS_KEY_CODES.indexOf(err.code) !== -1 && err.code !== "provider_unreachable") {
+      errorBubble.appendChild(el("p", "ai-chat-withoutkey", t(locale, "chat.withoutKeySent")));
     }
     chatMessagesEl.appendChild(errorBubble);
   }
@@ -2861,13 +2893,9 @@
   document.getElementById("chat-btn").addEventListener("click", function () { openChat(); });
 
   // --- Install (Add to Home Screen) ---------------------------------------
-  //
-  // Lives in Settings and is shown whenever the app isn't already running
-  // standalone. `beforeinstallprompt` is unreliable (engagement heuristics,
-  // non-Chrome browsers, in-app webviews), so a tap always does something:
-  // the native prompt if captured, otherwise a dialog that says how in this browser.
+  // The rows and the bar are static/install-offer.js; here are the words by hand, and what differs in this app.
 
-  var deferredInstallPrompt = null;
+  var installOffer = null;
 
   function isStandalone() {
     return window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
@@ -2877,51 +2905,21 @@
     return /iphone|ipad|ipod/i.test(navigator.userAgent) && !window.MSStream;
   }
 
-  // The installed app and the browser share this storage on Android, so a visit from the installed app
-  // leaves a mark: Chrome offers no install prompt for an app that is already installed, and the button
-  // would only show how-to steps. `appinstalled` marks it too.
-  function installedMark() {
-    try { return localStorage.getItem("pasuk-leshem:installed") === "1"; } catch (err) { return false; }
-  }
-  function markInstalled() {
-    try { localStorage.setItem("pasuk-leshem:installed", "1"); } catch (err) { /* the button just stays */ }
-  }
-  if (isStandalone()) markInstalled();
-
-  if (!isStandalone() && !installedMark()) installSection.hidden = false;
-
-  window.addEventListener("beforeinstallprompt", function (event) {
-    event.preventDefault();
-    deferredInstallPrompt = event;
-  });
-
-  function installApp() {
-    if (deferredInstallPrompt) {
-      var prompt = deferredInstallPrompt;
-      deferredInstallPrompt = null;
-      prompt.prompt();
-      prompt.userChoice
-        .then(function (choice) {
-          if (choice.outcome === "accepted") installSection.hidden = true;
-        })
-        .catch(function () { /* left visible -- tapping again just retries */ });
-      return;
-    }
+  function openInstallHelp() {
     installHint.textContent = t(locale, isIOS() ? "install.iosHint" : "install.genericHint");
     document.getElementById("install-help-dialog").showModal();
   }
-  installBtn.addEventListener("click", installApp);
-  window.InstallOffer.create({
+
+  installOffer = window.InstallOffer.create({
     storage: function () { return localStorage; },
     key: "pasuk-leshem:install-offer",
-    control: installSection,
-    install: installApp,
-  });
-
-  window.addEventListener("appinstalled", function () {
-    markInstalled();
-    installSection.hidden = true;
-    deferredInstallPrompt = null;
+    // The installed app and the browser share this storage on Android. The packaged app sets it too.
+    installedKey: "pasuk-leshem:installed",
+    inside: isStandalone() || !!window.DEVICE_ANSWER,
+    howKey: isIOS() ? "install.howIos" : "install.how",
+    help: openInstallHelp,
+    apps: document.getElementById("settings-apps"),
+    text: function (key) { return t(locale, key); },
   });
 
   // --- Searching -------------------------------------------------------------
@@ -3546,43 +3544,53 @@
 
   var COUNT_PRESETS = [5, 10, 20, 50];
 
-  // A count to set: type a whole number into the box, or tap one of the usual counts beside it.
+  // A count to set: tap one of the usual counts, or "other" and type a whole number into the box.
   // `choose(count)` runs only with a valid whole number; anything else is flagged and not saved.
   function mountCountSetting(field, current, choose) {
-    var row = document.createElement("div");
-    row.className = "count-setting";
-    field.replaceWith(row);
-    row.appendChild(field);
-    var presets = COUNT_PRESETS.map(function (count) {
-      var button = el("button", "copy count-preset", String(count));
+    var row = el("div", "lang-switch");
+    row.setAttribute("role", "group");
+    row.setAttribute("aria-label", field.getAttribute("aria-label"));
+    row.dataset.i18nAriaLabel = field.dataset.i18nAriaLabel;
+    field.before(row);
+
+    function choice(label, onClick) {
+      var button = el("button", "lang-btn", label);
       button.type = "button";
-      button.addEventListener("click", function () {
-        field.value = String(count);
-        field.setCustomValidity("");
-        commit(count);
-      });
+      button.addEventListener("click", onClick);
       row.appendChild(button);
       return button;
-    });
-
-    function showPressed() {
-      presets.forEach(function (button) {
-        button.setAttribute("aria-pressed", button.textContent === field.value ? "true" : "false");
-      });
     }
 
-    function commit(count) {
-      showPressed();
-      choose(count);
+    var presets = COUNT_PRESETS.map(function (count) {
+      return choice(String(count), function () {
+        field.value = String(count);
+        field.setCustomValidity("");
+        showChosen(false);
+        choose(count);
+      });
+    });
+    var other = choice(t(locale, "settings.countOther"), function () {
+      showChosen(true);
+      field.focus();
+    });
+    other.dataset.i18n = "settings.countOther";
+
+    function showChosen(typed) {
+      typed = typed || presets.every(function (button) { return button.textContent !== field.value; });
+      presets.concat(other).forEach(function (button) {
+        var chosen = button === other ? typed : !typed && button.textContent === field.value;
+        button.classList.toggle("active", chosen);
+        button.setAttribute("aria-pressed", chosen ? "true" : "false");
+      });
+      field.hidden = !typed;
     }
 
     field.value = String(current);
-    showPressed();
+    showChosen(false);
     field.addEventListener("change", function () {
       var count = Number(field.value);
       var valid = field.value !== "" && Number.isInteger(count) && count >= COUNT_MIN && count <= COUNT_MAX;
       field.setCustomValidity(valid ? "" : t(locale, "settings.countCustomLabel"));
-      showPressed();
       if (valid) choose(count);
       else field.reportValidity();
     });
@@ -3977,18 +3985,21 @@
     label.append(words[0], number, words[1]);
   }
 
+  function drawDoneTimes(count) {
+    var shade = String(Math.min(count, DONE_SHADES));
+    [readerDoneBtn, readerDoneBottom].forEach(function (button) { button.dataset.times = shade; });
+    [readerTimesLabel, readerTimesBottom.label].forEach(function (label) { showDoneTimes(label, count, shade); });
+    readerTimesMinus.disabled = readerTimesBottom.minus.disabled = count <= 1;
+    readerTimesPlus.disabled = readerTimesBottom.plus.disabled = count >= (openWeekDay() ? WEEK_TEXT_TIMES : MAX_DONE_TIMES);
+  }
+
   function syncDoneTimes(learned) {
     readerTimesEl.hidden = !learned;
     readerTimesBottom.box.hidden = !learned;
     [readerDoneBtn, readerDoneBottom].forEach(function (button) { delete button.dataset.times; });
     if (!learned) return;
     var weekDay = openWeekDay();
-    var count = weekDay ? weekTextTimes(weekDay) : doneTimesOf(savedKey(readerData));
-    var shade = String(Math.min(count, DONE_SHADES));
-    [readerDoneBtn, readerDoneBottom].forEach(function (button) { button.dataset.times = shade; });
-    [readerTimesLabel, readerTimesBottom.label].forEach(function (label) { showDoneTimes(label, count, shade); });
-    readerTimesMinus.disabled = readerTimesBottom.minus.disabled = count <= 1;
-    readerTimesPlus.disabled = readerTimesBottom.plus.disabled = count >= (weekDay ? WEEK_TEXT_TIMES : MAX_DONE_TIMES);
+    drawDoneTimes(weekDay ? weekTextTimes(weekDay) : doneTimesOf(savedKey(readerData)));
   }
 
   function syncDoneButton() {
@@ -4862,6 +4873,7 @@
   }
 
   var drive = null;
+  var googleAskedAt = 0; // when Google's sign-in window was last about to open
   var driveSectionEl = document.getElementById("drive-section");
   var driveStatusEl = document.getElementById("drive-status");
   var driveButtons = {
@@ -4915,7 +4927,10 @@
       },
       receive: receiveRecents,
     },
-    onRenewing: function () { toast(t(locale, "drive.renewing"), 3500); },
+    onRenewing: function () {
+      googleAskedAt = Date.now();
+      toast(t(locale, drive.state().phase === "signedOut" ? "drive.connecting" : "drive.renewing"), 3500);
+    },
     onPulled: function () {
       syncDoneButton();
       syncNoteBox();
@@ -4954,9 +4969,10 @@
     driveButtons.connect.addEventListener("click", function () { drive.connect(); });
     driveButtons.sync.addEventListener("click", function () { drive.syncNow(); });
     driveButtons.disconnect.addEventListener("click", function () { drive.disconnect(); });
-    // Any tap renews a sign-in that has run out or is about to; the sync controls handle their own taps.
+    // Any tap renews a sign-in that has run out or is about to, but not in the middle of the guide; the sync
+    // controls handle their own taps.
     document.addEventListener("click", function (event) {
-      if (!event.target.closest("#sync-chip, #drive-section")) drive.renewOnGesture();
+      if (!event.target.closest("#sync-chip, #drive-section, #settings-guide, .guide-dialog, .guide-overlay")) drive.renewOnGesture();
     }, true);
     document.addEventListener("visibilitychange", function () {
       if (document.visibilityState === "visible") drive.refreshIfStale();
@@ -6039,7 +6055,8 @@
   // The chapter drawn from the device at start (openLastRead), kept on screen until its live version arrives.
   var deviceCopyKey = null;
 
-  function showReaderChapter(position, pushHash, stayPut) {
+  // `peek` is for the guide, which only shows the chapter: it is not one that was read.
+  function showReaderChapter(position, pushHash, stayPut, peek) {
     var request = ++readerRequest;
     var keepCopy = deviceCopyKey === position.book + "|" + position.chapter;
     deviceCopyKey = null;
@@ -6084,9 +6101,9 @@
         if (request !== readerRequest) return;
         readerData = data;
         readerGood = { book: position.book, chapter: position.chapter };
-        saveReaderPosition(position);
+        if (!peek) saveReaderPosition(position);
         renderReaderChapter(data);
-        rememberRecent(data);
+        if (!peek) rememberRecent(data);
         syncSaveButton();
         if (!(position.verse && showReaderTarget(position.verse)) && !stayPut) readerEl.scrollIntoView({ block: "start" });
       })
@@ -6366,13 +6383,13 @@
   bookmarks.refresh();
 
   // The buttons above the text, gathered in one menu (static/reader-menu.js).
-  ReaderMenu.create({
+  var readerMenu = ReaderMenu.create({
     storage: function () { return localStorage; },
     key: "pasuk-leshem:reader-buttons",
     reader: readerEl,
     menu: document.getElementById("reader-more"),
     panel: document.getElementById("reader-more-panel"),
-    hide: document.getElementById("reader-hide-buttons"),
+    arrow: document.getElementById("reader-arrow"),
     setting: document.getElementById("show-reader-buttons"),
     entries: [
       { button: document.getElementById("reader-save"), label: "reader.save" },
@@ -7960,6 +7977,81 @@
   // Defined above, before LOCALE_CHANGED_EVENT was: the labels with a size follow the language.
   if (!offlineSection.hidden) window.addEventListener(LOCALE_CHANGED_EVENT, refreshOfflineSettings);
 
+  // --- A new version while the app stayed open ----------------------------------------------------------
+
+  var RESUME_KEY = "pasuk-leshem:resume"; // sessionStorage: where the page was when it loaded itself again
+  var GOOGLE_WINDOW_MS = 2 * 60 * 1000;
+
+  // Something would be lost, or stopped in the middle, if the page were loaded again now.
+  function pageInUse() {
+    var focused = document.activeElement;
+    return !!(document.querySelector("dialog[open]")
+      || (focused && focused.matches("input, textarea, select"))
+      || Date.now() - googleAskedAt < GOOGLE_WINDOW_MS
+      || drive.state().phase === "syncing"
+      || savingNow || savingSearch || offlineSaving || wakingRefs
+      || (activeView === "read" && readerDay) // the calendar's day this page was opened for
+      || results.querySelector("input:checked, .connections.answered")
+      || (input.value.trim() && !lastSearchData));
+  }
+
+  function textOf(response) {
+    if (!response.ok) throw new Error("not served");
+    return response.text();
+  }
+
+  function watchForNewVersion() {
+    if (!navigator.serviceWorker || !window.caches) return;
+    var own = Array.from(document.querySelectorAll("script[src], link[rel=stylesheet]"), function (node) { return node.src || node.href; });
+    var copy = window.FreshCopy.create({
+      files: own.filter(function (address) { return address.indexOf(location.origin + "/") === 0 && address.indexOf("/_vercel/") === -1; }),
+      saved: function (address) {
+        return caches.match(address, { ignoreVary: true }).then(function (hit) { return hit ? hit.text() : null; }).catch(function () { return null; });
+      },
+      served: function (address) { return fetch(address, { cache: "no-cache" }).then(textOf); },
+      busy: pageInUse,
+      reload: function () {
+        try {
+          sessionStorage.setItem(RESUME_KEY, JSON.stringify({ place: location.href, view: activeView, top: window.scrollY }));
+        } catch (err) {
+          /* it opens at the line it remembers */
+        }
+        location.reload();
+      },
+      now: Date.now,
+    });
+    ["pointerdown", "keydown", "wheel", "touchstart"].forEach(function (name) {
+      window.addEventListener(name, copy.touched, { capture: true, passive: true });
+    });
+    document.addEventListener("visibilitychange", function () {
+      if (document.visibilityState === "visible") copy.returned();
+      else copy.left();
+    });
+  }
+  window.addEventListener("load", watchForNewVersion);
+
+  // After such a reload the same view is open, and the text stands where it stood. Returns that view.
+  function resumePlace() {
+    var kept = null;
+    try {
+      kept = JSON.parse(sessionStorage.getItem(RESUME_KEY));
+      sessionStorage.removeItem(RESUME_KEY);
+    } catch (err) {
+      return null;
+    }
+    if (!kept || kept.place !== location.href) return null;
+    var left = 50;
+    var timer = setInterval(function () {
+      window.scrollTo({ top: kept.top, behavior: "instant" });
+      if (!--left) clearInterval(timer);
+    }, 100);
+    ["pointerdown", "keydown", "wheel", "touchstart"].forEach(function (name) {
+      window.addEventListener(name, function () { clearInterval(timer); }, { capture: true, once: true, passive: true });
+    });
+    return kept.view;
+  }
+
+  var resumed = resumePlace();
   var initialPosition = readerPositionFromHash();
   var initial = fromHash();
   if (initialPosition) {
@@ -7971,55 +8063,159 @@
   else if (dailyPositionFromHash()) openDaily(false);
   else if (initial) runFromHash(initial);
   // No link and no search: open where the visitor left off, or at the first chapter of the Tanakh.
-  else {
+  else if (resumed !== "search") {
     bookmarks.arrive();
     if (!openBookmarkFromAfar()) openLastRead();
   }
-  // --- The hands-on guide: offered once on the first visit, and again from the settings ---------------
+  // --- The short guide: offered once on the first visit, and again from the settings ---------------
   // What the lessons (static/guide-lessons.js, shared by the three apps) need to know about this one.
 
-  function savedPage(id) {
-    return savedAll().then(function (items) {
-      return items.filter(function (item) { return item.id === id && item.kept; })[0];
+  // A result as it looks, for a visitor who has not searched yet.
+  var GUIDE_RESULT = {
+    query: "אברהם",
+    verse: {
+      book: { he: "בראשית", en: "Genesis", fr: "Genèse" }, section: "תורה", chapter: 25, verse: 19, chapterHe: "כ״ה", verseHe: "י״ט", ref: "בראשית כ״ה:י״ט",
+      text: "וְאֵ֛לֶּה תּוֹלְדֹ֥ת יִצְחָ֖ק בֶּן־אַבְרָהָ֑ם אַבְרָהָ֖ם הוֹלִ֥יד אֶת־יִצְחָֽק׃",
+      highlights: [{ start: 35, end: 45, kind: "name" }, { start: 46, end: 56, kind: "name" }],
+    },
+  };
+
+  function guideView(name) {
+    var before = activeView;
+    if (before === name) return function () {};
+    if (name === "daily") openDaily(false);
+    else showView(name);
+    if (name === "week") showWeek();
+    return function () { showView(before); };
+  }
+
+  function guideResult() {
+    if (results.querySelector(".card")) return null; // the visitor's own
+    var kept = Array.from(results.childNodes);
+    var typed = input.value;
+    input.value = GUIDE_RESULT.query;
+    selection = createSelection();
+    results.replaceChildren(verseCard(GUIDE_RESULT.verse));
+    selection = null;
+    return function () {
+      input.value = typed;
+      results.replaceChildren.apply(results, kept);
+    };
+  }
+
+  // The lessons on the reader show a page of it: where the visitor left off, loaded out of sight when they came
+  // to another part of the app. It is not a page they read, and a server that sleeps is not waited for.
+  var GUIDE_WAIT_MS = 5000;
+
+  function guidePage() {
+    if (readerData) return Promise.resolve();
+    // In the reader itself the page is on its way.
+    if (activeView !== "read") {
+      ensureReaderBooks().then(function () {
+        if (readerData || activeView === "read") return;
+        bookmarks.arrive(false);
+        syncReaderCommentaries();
+        syncReaderTools();
+        populateReaderBooks();
+        showReaderChapter(readerPosition || loadReaderPosition() || { book: readerBooks[0].he, chapter: 1 }, false, true, true);
+      }).catch(function () { /* its steps have less to show */ });
+    }
+    var started = Date.now();
+    return new Promise(function (resolve) {
+      (function look() {
+        if (readerData || Date.now() - started > GUIDE_WAIT_MS) resolve();
+        else setTimeout(look, 100);
+      })();
     });
   }
 
+  // The count of times as it looks once a page is marked; the marks themselves stay as they are.
+  function guideTimes() {
+    if (!readerTimesEl.hidden) return null; // the visitor's own
+    readerDoneBtn.setAttribute("aria-pressed", "true");
+    readerDoneLabel.textContent = t(locale, "reader.doneMarked");
+    readerTimesEl.hidden = false;
+    drawDoneTimes(2);
+    return syncDoneButton;
+  }
+
+  // The visitor's own list; with nothing saved in it yet, a saved page to show for example. The next drawing of
+  // the list, from what is really kept, drops it.
+  function guideSaved() {
+    readerSavedEl.open = true;
+    var heading = t(locale, "reader.savedHeading");
+    var first = readerSavedPanel.querySelector(".reader-saved-heading");
+    if (!first || first.textContent !== heading) {
+      if (!readerSavedPanel.querySelector(".reader-saved-row")) readerSavedPanel.textContent = "";
+      var row = el("div", "reader-saved-row");
+      row.appendChild(savedTitleButton({ title: bookName(GUIDE_RESULT.verse) + " " + localizedNumber(GUIDE_RESULT.verse, "chapter") + " (" + t(locale, "guide.example") + ")" }));
+      row.appendChild(el("button", "reader-saved-remove", "✕"));
+      readerSavedPanel.prepend(el("p", "reader-saved-heading", heading), row);
+    }
+    return function () {
+      readerSavedEl.open = false;
+      renderSavedList();
+    };
+  }
+
+  // Nothing in it takes the focus, or a phone would open its keyboard under the guide.
+  function guideWindow(dialog, open) {
+    dialog.inert = true;
+    open();
+    return function () {
+      dialog.close();
+      dialog.inert = false;
+    };
+  }
+
+  // The guide can be reached from the settings that the chat opened: the chat makes room for it, with what was
+  // written in it, and comes back when the guide ends.
+  var chatWaits = false;
+
+  function putChatAway() {
+    if (!chatDialog.open) return null;
+    chatWaits = true;
+    chatDialog.close();
+    return function () {
+      chatWaits = false;
+      showChatDialog(true);
+    };
+  }
+
   window.GuideLessons.create({
-    storage: function () { return localStorage; },
-    // "tour-seen" is from the tour of pictures the guide replaced: who saw that one is not asked again.
-    keys: { seen: "ot-va-ot:tour-seen", tried: "ot-va-ot:guide-tried", saved: "ot-va-ot:guide-saved" },
-    maps: [BOOKMARKS_KEY, DONE_STORAGE_KEY, DONE_TIMES_KEY, DAILY_DONE_KEY, WEEK_PROGRESS_KEY],
-    marksKey: BOOKMARKS_KEY,
-    doneKey: DONE_STORAGE_KEY,
-    text: function (key, vars) { return t(locale, key, vars); },
-    undone: function () {
-      bookmarks.refresh();
-      syncDoneButton();
-      if (drive) drive.changed();
-    },
-    unitSelector: READER_UNIT,
-    pageKey: function () { return readerData && savedKey(readerData); },
-    markedTitle: function () { return bookmarkTitle(bookmarkPlace(readerPageEl.querySelector(".reader-marked"))); },
-    leave: function () {
-      var position = readerPosition;
-      goToReaderChapter(readerData.next || readerData.previous);
-      return function () { showReaderChapter(position, true); };
-    },
-    savedPage: savedPage,
-    letGo: function (id) {
-      return savedPage(id).then(function (item) {
-        if (!item) return undefined;
-        return savedPut(Object.assign({}, item, { kept: false })).then(pruneRecent).then(function () { driveDeleted(id); });
-      }).then(function () {
-        syncSaveButton();
-        renderSavedList();
+    page: guidePage,
+    putAway: putChatAway,
+    view: guideView,
+    showTimes: guideTimes,
+    showResult: guideResult,
+    showSaved: guideSaved,
+    hasKey: function () { return savedKeyCount() > 0; },
+    showDownloads: function () { return guideWindow(offlineDialog, openOfflineDialog); },
+    showChat: function () {
+      var unit = readerPageEl.querySelector(READER_UNIT);
+      return guideWindow(chatDialog, function () {
+        if (chatWaits) showChatDialog(true); // a new chat would take the place of the one that waits
+        else openChat(unit ? aiPassage(unit) : "");
       });
     },
-    calendar: { view: "daily", grid: "#daily-grid", title: "#daily-heading", open: "#daily .copy-open" },
+    storage: function () { return localStorage; },
+    // "tour-seen" is from the first of these guides: who saw one is not asked again.
+    keys: { seen: "ot-va-ot:tour-seen", tried: "ot-va-ot:guide-tried" },
+    text: function (key, vars) { return t(locale, key, vars); },
+    unitSelector: READER_UNIT,
+    calendar: {
+      view: "daily",
+      day: function () { return dailyEl.querySelector(".reader-card"); },
+      cycle: function () { return dailyCycleSelect; },
+      reminder: document.getElementById("daily-reminder-card"),
+    },
+    install: {
+      get hidden() { return ["inside", "installed"].indexOf(installOffer.state()) >= 0; },
+      text: isIOS() ? "guide.install.ios" : "guide.install.generic",
+    },
     week: true,
-    install: { control: installSection, text: isIOS() ? "guide.install.ios" : "guide.install.generic" },
+    menuPicture: readerMenu.picture,
     noteLabel: "reader.noteTitle",
-    canSync: function () { return !!drive && drive.state().phase === "signedOut"; },
     // Not a link to a page, nor a way back from Az Kavanu.
     atHome: function () { return (!location.hash || location.hash === "#") && !location.search; },
   });

@@ -50,6 +50,7 @@ var SHELL = [
   "/fonts/fonts.css",
   "/theme.js",
   "/manifest.json",
+  "/fresh-copy.js",
   "/weeks.json",
   "/daily.json",
   "/books.json",
@@ -132,10 +133,12 @@ self.addEventListener("fetch", function (event) {
     event.respondWith(fromCache().then(function (hit) { return hit.type === "error" ? network : hit; }));
     return;
   }
+  var answered = false; // the timer below also runs out after a network that answered long before
+  network.then(function () { answered = true; }, function () { answered = true; });
   var slow = new Promise(function (resolve) { setTimeout(resolve, NETWORK_WAIT_MS); })
     .then(fromCache)
     .then(function (hit) {
-      if (hit.type === "error") return network;
+      if (answered || hit.type === "error") return network;
       slowUntil = Date.now() + SLOW_MODE_MS;
       return hit;
     });
