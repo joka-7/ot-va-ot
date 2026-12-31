@@ -5769,13 +5769,17 @@
     readerChapterSelect.value = String(readerPosition.chapter);
   }
 
+  // The chapter before or after the open one, named as its own title would be.
+  function neighborNames(chapter) {
+    if (!chapter) return null;
+    var info = readerBookInfo(chapter.book);
+    return [((info && info[locale]) || chapter.book) + " " + numeralOf(chapter.chapter)];
+  }
+
+  var readerSteps = ReaderSteps.create(readerEl); // static/reader-steps.js
+
   function syncReaderNav(data) {
-    readerEl.querySelectorAll(".reader-prev").forEach(function (button) {
-      button.disabled = !(data && data.previous);
-    });
-    readerEl.querySelectorAll(".reader-next").forEach(function (button) {
-      button.disabled = !(data && data.next);
-    });
+    readerSteps.show(data && neighborNames(data.previous), data && neighborNames(data.next));
   }
 
   // Apps and sites that go further with the same text, shown folded under the page. External

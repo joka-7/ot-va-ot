@@ -272,6 +272,7 @@ ot-va-ot/
 │   ├── offline.js
 │   ├── privacy.html
 │   ├── reader-menu.js
+│   ├── reader-steps.js
 │   ├── robots.txt
 │   ├── saved-first.js
 │   ├── section-titles.en.json
@@ -293,6 +294,7 @@ ot-va-ot/
 │   │   ├── install-offer.test.js
 │   │   ├── model-name.test.js
 │   │   ├── reader-menu.test.js
+│   │   ├── reader-steps.test.js
 │   │   ├── saved-first.test.js
 │   │   ├── sw.test.js
 │   │   └── telemetry.test.js

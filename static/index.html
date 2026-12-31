@@ -295,12 +295,12 @@
         </form>
       </div>
       <div class="reader-nav">
-        <button type="button" class="copy reader-prev" data-i18n="reader.previous">הקודם</button>
+        <button type="button" class="copy reader-step reader-prev"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15 5l-7 7 7 7"/></svg><span class="reader-step-words"><span data-i18n="reader.previous">הקודם</span><span class="reader-step-place"></span></span></button>
         <details class="reader-commentaries" id="reader-commentaries">
           <summary data-i18n="reader.commentaries">פירושים</summary>
           <div class="reader-commentaries-panel" id="reader-commentaries-panel"></div>
         </details>
-        <button type="button" class="copy reader-next" data-i18n="reader.next">הבא</button>
+        <button type="button" class="copy reader-step reader-next"><span class="reader-step-words"><span data-i18n="reader.next">הבא</span><span class="reader-step-place"></span></span><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 5l7 7-7 7"/></svg></button>
       </div>
       <div class="reader-card">
         <header class="reader-head">
@@ -348,9 +348,9 @@
             <button type="button" class="abtn" id="reader-times-plus-bottom" data-i18n-aria-label="reader.timesMore" aria-label="עוד פעם">+</button>
           </span>
       </div>
-      <div class="reader-nav">
-        <button type="button" class="copy reader-prev" data-i18n="reader.previous">הקודם</button>
-        <button type="button" class="copy reader-next" data-i18n="reader.next">הבא</button>
+      <div class="reader-nav reader-nav-end">
+        <button type="button" class="copy reader-step reader-prev"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15 5l-7 7 7 7"/></svg><span class="reader-step-words"><span data-i18n="reader.previous">הקודם</span><span class="reader-step-place"></span></span></button>
+        <button type="button" class="copy reader-step reader-next"><span class="reader-step-words"><span data-i18n="reader.next">הבא</span><span class="reader-step-place"></span></span><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 5l7 7-7 7"/></svg></button>
       </div>
     </section>
   </main>
@@ -717,6 +717,7 @@
   <script src="/saved-first.js"></script>
   <script src="/bookmarks.js"></script>
   <script src="/reader-menu.js"></script>
+  <script src="/reader-steps.js"></script>
   <script src="/guide.js"></script>
   <script src="/guide-lessons.js"></script>
   <script src="/install-offer.js"></script>
