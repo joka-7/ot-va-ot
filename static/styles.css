@@ -1315,16 +1315,16 @@ mark.match { background: var(--name-bg);  color: var(--name);  font-weight: 700;
 .reader-verse-body { flex: 1 1 auto; min-width: 0; }
 .reader-verse .verse { cursor: auto; } /* only a search result's verse can be tapped to search a word */
 .reader-verse-target { background: var(--accent-soft); }
-/* A section's title (settings: "הצג כותרות"): the page's sans font and a colour of its own, and never
-   part of a selection, so it is not taken for the verse or copied with it. */
+/* A section's title (settings: "הצג כותרות"): gold behind the words alone, as in the other apps, and
+   never part of a selection, so it is not taken for the verse or copied with it. */
 .reader-section-title {
-  margin: 1rem 0 .15rem;
-  padding: 0 .3rem;
-  font: 700 calc(.9rem * var(--read-scale)) / 1.4 var(--font);
+  margin: 1.6rem 0 .5rem;
+  font: 500 calc(1.05rem * var(--read-scale)) / 1.9 var(--font-verse);
   color: var(--accent-text);
   user-select: none;
   -webkit-user-select: none;
 }
+.reader-section-title span { padding: .22rem .6rem; border-radius: 7px; background: var(--gold-soft); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 
 /* --- Weekly parasha ------------------------------------------------------- */
 .cal-top { display: flex; justify-content: space-between; align-items: center; gap: .5rem; margin-bottom: .6rem; }
@@ -1639,7 +1639,9 @@ mark.match { background: var(--name-bg);  color: var(--name);  font-weight: 700;
 .copy-row { display: flex; gap: .3rem; flex-wrap: wrap; margin: .2rem 0 .6rem; }
 .copy-row button { display: inline-flex; align-items: center; gap: .25rem; padding: .3rem .5rem; font-size: .8rem; min-height: 0; }
 .copy-row svg { flex: none; width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.copy-row-anchor { background: var(--accent-soft); border-radius: var(--radius-sm); }
+/* The line that was tapped: tinted and framed, so it is plain that something happened. */
+.copy-row-anchor { background: var(--accent-soft); border-radius: var(--radius-sm); outline: 2.5px solid var(--accent); outline-offset: 3px; }
+.copy-row { scroll-margin-bottom: 5rem; }
 
 /* The "⋯" menu of the reader (static/reader-menu.js). What is in use stays on the page: a saved page's
    ribbon, a failure, a note that was written, an open list, the AI signs.
@@ -1683,7 +1685,7 @@ mark.match { background: var(--name-bg);  color: var(--name);  font-weight: 700;
 [aria-pressed]:is(.reader-verse-num, .mishnah-number, .reader-label)::after { content: ""; position: absolute; inset-block: -.75rem; inset-inline: -1.4rem -.9rem; }
 [aria-pressed]:is(.reader-verse-num, .mishnah-number, .reader-label):focus-visible { outline: 2.5px solid var(--accent); outline-offset: 2px; }
 .reader-marked :is(.reader-verse-num, .mishnah-number, .reader-label) { color: var(--surface); background: var(--accent); box-shadow: 0 0 0 .25rem var(--accent); }
-.reader-marked:not(:has(.reader-verse-num, .mishnah-number, .reader-label)) { background: var(--accent-soft); border-radius: var(--radius-sm); }
+.reader-marked:not(:has(.reader-verse-num, .mishnah-number, .reader-label)) { background: var(--accent-soft); border-radius: var(--radius-sm); border-inline-start: 5px solid var(--accent); padding-inline-start: .5rem; }
 .reader-resumed { animation: reader-resumed 4s ease-out; border-radius: var(--radius-sm); }
 @keyframes reader-resumed { 0%, 50% { background: var(--accent-soft); } }
 .reader-selection-bar {

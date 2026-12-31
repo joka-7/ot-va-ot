@@ -926,7 +926,8 @@
     Object.keys(titles).forEach(function (verse) {
       var row = readerPageEl.querySelector('.reader-verse[data-verse="' + verse + '"]');
       if (!row) return;
-      var title = el("h3", "reader-section-title", titles[verse]);
+      var title = el("h3", "reader-section-title");
+      title.appendChild(el("span", null, titles[verse]));
       title.lang = locale;
       title.dir = DIR[locale]; // not the verses' own direction, which can differ
       // Hidden with its verse where only a day's part of the chapter is shown (markReaderRange).
@@ -4958,10 +4959,11 @@
       var phase = drive.state().phase;
       if (phase === "signedOut" || phase === "needsSignIn") drive.preload();
     });
-    // Not connected: the tap signs in. Failed: it tries again. Otherwise it opens the sync settings.
+    // Signed in before and run out: the tap signs in again. Failed: it tries again. Otherwise it opens the
+    // sync settings, which say what connecting does before Google's window opens.
     syncChip.addEventListener("click", function () {
       var phase = drive.state().phase;
-      if (phase === "signedOut" || phase === "needsSignIn") {
+      if (phase === "needsSignIn") {
         drive.preload().then(function () { return drive.connect(); });
       } else if (phase === "error") {
         drive.syncNow();
@@ -6466,6 +6468,8 @@
     });
     if (!anchor.classList.contains("reader-head")) anchor.classList.add("copy-row-anchor");
     anchor.after(row);
+    // The row can open below the screen's edge, under a long line: bring its buttons into view.
+    row.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }
 
   readerPageEl.addEventListener("click", function (event) {
