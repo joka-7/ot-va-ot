@@ -1161,8 +1161,6 @@ mark.match { background: var(--name-bg);  color: var(--name);  font-weight: 700;
 .reader-step-place { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin-top: .1rem; line-height: 1.2; font-weight: 700; overflow-wrap: anywhere; }
 .reader-step-place:empty { display: none; }
 .is-fitting-steps .reader-step-place { display: block; overflow-wrap: normal; }
-/* At the end of the page, going on stands out. */
-.reader-nav-end .reader-next:not(:disabled) { color: var(--on-accent); background: var(--accent); }
 .reader-nav .reader-commentaries summary { box-sizing: border-box; height: 100%; }
 @media (max-width: 430px) { /* on a phone the names get more of the row */
   .reader-nav { gap: .35rem; }
