@@ -339,6 +339,11 @@
       feedbackStatus.textContent = t(locale, "feedback.tooShort");
       return;
     }
+    var contact = document.getElementById("feedback-contact").value.trim();
+    if (contact && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(contact)) {
+      feedbackStatus.textContent = t(locale, "feedback.badContact");
+      return;
+    }
     feedbackSend.disabled = true;
     feedbackStatus.textContent = t(locale, "feedback.sending");
     apiFetch("/api/feedback", {
@@ -347,7 +352,7 @@
       body: JSON.stringify({
         kind: document.getElementById("feedback-kind").value,
         message: message,
-        contact: document.getElementById("feedback-contact").value.trim(),
+        contact: contact,
         website: document.getElementById("feedback-website").value,
       }),
     })
@@ -1193,7 +1198,8 @@
    */
   var NOTE_TAGS = { B: true, SMALL: true, BR: true };
   function appendNoteHtml(target, html) {
-    var parsed = new DOMParser().parseFromString(String(html), "text/html");
+    // Some source texts repeat a vowel point on one letter (לֹֹא), which draws it several times over.
+    var parsed = new DOMParser().parseFromString(String(html).replace(/([\u05B0-\u05BC\u05C1\u05C2\u05C7])\1+/g, "$1"), "text/html");
     (function copy(from, to) {
       from.childNodes.forEach(function (node) {
         if (node.nodeType === 3) {
@@ -2943,6 +2949,7 @@
     }
     input.value = "";
     lastSearchData = null;
+    lastSearchQuery = "";
     searchShowingSaved = false;
     syncSearchSaveButton();
     results.innerHTML = "";
@@ -3007,6 +3014,7 @@
   function runSearch(query, pushHash) {
     query = (query || "").trim();
     if (!query) {
+      toast(t(locale, "search.emptyQuery"));
       input.focus();
       return;
     }
@@ -4551,7 +4559,8 @@
     if (kept) kept.classList.add("current");
     findState = { query: query, hits: hits, index: kept ? hits.indexOf(kept) : -1, anchor: readerData };
     showFindControls();
-    showFindStatus(hits.length ? "" : t(locale, "reader.find.none"));
+    // While a chapter is loading there is no text to report on yet.
+    showFindStatus(hits.length || !readerData ? "" : t(locale, "reader.find.none"));
   }
 
   // A page turned or redrawn, or a commentary that arrived after the search: the same words are marked
@@ -6119,10 +6128,12 @@
             openSaved(kept, true, stayPut);
             return;
           }
-          // The pickers go back to a chapter that exists, so the Read tab and the
-          // pickers can recover from a bad link.
+          // The Read tab goes back to a chapter that exists. The pickers show no choice, since none
+          // is open, so any book picked there recovers from a bad link.
           readerPosition = readerGood || (readerBooks ? { book: readerBooks[0].he, chapter: 1 } : position);
           syncReaderPickers();
+          readerBookSelect.selectedIndex = -1;
+          readerChapterSelect.selectedIndex = -1;
           readerPageEl.textContent = "";
           readerPageEl.appendChild(readerErrorNotice(error));
         });

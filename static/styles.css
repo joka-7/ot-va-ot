@@ -99,6 +99,10 @@ body {
   padding-right: max(1rem, env(safe-area-inset-right));
 }
 
+@media (min-width: 1200px) {
+  .wrap { max-width: 56rem; }
+}
+
 /* --- Header --- */
 
 .header {
@@ -356,7 +360,8 @@ html:not([lang="he"]) .title { font-size: clamp(1.05rem, 4.6vw, 2.2rem); white-s
 .ai-settings-form { padding: 1.25rem; overflow-y: auto; }
 .feedback-field { display: flex; flex-direction: column; gap: .3rem; margin-bottom: .75rem; font-weight: 600; }
 .feedback-field .select { font-weight: 500; width: 100%; box-sizing: border-box; }
-.feedback-trap { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+/* Not moved off screen: in a right-to-left dialog that makes a sideways scrollbar. */
+.feedback-trap { position: absolute; width: 1px; height: 1px; opacity: 0; clip-path: inset(50%); pointer-events: none; }
 .feedback-status { min-height: 1.4em; margin: 0 0 .6rem; }
 .ai-settings-head {
   display: flex;
