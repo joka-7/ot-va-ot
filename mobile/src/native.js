@@ -33,8 +33,11 @@ window.google = googleShim(
 window.SHARE_FILE = (name, text) =>
   shareFile({ filesystem: Filesystem, share: Share }, name, text).catch((err) => console.warn("The file could not be shared", err));
 
+// The page offers a reminder of its own only here, where it fires with the app closed.
+window.SCHEDULES_REMINDERS = true;
+
 // A WebView has no Notification. The page asks for permission through it; the notifications
-// themselves are scheduled below, so the ones it would show while open do nothing.
+// themselves are scheduled below.
 let permission = "default";
 window.Notification = class {
   static get permission() {

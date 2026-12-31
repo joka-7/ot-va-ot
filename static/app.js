@@ -7039,6 +7039,7 @@
         dailyCycleSelect.dataset.locale = locale;
       }
       dailyCycleSelect.value = dailyState.cycle;
+      renderReminderTexts(); // the calendar event is named after the study shown
       dailyKindButtons.forEach(function (button) {
         button.setAttribute("aria-pressed", String(button.getAttribute("data-kind") === dailyKind));
       });
@@ -7099,7 +7100,8 @@
   var reminderCountInput = document.getElementById("reminder-count");
   var reminderAlarmSelect = document.getElementById("reminder-alarm");
   var reminderDetailsInput = document.getElementById("reminder-details");
-  var reminderTimers = [];
+  // The Android app reminds with the app closed (mobile/src/native.js). A web page cannot, so there the calendar does.
+  var appCanRemind = window.SCHEDULES_REMINDERS === true;
 
   function pad2(n) {
     return String(n).padStart(2, "0");
@@ -7399,13 +7401,14 @@
   }
 
   function renderReminderState() {
+    dailyReminderAppBtn.hidden = !appCanRemind;
+    if (!appCanRemind) return;
     var stored = readStoredReminder();
     dailyReminderAppBtn.setAttribute("aria-pressed", String(Boolean(stored)));
     dailyReminderAppBtn.textContent = t(locale, stored ? "daily.reminderAppOff" : "daily.reminderApp");
     dailyReminderState.textContent = stored ? t(locale, "daily.reminderAppOn", { when: describeReminder(stored) }) : "";
   }
 
-  // The Google Calendar links follow the form, so a tap opens the event as it is set now.
   // The Google Calendar links follow the form, so a tap opens the event as it is set now.
   function refreshReminder() {
     var options = readReminderOptions();
@@ -7420,38 +7423,16 @@
     });
   }
 
-  function msUntilReminder(time, days, now) {
-    var clock = timeParts(time);
-    for (var step = 0; step <= 7; step++) {
-      var candidate = new Date(now.getFullYear(), now.getMonth(), now.getDate() + step, clock[0], clock[1], 0, 0);
-      if (candidate.getTime() > now.getTime() && (!days.length || days.indexOf(candidate.getDay()) !== -1)) return candidate.getTime() - now.getTime();
-    }
-    throw new Error("no day to remind on");
+  // On the web the card only remembers its hours for the next visit. In the Android app what is saved
+  // is what reminds, so there only its button saves.
+  function keepReminderHours() {
+    if (appCanRemind) return;
+    try { localStorage.setItem(REMINDER_STORAGE_KEY, JSON.stringify({ items: chosenReminderItems() })); } catch (err) { /* not remembered */ }
   }
 
-  function showReminderNotification() {
-    var title = t(locale, "daily.reminderAppTitle");
-    var options = { body: document.title, tag: "daily-reminder", icon: "/icons/icon-192.png" };
-    var worker = "serviceWorker" in navigator ? navigator.serviceWorker.getRegistration() : Promise.resolve(null);
-    // Chrome on Android only allows notifications that the service worker shows.
-    return worker.then(function (registration) {
-      if (registration) return registration.showNotification(title, options);
-      new Notification(title, options);
-      return null;
-    });
-  }
-
-  function armAppReminder() {
-    reminderTimers.forEach(clearTimeout);
-    reminderTimers = [];
-    var stored = readStoredReminder();
-    if (!stored || !("Notification" in window) || Notification.permission !== "granted") return;
-    stored.items.forEach(function (item) {
-      reminderTimers.push(setTimeout(function () {
-        showReminderNotification().catch(function () {});
-        armAppReminder();
-      }, msUntilReminder(item.time, item.days, new Date())));
-    });
+  function reminderEdited() {
+    refreshReminder();
+    keepReminderHours();
   }
 
   // The Android app schedules the saved reminders with the system (mobile/src/native.js).
@@ -7462,13 +7443,8 @@
   dailyReminderAppBtn.addEventListener("click", function () {
     if (readStoredReminder()) {
       try { localStorage.removeItem(REMINDER_STORAGE_KEY); } catch (err) { /* stays on until the next visit */ }
-      armAppReminder();
       announceReminderChange();
       renderReminderState();
-      return;
-    }
-    if (!("Notification" in window)) {
-      toast(t(locale, "daily.reminderAppUnsupported"), 5000);
       return;
     }
     Notification.requestPermission().then(function (permission) {
@@ -7478,10 +7454,9 @@
       }
       var reminder = { items: chosenReminderItems() };
       try { localStorage.setItem(REMINDER_STORAGE_KEY, JSON.stringify(reminder)); } catch (err) {
-        toast(t(locale, "daily.reminderAppUnsupported"), 5000);
+        toast(t(locale, "daily.reminderAppFailed"), 5000);
         return;
       }
-      armAppReminder();
       announceReminderChange();
       renderReminderState();
       toast(t(locale, "daily.reminderAppSet", { when: describeReminder(reminder) }), 4000);
@@ -7513,7 +7488,7 @@
   document.getElementById("reminder-add-time").addEventListener("click", function () {
     var items = chosenReminderItems();
     renderReminderItems(items.concat(nextReminderItem(items)));
-    refreshReminder();
+    reminderEdited();
   });
   // Tapping "every day" clears the days; choosing all seven means the same, so it is shown that way.
   reminderItemsEl.addEventListener("click", function (event) {
@@ -7531,14 +7506,14 @@
     } else {
       return;
     }
-    refreshReminder();
+    reminderEdited();
   });
   document.getElementById("daily-reminder-card").addEventListener("change", function () {
     syncReminderEnd();
-    refreshReminder();
+    reminderEdited();
   });
   document.getElementById("daily-reminder-card").addEventListener("input", function (event) {
-    if (event.target.matches("input, textarea")) refreshReminder();
+    if (event.target.matches("input, textarea")) reminderEdited();
   });
 
   (function restoreReminder() {
@@ -7550,7 +7525,6 @@
     syncReminderEnd();
     refreshReminder();
     renderReminderState();
-    armAppReminder();
     window.addEventListener(LOCALE_CHANGED_EVENT, function () {
       renderReminderItems(chosenReminderItems());
       renderReminderTexts();

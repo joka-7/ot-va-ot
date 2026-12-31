@@ -244,13 +244,12 @@
           <label class="reminder-field"><span class="reminder-field-label" data-i18n="daily.reminderAlarm">התראה ביומן</span><select class="select" id="reminder-alarm"></select></label>
           <label class="reminder-field"><span class="reminder-field-label" data-i18n="daily.reminderDetails">פרטים</span><textarea class="select" id="reminder-details" rows="2" maxlength="500"></textarea></label>
         </details>
-        <div class="daily-actions">
-          <button type="button" class="copy reminder-app" id="daily-reminder-app" aria-pressed="false">תזכיר לי באפליקציה</button>
-          <button type="button" class="copy reminder-calendar" id="daily-reminder-save" data-i18n="daily.reminderSave">הוספה ליומן</button>
-        </div>
-        <div class="daily-actions reminder-google" id="reminder-google"></div>
+        <!-- Only the Android app shows this one: a web page cannot remind once it is closed. -->
+        <button type="button" class="copy reminder-app" id="daily-reminder-app" aria-pressed="false" hidden>תזכיר לי באפליקציה</button>
         <p class="reminder-note" id="daily-reminder-state" aria-live="polite"></p>
-        <p class="reminder-note" data-i18n="daily.reminderNote">התזכורת באפליקציה מופיעה רק כשהאפליקציה פתוחה בדפדפן. ביומן היא מופיעה תמיד.</p>
+        <div class="reminder-google" id="reminder-google"></div>
+        <button type="button" class="copy reminder-calendar" id="daily-reminder-save" data-i18n="daily.reminderSave">קובץ ליומן אחר</button>
+        <p class="reminder-note" data-i18n="daily.reminderNote">היומן מזכיר גם כשהאפליקציה סגורה. ביומן גוגל ההתראה קופצת לפי ההגדרות שלכם שם, ואפשר לשנות אותה באירוע.</p>
       </details>
       <p class="attribution" data-i18n="daily.credit">הלוחות: Hebcal (תנ״ך יומי, תהילים חודשי), הנ״ך היומי (nachyomi.app) ו-929.</p>
     </section>

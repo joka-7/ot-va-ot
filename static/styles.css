@@ -2101,8 +2101,10 @@ mark.find-hit.current { background: color-mix(in srgb, var(--accent) 60%, transp
 .reminder-more > summary { cursor: pointer; margin-bottom: .6rem; color: var(--accent-text); }
 .reminder-more .select { width: 100%; box-sizing: border-box; }
 .reminder-more textarea { font: inherit; }
-.reminder-google { margin-top: .5rem; }
-.reminder-google-link { text-decoration: none; display: inline-flex; align-items: center; }
+.reminder-google { display: grid; gap: .5rem; margin-bottom: .5rem; }
+.reminder-google-link { justify-content: center; min-height: 48px; font-size: 1rem; font-weight: 600; text-decoration: none; color: var(--on-accent); background: var(--accent); border-color: var(--accent); }
+.reminder-card > .reminder-app:not([hidden]) { margin-bottom: .6rem; }
+.reminder-card .copy[hidden] { display: none; } /* .copy sets a display that outranks the hidden attribute */
 @media (prefers-color-scheme: dark) { .day-toggle[aria-pressed="true"] { color: #10131a; } }
 
 .reminder-items { display: grid; gap: .7rem; margin-bottom: .8rem; }
