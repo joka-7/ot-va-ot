@@ -1640,7 +1640,7 @@ mark.match { background: var(--name-bg);  color: var(--name);  font-weight: 700;
 .copy-row button { display: inline-flex; align-items: center; gap: .25rem; padding: .3rem .5rem; font-size: .8rem; min-height: 0; }
 .copy-row svg { flex: none; width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 /* The line that was tapped: tinted and framed, so it is plain that something happened. */
-.copy-row-anchor { background: var(--accent-soft); border-radius: var(--radius-sm); outline: 2.5px solid var(--accent); outline-offset: 3px; }
+.copy-row-anchor { background: color-mix(in srgb, #f5b301 40%, var(--surface)); border-radius: var(--radius-sm); outline: 2.5px solid var(--accent); outline-offset: 3px; }
 .copy-row { scroll-margin-bottom: 5rem; }
 
 /* The "⋯" menu of the reader (static/reader-menu.js). What is in use stays on the page: a saved page's
