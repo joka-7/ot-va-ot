@@ -292,6 +292,7 @@ ot-va-ot/
 │   │   ├── guide.test.js
 │   │   ├── install-offer.test.js
 │   │   ├── model-name.test.js
+│   │   ├── reader-menu.test.js
 │   │   ├── saved-first.test.js
 │   │   ├── sw.test.js
 │   │   └── telemetry.test.js

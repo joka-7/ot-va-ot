@@ -1208,6 +1208,10 @@ mark.match { background: var(--name-bg);  color: var(--name);  font-weight: 700;
 .reader-icons .ibtn { width: 38px; height: 38px; }
 .reader-icons .ibtn svg { width: 18px; height: 18px; }
 .reader-icons #reader-offline svg { width: 22px; height: 22px; stroke-width: 2; }
+@media (max-width: 374px) { /* the narrowest phones: a little more room for the name */
+  .reader-icons:not([hidden]) { gap: 1px; }
+  .reader-icons .ibtn { width: 36px; }
+}
 /* An icon button: the bookmark fills when the page is saved, the list carries a count. */
 .ibtn {
   position: relative;
@@ -1276,6 +1280,7 @@ mark.match { background: var(--name-bg);  color: var(--name);  font-weight: 700;
   padding: 1rem;
 }
 .reader-citation { margin: 0; flex: 0 1 auto; min-width: 0; font-size: 1.1rem; color: var(--accent-text); }
+.reader-citation.is-long { line-height: 1.35; overflow-wrap: anywhere; } /* its size is set by static/reader-menu.js */
 .reader-verse { display: flex; gap: .6rem; align-items: baseline; padding: .15rem .3rem; border-radius: var(--radius-sm); }
 .reader-verse-num { flex: 0 0 1.9rem; font-size: .8rem; font-weight: 700; color: var(--accent-text); text-align: center; }
 .reader-verse-body { flex: 1 1 auto; min-width: 0; }
@@ -1617,13 +1622,6 @@ mark.match { background: var(--name-bg);  color: var(--name);  font-weight: 700;
 .reader:not(.is-tidy) .reader-more,
 .is-tidy .reader-note-box:not([open], [data-has-note]),
 .is-tidy .reader-ai-toggle:not([aria-pressed="true"]) { display: none; }
-/* A word of an English or a French name ("Deuteronomy", "Lamentations") is wider than what the icons leave it on
-   a phone, so there they stand on a line under the name; the name keeps its width in both states. */
-html:not([lang="he"]) .reader-head { --beside: 38px; flex-wrap: wrap; row-gap: .4rem; }
-html:not([lang="he"]) .is-tidy .reader-head { flex-wrap: nowrap; }
-html:not([lang="he"]) .reader-head:has(#reader-save[aria-pressed="true"]) { --beside: calc(76px + .15rem); }
-html:not([lang="he"]) .reader-head .reader-citation { max-width: calc(100% - 26px - .4rem - var(--beside)); }
-html:not([lang="he"]) .is-tidy .reader-icons > .ibtn:not([aria-pressed="true"], .failed) { display: none; }
 .reader-arrow { position: relative; display: grid; place-items: center; flex: none; width: 26px; height: 38px; padding: 0; color: var(--accent-text); background: transparent; border: 0; border-radius: var(--radius-sm); cursor: pointer; }
 .reader-arrow::after { content: ""; position: absolute; inset-block: -3px; inset-inline: -14px -4px; } /* 44px to tap, in no more of the line */
 .reader-arrow:hover { color: var(--accent); }

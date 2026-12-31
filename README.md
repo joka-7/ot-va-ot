@@ -557,9 +557,8 @@ Beside the page's name there is one button, "⋯", and under it "mark as learned
 note, the AI, downloads and the saved list open from the menu, each with its name. What is in use stays
 on the page: the ribbon of a saved page, a note that was written, the AI while it is on. The small arrow
 beside the page's name shows all the buttons on the page in place of "⋯", and hides them again; so does the
-switch in the settings. The hidden buttons keep their room in the line, so nothing in it moves; in English and
-French, whose names are wider, they stand on a line under the name. The choice is
-remembered on the device. The menu is
+switch in the settings. The hidden buttons keep their room in the line, so nothing in it moves. A name that
+would take more than two lines beside them is written smaller. The choice is remembered on the device. The menu is
 `static/reader-menu.js` (shared by the three apps).
 
 ## Coming back to where you stopped

@@ -6391,6 +6391,7 @@
     panel: document.getElementById("reader-more-panel"),
     arrow: document.getElementById("reader-arrow"),
     setting: document.getElementById("show-reader-buttons"),
+    title: document.getElementById("reader-citation"),
     entries: [
       { button: document.getElementById("reader-save"), label: "reader.save" },
       { button: document.getElementById("reader-share"), label: "reader.share" },
