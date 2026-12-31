@@ -293,7 +293,7 @@ phrase codes' Hebrew messages live in `PHRASE_ERRORS`.
 
 `build_chat_prompt(page, selection, locale, history)` returns a `ChatPrompt(system, messages)` and is pure: no key, no network. `page` is `{"citation", "text"}` or `None`; the page text is capped at `MAX_PAGE_WORDS` words and the selection at `MAX_SELECTION_WORDS`; only the newest `MAX_HISTORY_TURNS` turns are used, and any role but `assistant` is sent as `user`. The system prompt asks for plain prose in the UI language (`he`, `en`, `fr`; anything else is Hebrew) and for at most `MAX_SUGGESTED_SEARCHES` searches, each on its own line starting `SEARCH:` — `static/app.js` turns those lines into buttons that run a text search.
 
-The server never calls a model: the browser sends the prompt to the vendor with the visitor's own key (`frontend/src/browserAi.ts`, built to `static/vendor/model-picker/browser-ai.js`; the picker for the key is `main.js` there, mounted at `#ai-model-picker-root` in the settings). The header's chat button opens `#ai-chat-dialog`; with no key the chat lends the picker to the failed message so the key can be added in place.
+The server never calls a model: the browser sends the prompt to the vendor with the visitor's own key (`frontend/src/browserAi.ts`, built to `static/vendor/model-picker/browser-ai.js`; the picker for the key is `main.js` there, mounted at `#ai-model-picker-root` in the settings). The header's chat button opens `#ai-chat-dialog`; with no key the chat says so and has a button to the keys in the settings, which open over it.
 
 ## Daily reminder — `dailyReminderIcs`, `googleReminderUrl` and `armAppReminder` in `static/app.js`
 

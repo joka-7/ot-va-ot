@@ -10,5 +10,23 @@
         "B3:87:89:9E:51:0F:CD:1B:3F:2F:8F:CB:33:B2:A8:3E:F2:BE:7A:53:F8:B5:22:F7:1E:A1:A8:4C:35:77:28:D7"
       ]
     }
+  },
+  {
+    "relation": [
+      "delegate_permission/common.query_webapk"
+    ],
+    "target": {
+      "namespace": "web",
+      "site": "https://helech-va-ruach.vercel.app/manifest.json"
+    }
+  },
+  {
+    "relation": [
+      "delegate_permission/common.query_webapk"
+    ],
+    "target": {
+      "namespace": "web",
+      "site": "https://shas-radar.vercel.app/manifest.json"
+    }
   }
 ]

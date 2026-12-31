@@ -84,10 +84,13 @@ ot-va-ot/
 │   └── STRUCTURE.md                  # Repository structure
 ├── frontend/                         # Frontend/
 │   ├── src/
+│   │   ├── FreeChat.tsx
 │   │   ├── browserAi.ts
-│   │   ├── currentConfig.ts
+│   │   ├── failureCause.ts
 │   │   ├── main.tsx
-│   │   └── modelDiscovery.ts
+│   │   ├── modelDiscovery.ts
+│   │   ├── modelName.ts
+│   │   └── names.ts
 │   ├── .gitignore
 │   ├── .prettierrc
 │   ├── README.md                     # Frontend/
@@ -249,7 +252,7 @@ ot-va-ot/
 │   ├── vendor/
 │   │   └── model-picker/
 │   │       ├── browser-ai.js
-│   │       ├── chunk-currentConfig.js
+│   │       ├── chunk-config.js
 │   │       ├── main.css
 │   │       └── main.js
 │   ├── app.js
@@ -258,6 +261,7 @@ ot-va-ot/
 │   ├── config.js
 │   ├── daily.json
 │   ├── drive-sync.js
+│   ├── fresh-copy.js
 │   ├── guide-lessons.js
 │   ├── guide.js
 │   ├── i18n.js
@@ -282,10 +286,15 @@ ot-va-ot/
 ├── tests/
 │   ├── static/
 │   │   ├── bookmarks.test.js
+│   │   ├── failure-cause.test.js
+│   │   ├── fresh-copy.test.js
 │   │   ├── guide-lessons.test.js
 │   │   ├── guide.test.js
 │   │   ├── install-offer.test.js
+│   │   ├── model-name.test.js
+│   │   ├── reader-menu.test.js
 │   │   ├── saved-first.test.js
+│   │   ├── sw.test.js
 │   │   └── telemetry.test.js
 │   ├── conftest.py                   # Test configuration, set before app.main is imported (it reads the environment…
 │   ├── offline_harness.js
@@ -306,6 +315,7 @@ ot-va-ot/
 │   ├── test_english_search.py        # Tests for app/english_search.py and /api/phrase?lang=en, on a small archive…
 │   ├── test_feedback.py              # Tests for app/feedback.py and POST /api/feedback.
 │   ├── test_hebrew.py                # Tests for the Hebrew normalization primitives.
+│   ├── test_manifest.py              # Tests for static/manifest.json: what the installed app is allowed to do.
 │   ├── test_offline_engine.py        # Static/offline.js answers four API calls on the device
 │   ├── test_parasha.py               # Tests for app/parasha.py and /api/parasha: the weekly portion cut into seven…
 │   ├── test_phrase.py                # Tests for free-text word and phrase search.
