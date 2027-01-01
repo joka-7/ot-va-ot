@@ -2167,6 +2167,8 @@ mark.find-hit.current { background: color-mix(in srgb, var(--accent) 60%, transp
 .offline-dialog::backdrop { background: rgba(0, 0, 0, .35); }
 .offline-dialog-title { margin: 0 0 .4rem; font-size: 1.05rem; }
 .offline-dialog .offline-books { max-height: 50vh; }
+/* An explanation above a list of rows, not a row to tap. */
+.settings-row.settings-caption { background: var(--surface-2); color: var(--text-soft); font-size: .9rem; }
 /* The settings window scrolls by itself: a second scroll inside it hid most of an opened group. */
 .settings-inside .offline-books { max-height: none; }
 .offline-dialog-close { margin-top: .6rem; background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 700; }
