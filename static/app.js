@@ -7074,7 +7074,7 @@
       var cycle = requested && known.indexOf(requested.cycle) !== -1 ? requested.cycle
         : (known.indexOf(localStorage.getItem(DAILY_LAST_KEY)) !== -1 ? localStorage.getItem(DAILY_LAST_KEY) : known[0]);
       var day = (requested && requested.day) || (dailyState && dailyState.day) || localDateKey(new Date());
-      dailyState = { cycle: cycle, day: day, anchor: dailyDate(day) };
+      dailyState = { cycle: cycle, day: day, anchor: (requested && requested.anchor) || dailyDate(day) };
       try { localStorage.setItem(DAILY_LAST_KEY, cycle); } catch (err) { /* not kept */ }
       if (pushHash !== false && location.hash !== dailyHash(dailyState)) history.pushState(null, "", dailyHash(dailyState));
       renderDaily();
@@ -7574,7 +7574,8 @@
   })();
 
   dailyCycleSelect.addEventListener("change", function () {
-    openDaily(true, { cycle: dailyCycleSelect.value, day: dailyState.day });
+    // Another cycle on the same month: only a day picked or "today" moves the grid.
+    openDaily(true, { cycle: dailyCycleSelect.value, day: dailyState.day, anchor: dailyState.anchor });
   });
   document.getElementById("daily-today").addEventListener("click", function () {
     openDaily(true, { cycle: dailyState.cycle, day: localDateKey(new Date()) });
