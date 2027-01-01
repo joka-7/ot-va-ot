@@ -1,7 +1,7 @@
 /*
- * Installing the site on the home screen. A row says how things stand: a button where the browser offers
- * to install, "installed" where there is a sign that it is, and otherwise how to do it. It stands on top of
- * the settings and in the menu of the apps, in every element with `data-install-row`. A bar also offers it
+ * Installing the site on the home screen. A row says how things stand: "installed" where there is a sign
+ * that it is, and otherwise a button, which installs where the browser offers to and where it does not,
+ * says how to do it by hand once pressed. It stands on top of the settings and in the menu of the apps, in every element with `data-install-row`. A bar also offers it
  * once, on the third day the site is used, so it does not come with the guide or the offline offer.
  *
  * The signs: the page is open as the installed app, the browser says it was just installed, or it answers
@@ -105,17 +105,18 @@
         };
       }
       row.textContent = "";
-      if (now === "offered") {
-        var offer = button("install-now", "", then(install));
+      if (now === "offered" || now === "manual") {
+        // By hand, the steps are added under the button, which stays: a menu closes on a click outside
+        // it, and a button taken out of the page would count as one.
+        var offer = button("install-now", "", now === "offered" ? then(install) : function () {
+          if (row.querySelector(".install-how")) return;
+          var how = make("div", "install-how", options.text(options.howKey));
+          how.setAttribute("role", "status");
+          row.appendChild(how);
+        });
         offer.innerHTML = PLUS;
         offer.append(make("span", "", options.text("install.menu")), make("b", "", options.text("install.go")));
         row.appendChild(offer);
-        return;
-      }
-      if (now === "manual") {
-        var how = make("div", "install-how");
-        how.append(make("strong", "", options.text("install.menu")), make("span", "", options.text(options.howKey)));
-        row.appendChild(how);
         return;
       }
       var done = make("div", "install-done");
